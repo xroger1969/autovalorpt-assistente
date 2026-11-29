@@ -327,7 +327,7 @@ test('the installed shortcut keeps its URL and resolves the full panel without a
   assert.match(html, /id="brandIdentity"/);
   assert.match(html, /src="\/rotina\.js\?/);
   const policy = config.headers.find(rule => rule.source === '/stock-rapido.html').headers.find(header => header.key === 'Content-Security-Policy').value;
-  assert.match(policy, /img-src 'self' https:\/\/ireland\.apollo\.olxcdn\.com;/);
+  assert.match(policy, /img-src 'self' https:\/\/ireland\.apollo\.olxcdn\.com https:\/\/www\.samucar\.pt;/);
   assert.match(policy, /media-src 'self';/);
 });
 
