@@ -10,7 +10,7 @@
     <div class="ms-picker" id="vehiclePicker" hidden>
       <label for="vehicleSearch">Escolher viatura</label>
       <input id="vehicleSearch" type="search" placeholder="Marca, modelo, ID ou matrícula" autocomplete="off" spellcheck="false">
-      <p class="ms-detail">Seleciona uma viatura para preparar o vídeo.</p>
+      <p class="ms-detail" id="vehicleCount" role="status" aria-live="polite">A consultar o catálogo completo…</p>
       <ul id="vehicleResults" class="ms-list" aria-label="Viaturas disponíveis"></ul>
     </div>
     <${previewTag} id="vehiclePreview" class="ms-preview" aria-labelledby="vehicleName" hidden>
@@ -31,7 +31,7 @@
         <button id="sendStory" class="ms-action ms-publish" type="button">Confirmar publicação</button></div>
     </dialog>`;
   const $ = id => document.getElementById(id);
-  const validId = /^ID[A-Za-z0-9]{5,30}$/;
+  const validId = /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/;
   const validHash = /^[a-f0-9]{64}$/;
   const storageKey = 'autovalorpt.manual-stories.pending.v1';
   const publicationPrefix = 'autovalorpt.manual-story.receipt.';
@@ -40,7 +40,7 @@
   const preparationKey = 'autovalorpt.manual-video.preparation.v1';
   const validJob = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
   const prices = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const sourceError = 'Não foi possível confirmar os dois inventários no Standvirtual. Volta a consultar o stock.';
+  const sourceError = 'Não foi possível confirmar o stock. Volta a consultar o catálogo.';
   const reasons = {
     source_unavailable: sourceError, source_timeout: sourceError, source_empty_inventory: sourceError,
     source_invalid_vehicle: sourceError, source_incomplete_inventory: sourceError, source_schema_changed: sourceError,
@@ -234,7 +234,11 @@
   function imageSource(value) {
     try {
       const url = new URL(value);
-      return url.origin === 'https://ireland.apollo.olxcdn.com' && !url.username && !url.password && url.pathname.startsWith('/v1/files/') ? url.href : '';
+      if (url.username || url.password || url.hash) return '';
+      if (url.origin === 'https://ireland.apollo.olxcdn.com' && url.pathname.startsWith('/v1/files/')) return url.href;
+      if (url.origin === 'https://www.samucar.pt' && !url.search &&
+          /^\/api\/images\/(?:migrated\/[0-9]{1,16}\/[0-9]{1,4}|20[0-9]{2}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.(?:jpe?g|png|webp|avif)$/.test(url.pathname)) return url.href;
+      return '';
     } catch { return ''; }
   }
   async function request(action, body) {
@@ -264,7 +268,7 @@
     const words = $('vehicleSearch').value.trim().split(/\s+/).map(normalized).filter(Boolean);
     let count = 0;
     for (const item of stock) {
-      const fields = [item.id, item.title, item.brand, item.model, item.plate].map(normalized);
+      const fields = [item.id, item.title, item.brand, item.model, item.plate, item.fuel, ...(item.sources || [])].map(normalized);
       if (!words.every(word => fields.some(field => field.includes(word)))) continue;
       count++;
       const row = document.createElement('li'), button = document.createElement('button');
@@ -276,14 +280,15 @@
       }
       const info = document.createElement('span'), name = document.createElement('strong'), details = document.createElement('small');
       name.textContent = title(item);
-      details.textContent = [price(item), item.id, item.plate, ...(Array.isArray(item.sources) ? item.sources : [])].filter(Boolean).join(' · ');
+      details.textContent = [price(item), item.fuel, item.id, item.plate, ...(Array.isArray(item.sources) ? item.sources : [])].filter(Boolean).join(' · ');
       info.append(name, details); button.append(photo, info); row.appendChild(button); list.appendChild(row);
       button.addEventListener('click', () => prepare(item));
     }
-    message(count ? '' : stock.length ? 'Nenhuma viatura corresponde à pesquisa.' : 'Não há viaturas disponíveis nos dois inventários.');
+    $('vehicleCount').textContent = count + ' de ' + stock.length + ' viaturas disponíveis · Seleciona uma viatura para preparar o vídeo.';
+    message(count ? '' : stock.length ? 'Nenhuma viatura corresponde à pesquisa.' : 'Não há viaturas disponíveis no catálogo.');
   }
   async function loadStock() {
-    if (stockAt && Date.now() - stockAt < 60000) return;
+    // Always read the current committed catalogue when opening the picker.
     const version = sessionVersion;
     const data = await request('stock');
     if (version !== sessionVersion) return;
@@ -295,7 +300,7 @@
     const version = sessionVersion;
     clearPreview(); setPicker(true); busy = true; updateControls();
     $('vehicleResults').replaceChildren(); $('vehicleSearch').value = '';
-    $('vehicleSearch').focus(); message('A consultar o stock da Samucar e da AutoValorPT…');
+    $('vehicleCount').textContent = 'A consultar o catálogo completo…'; message('A consultar o stock da Samucar e da AutoValorPT…');
     let selected;
     try {
       await loadStock();
