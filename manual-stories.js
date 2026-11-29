@@ -32,6 +32,9 @@
     </dialog>`;
   const $ = id => document.getElementById(id);
   const validId = /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/;
+  const samucarId = /^SAM[a-f0-9]{32}$/;
+  // Technical supplier keys remain searchable and bind every request, but do not clutter the UI.
+  const visibleId = id => samucarId.test(id || '') ? '' : id;
   const validHash = /^[a-f0-9]{64}$/;
   const storageKey = 'autovalorpt.manual-stories.pending.v1';
   const publicationPrefix = 'autovalorpt.manual-story.receipt.';
@@ -195,7 +198,9 @@
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'ms-action'; button.disabled = busy;
       const needsReview = attempt.status === 'preparing' && !attempt.autoEligible && (!sameAttempt(preview, attempt) || phase !== 'preparing');
-      button.textContent = (needsReview ? 'Rever vídeo para continuar · ' : 'Consultar envio · ') + attempt.id;
+      const known = stock.find(item => item.id === attempt.id);
+      const display = visibleId(attempt.id) || (known ? title(known) : preview?.id === attempt.id ? preview.title : 'Samucar · ref. ' + attempt.id.slice(-8));
+      button.textContent = (needsReview ? 'Rever vídeo para continuar · ' : 'Consultar envio · ') + display;
       button.addEventListener('click', () => {
         if (busy || attempt.sending || attempt.checking) return;
         attempt.remaining = maxStatusChecks;
@@ -280,7 +285,8 @@
       }
       const info = document.createElement('span'), name = document.createElement('strong'), details = document.createElement('small');
       name.textContent = title(item);
-      details.textContent = [price(item), item.fuel, item.id, item.plate, ...(Array.isArray(item.sources) ? item.sources : [])].filter(Boolean).join(' · ');
+      const sources = Array.isArray(item.sources) ? item.sources.map(source => source === 'Samucar · site' ? 'Samucar (site)' : source) : [];
+      details.textContent = [price(item), item.fuel, visibleId(item.id), item.plate, ...sources].filter(Boolean).join(' · ');
       info.append(name, details); button.append(photo, info); row.appendChild(button); list.appendChild(row);
       button.addEventListener('click', () => prepare(item));
     }
@@ -348,7 +354,7 @@
         renderPending(); queueStatus(previous, 0);
       }
       $('vehicleName').textContent = collapsiblePreview ? 'Vídeo preparado · ' + title(vehicle) : title(vehicle);
-      $('vehicleDetails').textContent = [price(vehicle), item.id, '30 segundos', '1080 × 1920',
+      $('vehicleDetails').textContent = [price(vehicle), visibleId(item.id), '30 segundos', '1080 × 1920',
         preview.previous && 'Último Story manual em ' + preview.previous].filter(Boolean).join(' · ');
       $('vehicleVideo').src = media;
       $('vehicleDownload').href = download; $('vehicleDownload').download = 'AutoValorPT_' + item.id + '.mp4';
@@ -572,7 +578,7 @@
     if (!canPublish() || $('confirmStory').open) return;
     confirmation = preview;
     $('vehicleVideo').pause();
-    const subject = preview.title + ' (' + preview.id + ')';
+    const subject = preview.title + (visibleId(preview.id) ? ' (' + preview.id + ')' : '');
     const question = phase === 'preparing' ? 'Queres continuar o mesmo envio de ' + subject + ' para o Story de @autovalorpt?' :
       'Confirmas que reveste o vídeo de ' + subject + ' e queres publicá-lo no Story de @autovalorpt?';
     $('confirmStoryText').textContent = preview.previous ? 'O último Story manual desta viatura foi publicado em ' + preview.previous + '. ' + question : question;
