@@ -288,7 +288,7 @@
     message(count ? '' : stock.length ? 'Nenhuma viatura corresponde à pesquisa.' : 'Não há viaturas disponíveis no catálogo.');
   }
   async function loadStock() {
-    // Always read the current committed catalogue when opening the picker.
+    if (stockAt && Date.now() - stockAt < 60000) return;
     const version = sessionVersion;
     const data = await request('stock');
     if (version !== sessionVersion) return;
