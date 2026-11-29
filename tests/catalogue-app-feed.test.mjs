@@ -79,10 +79,14 @@ test('both public feeds keep only confirmed electrics and hybrids, including die
     car('ID8Qelec1', { title: 'Renault ZOE "Intens"', brand: 'Renault', fuel: 'Elétrico' }),
   ];
   const record = snapshot(rows, { secret: 'PRIVATE_SNAPSHOT_TOKEN' });
-  const handler = createCatalogueAppFeed({ source: { feed: async () => record }, samucar: { latest: async () => null } });
+  const samucar = { latest: async () => ({ checkedAt, revision: fingerprint('[]'), items: [] }) };
+  const handler = createCatalogueAppFeed({ source: { feed: async () => record }, samucar });
   const result = await call(handler);
   assert.equal(result.code, 200);
-  assert.deepEqual((await call(handler, 'GET', { version: '2' })).body, result.body);
+  const merged = await call(handler, 'GET', { version: '2' });
+  assert.equal(merged.code, 200);
+  assert.equal(merged.body.total, result.body.total);
+  assert.deepEqual(merged.body.items, result.body.items);
   assert.notEqual(result.body.revision, record.fingerprint, 'older clients refresh their mixed snapshot');
   assert.equal(result.body.total, 4);
   assert.deepEqual(result.body.items.map(item => item.fuel), ['Elétrico', 'Híbrido-Diesel', 'Híbrido (Gasolina)', 'Híbrido Plug-In']);
@@ -92,6 +96,19 @@ test('both public feeds keep only confirmed electrics and hybrids, including die
   assert.equal(result.body.items[0].title, 'Renault ZOE "Intens"');
   assert.deepEqual(result.body.items.map(item => item.image), [rows[5], rows[4], rows[1], rows[0]].map(item => item.image_link));
   assert.doesNotMatch(JSON.stringify(result.body), /PRIVATE_SNAPSHOT_TOKEN/);
+});
+
+test('clients expecting Samucar keep their complete saved catalogue if that snapshot is missing', async () => {
+  const source = { feed: async () => snapshot([car()]) };
+  const handler = createCatalogueAppFeed({ source, samucar: { latest: async () => null } });
+  const merged = await call(handler, 'GET', { version: '2' });
+  assert.equal(merged.code, 503);
+  assert.equal(merged.body.ok, false);
+  assert.equal(merged.body.items, undefined);
+  assert.equal(merged.headers['CDN-Cache-Control'], undefined);
+  const legacy = await call(handler);
+  assert.equal(legacy.code, 200);
+  assert.equal(legacy.body.total, 1);
 });
 
 test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or dropping ambiguous matches', async () => {
@@ -183,4 +200,17 @@ test('missing, corrupt or unsafe snapshots fail closed with no empty catalogue o
   assert.deepEqual((await call(unavailable)).body, { ok: false, error: 'catalogue_unavailable' });
   const head = await call(unavailable, 'HEAD');
   assert.equal(head.code, 503); assert.equal(head.body, undefined); assert.equal(head.ended, true);
+});
+
+test('the dashboard summary counts the combined stock after classification and only returns the totals', async () => {
+  const rows = [car('ID8Qapp01', { fuel: 'Elétrico' }), car('ID8Qapp02'), car('ID8Qapp03', { fuel: 'Gasóleo' })];
+  const hybrid = { id: 'SAM00000000000000000000000000123456', title: 'Fiat 500 Hybrid', brand: 'Fiat',
+    year: 2021, mileage: 10000, price: 12000, fuel: 'Híbrido-Gasolina', images: [] };
+  const h = createCatalogueAppFeed({ source: { feed: async () => snapshot(rows) },
+    samucar: { latest: async () => ({ revision: 'a'.repeat(64), checkedAt, items: [hybrid] }) } });
+  const full = await call(h, 'GET', { version: '2' });
+  const summary = await call(h, 'GET', { version: '2', view: 'summary' });
+  assert.equal(summary.code, 200);
+  assert.deepEqual(summary.body, { ok: true, revision: full.body.revision, updatedAt: checkedAt, total: 3, electric: 1, hybrid: 2 });
+  assert.equal(full.body.items.length, summary.body.total);
 });

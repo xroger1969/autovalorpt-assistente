@@ -2,7 +2,7 @@
   'use strict';
   const { imageUrl, renderPreviewLinks, appendHistoryCaptions } = globalThis.AutoValorEditorialPreview;
   const $ = id => document.getElementById(id);
-  const STEPS = [['source', 'Stock Samucar + AutoValorPT'], ['catalog', 'Catálogo Meta / WhatsApp'], ['retirements', 'Histórico Instagram'], ['photo', 'Fotografia Instagram'], ['story', 'Vídeo e Story Instagram'], ['verify', 'Verificação final']];
+  const STEPS = [['source', 'Standvirtual Samucar e AutoValorPT + site Samucar'], ['catalog', 'Catálogo Meta / WhatsApp'], ['retirements', 'Histórico Instagram'], ['photo', 'Fotografia Instagram'], ['story', 'Vídeo e Story Instagram'], ['verify', 'Verificação final']];
   const LABELS = { source_matches: 'Stock conferido', source_waiting: 'A aguardar o ficheiro', catalog_matches: 'Catálogo conferido', matched: 'Catálogo conferido', synced: 'Catálogo conferido', published: 'Publicação confirmada', mapped: 'Publicação confirmada', no_new_stock: 'Sem novas viaturas', retired: 'Retirada confirmada', canceled: 'Cancelado', checked: 'Verificação terminada', disabled: 'Desativado', authorization_required: 'Autorização pendente', sync_disabled: 'Correção desativada', import_requested: 'Importação pedida', import_pending: 'Importação em curso', upload_requested: 'Importação pedida', upload_pending: 'Importação em curso', preparing: 'Em processamento', busy: 'Em curso', mapping_pending: 'Confirmação em curso', baseline_initialized: 'Registo inicial criado', review_required: 'Precisa de atenção', source_invalid: 'Origem por confirmar', source_blocked: 'Origem por confirmar', mismatch: 'Diferença encontrada', catalog_mismatch: 'Diferença encontrada', check_failed: 'Verificação por concluir', check_deferred: 'Verificação adiada', deferred: 'Adiado', unknown: 'Resultado por confirmar', publish_unknown: 'Publicação por confirmar', import_unknown: 'Importação por confirmar', ready: 'Vídeo pronto', preview_ready: 'Vídeo pronto', expired: 'Story expirado', products_pending: 'Aprovação pendente', products_rejected: 'Artigos rejeitados', unverified: 'Por confirmar' };
   Object.assign(LABELS, { preserved: 'Publicações preservadas', daily_limit_reached: 'Limite diário atingido', other_cycle_in_progress: 'Outra atualização em curso', no_retirements: 'Sem retiradas pendentes', partial: 'Concluído parcialmente', failed: 'Operação não concluída', upload_unknown: 'Importação por confirmar' });
   Object.assign(LABELS, { images_pending: 'Fotografias por confirmar na Meta', source_changed: 'Origem alterada durante a verificação', import_rejected: 'Importação rejeitada pela Meta' });
@@ -93,7 +93,7 @@
     }
   }
   function setBusy(value) { busy = value; for (const id of ['refreshButton', 'todayButton', 'cycleDay']) $(id).disabled = value; }
-  const progressText = { source: 'A procurar viaturas nos dois inventários.', catalog: 'A sincronizar o catálogo da Meta.', retirements: 'A preservar o histórico do Instagram.', photo: 'A verificar a fotografia do Instagram.', story: 'A preparar o vídeo e o Story do Instagram.', verify: 'A confirmar os resultados.' };
+  const progressText = { source: 'A verificar as duas contas Standvirtual e o site da Samucar.', catalog: 'A sincronizar o catálogo da Meta.', retirements: 'A preservar o histórico do Instagram.', photo: 'A verificar a fotografia do Instagram.', story: 'A preparar o vídeo e o Story do Instagram.', verify: 'A confirmar os resultados.' };
   function showManualButton() {
     text('runNow', verifying ? 'A verificar…' : manualTitle);
     $('runNow').disabled = verifying || submitting || !manualAction;
@@ -167,7 +167,7 @@
     if (success && version === generation && !verifying && (fromShortcut || followRequest) &&
         manualAction === 'resume' && Date.now() - lastResume > 90000) await submitManual();
   }
-  function stockSummary(data) {
+  function standvirtualSummary(data) {
     const stands = ['Samucar', 'AutoValorPT'];
     if (data?.ok !== true || !Array.isArray(data.items) || !data.items.every(item =>
       Array.isArray(item?.sources) && item.sources.length && item.sources.every(name => stands.includes(name)))) {
@@ -175,24 +175,23 @@
     }
     const counts = stands.map(name => name + ' · ' + data.items.filter(item => item.sources.includes(name)).length);
     const total = data.items.length;
-    return { total, detail: 'Stock atual: ' + total + (total === 1 ? ' viatura' : ' viaturas') + ' (' + counts.join(', ') + ').' };
+    return 'Antes da seleção no Standvirtual: ' + total + (total === 1 ? ' anúncio' : ' anúncios') + ' (' + counts.join(', ') + ').';
   }
   function showCheckOverview() {
     if (!authenticated || verifying || !channelCheck) return;
     const current = stockCheck?.day === today() ? stockCheck : null;
     const alerts = [...channelCheck.alerts];
-    if (current?.unavailable) alerts.unshift('Stock Standvirtual por consultar');
+    if (current?.unavailable) alerts.unshift('Montras do Standvirtual por consultar');
     if (current?.manualMissing) alerts.push('Atualização manual por consultar');
     if (pendingManualStories > 0) alerts.unshift(pendingManualStories === 1 ? 'Story manual por confirmar' : 'Stories manuais por confirmar');
-    const newerDiagnostic = channelCheck.total != null && channelCheck.stamp > (current?.stockAt || 0);
-    const selection = globalThis.AutoValorStockSelection.counts();
-    const total = current?.unavailable ? null : selection?.sourceCount ?? (newerDiagnostic ? channelCheck.total : current?.total ?? channelCheck.total);
-    const expected = selection?.approvedCount ?? current?.total;
-    if (!current?.unavailable && !newerDiagnostic && current?.total != null && channelCheck.total != null &&
-        expected !== channelCheck.total && !alerts.some(item => item.startsWith('Catálogo WhatsApp')))
-      alerts.push('Contagem do catálogo WhatsApp por atualizar');
-    if (total == null && !current?.unavailable && !alerts.length) alerts.push('Stock por verificar');
-    const line = total == null ? [] : [total + (total === 1 ? ' viatura' : ' viaturas')];
+    const inventory = channelCheck.inventory;
+    const line = [];
+    if (inventory) {
+      line.push(inventory.total + (inventory.total === 1 ? ' viatura' : ' viaturas'),
+        inventory.electric + (inventory.electric === 1 ? ' elétrico' : ' elétricos'),
+        inventory.hybrid + (inventory.hybrid === 1 ? ' híbrido' : ' híbridos'));
+    } else alerts.unshift('Stock das três origens por consultar');
+    text('checkDetails', current?.detail || '');
     if (alerts.length) line.push(...new Set(alerts));
     else line.push('Verificação concluída');
     if (current?.time) line.push(current.time);
@@ -209,19 +208,19 @@
     if (result?.ok !== false && ['published', 'mapped', 'no_new_stock', 'expired', 'daily_limit_reached'].includes(result?.status)) return '';
     return name + ' por confirmar';
   }
-  function updateCheckOverview({ catalog, photos, stories, editorial, whatsapp, cycle, cycleError }) {
+  function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, cycle, cycleError }) {
     const alerts = [];
     const diagnostic = catalog?.lastResult;
     const stamp = Date.parse(diagnostic?.checkedAt || diagnostic?.at);
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
-    const total = currentDiagnostic && !catalog.active && (diagnostic.sourceValid || diagnostic.catalogConfirmed) &&
-      Number.isSafeInteger(diagnostic.sourceCount) && diagnostic.sourceCount >= 0 ? diagnostic.sourceCount : null;
     alerts.push(publicationAttention('Story', stories), publicationAttention('Fotografia', photos));
     if (!catalog || catalog.ok === false) alerts.push('Catálogo WhatsApp por consultar');
     else if (!catalog.active && diagnostic?.status === 'images_pending') alerts.push('Catálogo WhatsApp · fotografias por confirmar');
     else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true)
       alerts.push('Catálogo WhatsApp · ' + catalogApprovalLabel(diagnostic).toLowerCase());
     else if (catalog.active || diagnostic?.catalogConfirmed !== true || diagnostic?.ok === false) alerts.push('Catálogo WhatsApp por confirmar');
+    if (inventory && currentDiagnostic && !catalog.active && Number.isSafeInteger(diagnostic.actualCount) &&
+        diagnostic.actualCount !== inventory.total) alerts.push('Contagem do catálogo WhatsApp por atualizar');
     const wa = whatsapp?.active;
     if (!whatsapp || whatsapp.ok === false) alerts.push('Estado WhatsApp por consultar');
     else if (wa || whatsapp.blocked || !whatsapp.device?.valid ||
@@ -245,7 +244,7 @@
         if (topic && !alerts.some(item => item.startsWith(topic))) alerts.push(topic + ' por confirmar');
       }
     }
-    channelCheck = { total, stamp, alerts: alerts.filter(Boolean) };
+    channelCheck = { inventory, alerts: alerts.filter(Boolean) };
     showCheckOverview();
   }
   async function verifyPanel(checkStock) {
@@ -253,25 +252,22 @@
     const version = generation;
     verifying = true; showManualButton(); text('checkDetails', '');
     $('checkStatus').className = 'status';
-    text('checkStatus', checkStock ? 'A consultar os dois inventários e os registos dos canais…' : 'A consultar o progresso da atualização…');
+    text('checkStatus', checkStock ? 'A consultar o stock das três origens e os registos dos canais…' : 'A consultar o progresso da atualização…');
     try {
-      const stock = checkStock ? api(url('instagram-sync', 'stories-manual-stock')).then(stockSummary) : null;
+      const stock = checkStock ? api(url('instagram-sync', 'stories-manual-stock')).then(standvirtualSummary) : null;
       const [manual, channels, inventory] = await Promise.allSettled([readManualStatus(), refresh(), stock, globalThis.AutoValorStockSelection.refresh()]);
       if (version !== generation) return;
       if (inventory.status === 'rejected' && inventory.reason?.status === 401) {
         sessionView(false, 'A sessão terminou. Volta a entrar.'); return;
       }
-      if (channels.status !== 'fulfilled' || !Array.isArray(channels.value)) channelCheck = { total: null, alerts: ['Registos dos canais por consultar'] };
+      if (channels.status !== 'fulfilled' || !Array.isArray(channels.value)) channelCheck = { inventory: null, alerts: ['Registos dos canais por consultar'] };
       const time = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', timeStyle: 'medium' }).format(new Date());
       const prior = stockCheck?.day === today() ? stockCheck : null;
       stockCheck = { ...prior, day: today(), time, manualMissing: manual.status !== 'fulfilled' || !manual.value };
       if (checkStock) {
-        stockCheck.stockAt = Date.now();
         stockCheck.unavailable = inventory.status !== 'fulfilled';
-        stockCheck.total = stockCheck.unavailable ? null : inventory.value.total;
-        stockCheck.detail = stockCheck.unavailable ? '' : inventory.value.detail;
+        stockCheck.detail = stockCheck.unavailable ? '' : inventory.value;
       }
-      text('checkDetails', stockCheck.detail || '');
     } finally { if (version === generation) { verifying = false; showManualButton(); showCheckOverview(); } }
   }
   async function submitManual() {
@@ -542,7 +538,12 @@
     $('cycleDay').max = today(); if (followingToday) $('cycleDay').value = today();
     const day = $('cycleDay').value; if (!validDay(day)) return;
     setBusy(true); lastDashboardRead = Date.now(); const version = generation; text('dashboardStatus', 'A consultar os registos…');
-    const results = await Promise.allSettled([api(url('morning-flow', 'status', day)), api(url('meta-catalog', 'status')), api(url('instagram-sync', 'status')), api(url('instagram-sync', 'stories-status')), api(url('whatsapp-status', 'status')), api(url('editorial', 'status'))]);
+    const results = await Promise.allSettled([api(url('morning-flow', 'status', day)), api(url('meta-catalog', 'status')), api(url('instagram-sync', 'status')), api(url('instagram-sync', 'stories-status')), api(url('whatsapp-status', 'status')), api(url('editorial', 'status')),
+      api('/api/stock?integration=catalogue-app&version=2&view=summary').then(data => {
+        if (data.ok !== true || [data.total, data.electric, data.hybrid].some(n => !Number.isSafeInteger(n) || n < 0) ||
+            data.electric + data.hybrid !== data.total) throw new Error('stock_unavailable');
+        return data;
+      })]);
     if (version !== generation) return;
     if (results.some(r => r.status === 'rejected' && r.reason.status === 401)) { sessionView(false, 'A sessão terminou. Volte a entrar para consultar os resultados.'); return; }
     const value = index => results[index].status === 'fulfilled' ? results[index].value : null;
@@ -551,7 +552,7 @@
     showInstagram(value(2), value(3), error(2), error(3)); showEditorial(value(5), error(5));
     const currentDay = today();
     if (day === currentDay) currentCycle = { day, value: value(0), error: error(0) };
-    updateCheckOverview({ catalog: value(1), photos: value(2), stories: value(3), whatsapp: value(4), editorial: value(5),
+    updateCheckOverview({ inventory: value(6), catalog: value(1), photos: value(2), stories: value(3), whatsapp: value(4), editorial: value(5),
       cycle: currentCycle?.day === currentDay ? currentCycle.value : null,
       cycleError: currentCycle?.day !== currentDay || currentCycle.error });
     text('readAt', 'Consulta de ' + date(new Date().toISOString()) + '.');
@@ -561,7 +562,7 @@
     }
     viewedCycle = { day, current: value(0) };
     void loadHistory();
-    const sections = ['rotina das 08h00', 'catálogo WhatsApp', 'fotografias do Instagram', 'Stories do Instagram', 'Estado WhatsApp', 'publicações criativas'];
+    const sections = ['rotina das 08h00', 'catálogo WhatsApp', 'fotografias do Instagram', 'Stories do Instagram', 'Estado WhatsApp', 'publicações criativas', 'stock do catálogo'];
     return sections.filter((_, index) => error(index));
   }
   function refreshAll() { return Promise.all([refreshManual(), refresh(), globalThis.AutoValorStockSelection.refresh()]); }

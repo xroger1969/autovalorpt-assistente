@@ -19,6 +19,8 @@ async function dashboard(options = {}) {
     if (endpoint === '/api/admin-session') return response({ authenticated: options.authenticated !== false, configured: true });
     const u = new URL(endpoint, 'https://example.invalid'); const integration = u.searchParams.get('integration');
     if (integration === 'morning-flow') return response(options.cycle || { ok: true, status: 'not_started', day: u.searchParams.get('day') });
+    if (integration === 'catalogue-app' && u.searchParams.get('version') === '2' && u.searchParams.get('view') === 'summary')
+      return response(options.inventory || { ok: true, total: 36, electric: 7, hybrid: 29 });
     if (integration === 'stock-selection') return response({ ok: true, review: { revision: 'empty', pending: [], defaultIds: [] } });
     if (integration === 'meta-catalog') return response(options.catalog || { configuration: { enabled: false }, lastResult: { status: 'authorization_required', sourceCount: 9, expectedCount: 9, actualCount: null, checkedAt: startedAt, authorization: { ready: false } } });
     if (integration === 'editorial') return response(options.editorial || {ok:true,enabled:true,configuration:{production:true,tokenConfigured:true,accountConfigured:true,validApi:true,imagesConfigured:true},schedule:{nextRunAt:today()+'T19:00:00Z'},history:[]});
@@ -367,7 +369,7 @@ test('active cycle polls only its own status and refreshes channels once after c
   assert.match(app.calls.at(-1).endpoint, /mode=manual/);
   state = { status: 'finished', results: {} };
   app.tick(); await new Promise(resolve => setImmediate(resolve));
-  assert.equal(app.calls.length, before + 8);
+  assert.equal(app.calls.length, before + 9);
   assert.equal(app.get('runNow').textContent, 'Verificar tudo');
   const completed = app.calls.length;
   app.tick(); await new Promise(resolve => setImmediate(resolve));
@@ -497,8 +499,8 @@ test('full check shows progress, deduplicates clicks and waits for the live inve
     assert.equal(button.disabled, true);
     assert.match(app.get('checkStatus').textContent, /verific|consult/i);
     const calls = app.calls.slice(start);
-    assert.equal(calls.length, 9);
-    assert.equal(new Set(calls.map(c => c.endpoint)).size, 9);
+    assert.equal(calls.length, 10);
+    assert.equal(new Set(calls.map(c => c.endpoint)).size, 10);
     assert.ok(readOnly(calls));
   } finally { stock.resolve(response(dualInventory)); }
   await Promise.all([check, second]);
@@ -508,7 +510,7 @@ test('full check shows progress, deduplicates clicks and waits for the live inve
   assert.equal(app.get('manualStatus').textContent, '');
   assert.match(app.get('manualHint').textContent, /terminou/);
   const result = app.get('checkDetails').textContent;
-  assert.match(result, /3\s+viaturas?|viaturas?\D{0,5}3/i);
+  assert.match(result, /antes da seleção no Standvirtual: 3 anúncios/i);
   assert.match(result, /Samucar\D{0,8}3|3\D{0,8}Samucar/i);
   assert.match(result, /AutoValorPT\D{0,8}1|1\D{0,8}AutoValorPT/i);
   assert.equal(button.disabled, false);
@@ -594,23 +596,25 @@ test('the closed dashboard shows a single verified stock count, then replaces su
   const app = await dashboard({ cycle: finishedCycle(), whatsapp: { device: { valid: true } },
     catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 9 } },
     fetch: path => path.includes('action=stories-status') ? response(story) : null });
-  assert.equal(app.get('checkStatus').textContent, '9 viaturas · Verificação concluída');
+  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · Verificação concluída');
   assert.ok(!app.get('stockActionDetails').open);
   story = { ...story, active: { phase: 'unknown' } };
   await app.get('refreshButton').handlers.click();
-  assert.match(app.get('checkStatus').textContent, /9 viaturas · Story por confirmar/);
+  assert.match(app.get('checkStatus').textContent, /36 viaturas · 7 elétricos · 29 híbridos · Story por confirmar/);
   assert.doesNotMatch(app.get('checkStatus').textContent, /concluída/);
   assert.match(app.get('checkStatus').className, /attention/);
 });
 
 test('compact stock overview uses current counts, distinguishes zero from a missing count and flags diverging catalog numbers', async () => {
-  const catalog = { lastResult: { checkedAt: '2020-03-01T12:00:00Z', catalogConfirmed: true, sourceCount: 9 } };
+  const catalog = { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 9, actualCount: 9 } };
+  let inventory = response({ ok: false }, 503);
   const app = await dashboard({ cycle: finishedCycle(), catalog, whatsapp: { device: { valid: true } },
-    fetch: path => path.includes(manualStockAction) ? response({ ok: true, items: [] }) : null });
+    fetch: path => path.includes('view=summary') ? inventory : path.includes(manualStockAction) ? response(dualInventory) : null });
+  assert.match(app.get('checkStatus').textContent, /Stock das três origens por consultar/);
   assert.doesNotMatch(app.get('checkStatus').textContent, /9 viaturas|0 viaturas|concluída/);
-  catalog.lastResult.checkedAt = new Date().toISOString();
+  inventory = response({ ok: true, total: 0, electric: 0, hybrid: 0 });
   await app.get('runNow').handlers.click();
-  assert.match(app.get('checkStatus').textContent, /0 viaturas · Contagem do catálogo WhatsApp por atualizar/);
+  assert.match(app.get('checkStatus').textContent, /0 viaturas · 0 elétricos · 0 híbridos · Contagem do catálogo WhatsApp por atualizar/);
 });
 
 test('a failed Story in today’s final check stays visible by the button without opening its details', async () => {
@@ -693,12 +697,14 @@ test('an explicit empty decision is supported and a stale list reloads before an
   assert.equal(app.get('stockPickRows').children.length,0);
 });
 
-test('manual stock diagnosis compares WhatsApp with approved cars when other source ads are pending or ignored',async () => {
-  const review = {revision:'counts',pending:[],defaultIds:[],sourceCount:3,approvedCount:1};
-  const app = await selectionDashboard(review,null,{cycle:finishedCycle(),whatsapp:{device:{valid:true}},
-    catalog:{lastResult:{checkedAt:new Date().toISOString(),catalogConfirmed:true,sourceCount:1}},
-    fetch:path=>path.includes(manualStockAction)?response(dualInventory):null});
+test('raw counts for the two Standvirtual accounts never replace the combined app and WhatsApp stock', async () => {
+  const review = { revision: 'counts', pending: [], defaultIds: [], sourceCount: 9, approvedCount: 7 };
+  const app = await selectionDashboard(review, null, { cycle: finishedCycle(), whatsapp: { device: { valid: true } },
+    catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 36, actualCount: 36 } },
+    fetch: path => path.includes(manualStockAction) ? response(dualInventory) : null });
+  assert.match(app.get('checkStatus').textContent, /^36 viaturas · 7 elétricos · 29 híbridos/);
   await app.get('runNow').handlers.click();
-  assert.match(app.get('checkStatus').textContent,/3 viaturas/);
-  assert.doesNotMatch(app.get('checkStatus').textContent,/Contagem do catálogo WhatsApp por atualizar/);
+  assert.match(app.get('checkStatus').textContent, /^36 viaturas · 7 elétricos · 29 híbridos/);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Contagem do catálogo WhatsApp por atualizar/);
+  assert.match(app.get('checkDetails').textContent, /Antes da seleção no Standvirtual: 3 anúncios/);
 });
