@@ -141,3 +141,35 @@ test('automatic and manual previews share a single complete asset in either orde
     }
   }
 });
+
+
+test('full catalogue includes Samucar hybrids and creates signed videos with original photos', async () => {
+  const { setup, calls, files } = fixture();
+  const id = 'SAM' + 'a'.repeat(32);
+  const image = 'https://www.samucar.pt/api/images/migrated/123456/0.jpg';
+  const second = 'https://www.samucar.pt/api/images/migrated/123456/1.webp';
+  const hybrid = { id, title: 'Toyota Corolla', brand: 'Toyota', fuel: 'Híbrido-Gasolina', year: 2022,
+    mileage: 34000, price: 21990, image, images: [image, second], url: 'https://www.samucar.pt/viaturas/toyota-corolla-aaaaaa' };
+  const electric = { id: idA, title: 'Renault ZOE', brand: 'Renault', fuel: 'Elétrico', price: 16990, image: photo(idA) };
+  let catalogue = [electric, hybrid];
+  let liveHybrids = [hybrid];
+  const videos = createManualStoryVideos({ ...setup, catalogue: async () => catalogue, readHybrids: async () => liveHybrids });
+  const result = await videos.list();
+  assert.deepEqual(result.items.map(item => item.id), [idA, id]);
+  assert.equal(result.items[1].image, image);
+  assert.equal(result.items[1].price, '21990.00 EUR');
+  assert.equal(result.items[1].fuel, 'Híbrido-Gasolina');
+  assert.deepEqual(result.items[1].sources, ['Samucar · site']);
+  assert.equal(result.items[0].plate, 'AA-44-AA');
+  const preview = await videos.preview(id);
+  assert.deepEqual(calls.render.at(-1).image_links, [image, second]);
+  assert.equal(calls.render.at(-1).price, '21990.00 EUR');
+  const path = verifyInstagramVideoQuery(Object.fromEntries(new URL(preview.videoUrl).searchParams), env);
+  assert.ok(files.has(path));
+  assert.equal((await videos.validate(id, preview.fingerprint)).id, id);
+  liveHybrids = [];
+  await assert.rejects(videos.validate(id, preview.fingerprint), { code: 'story_vehicle_unavailable' });
+  liveHybrids = [hybrid];
+  catalogue = [electric];
+  await assert.rejects(videos.preview(id), { code: 'story_vehicle_unavailable' });
+});

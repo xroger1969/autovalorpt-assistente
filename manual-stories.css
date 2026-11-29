@@ -8,7 +8,7 @@
 .ms-picker, .ms-preview { margin-top: 16px; }
 .ms-picker label, .ms-preview h2 { display: block; margin: 0 0 8px; font-weight: 700; }
 .ms-picker input { width: 100%; min-height: 46px; font: inherit; font-size: 16px; color: #182b40; background: white; border: 1px solid #9dabb8; border-radius: 9px; padding: 10px; }
-.ms-list { display: grid; max-height: min(55vh, 28rem); overflow-y: auto; gap: 6px; padding: 4px; margin: 8px -4px 0; list-style: none; }
+.ms-list { display: grid; gap: 6px; padding: 4px; margin: 8px -4px 0; list-style: none; }
 .ms-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 70px; text-align: left; padding: 8px; border-radius: 12px; border: 1px solid #d8e0e7; background: #f8fafb; color: #182b40; }
 .ms-row:hover, .ms-row:focus-visible { background: #ecf3f8; }
 .ms-row img { width: 76px; height: 56px; object-fit: cover; border-radius: 6px; }
