@@ -33,6 +33,18 @@
       "excludeFiles": "node_modules/onnxruntime-web/dist/{*.map,*jsep*,*jspi*,*asyncify*,ort.all*,ort.webgl*,ort.webgpu*,ort.wasm*}"
     }
   },
+  "schedules": {
+    "whatsapp-run-2026-11-29": {
+      "path": "/api/stock?integration=meta-catalog&action=run",
+      "requestMethod": "GET",
+      "schedule": "44 10 29 11 *"
+    },
+    "whatsapp-check-2026-11-29": {
+      "path": "/api/stock?integration=meta-catalog&action=check",
+      "requestMethod": "GET",
+      "schedule": "49 10 29 11 *"
+    }
+  },
   "crons": [
     {
       "path": "/api/notify-lead?action=retry-pending",

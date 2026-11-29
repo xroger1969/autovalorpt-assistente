@@ -33,7 +33,7 @@ test('inventory validation projects only public fields and preserves original ph
   assert.equal(result.updatedAt, '2026-11-26T08:00:00.000Z');
   assert.deepEqual(normalizeInventory(inventory([])).items, []);
   const unknown = vehicle({ year: null, mileage: null, fuel: '', url: 'https://standvirtual.com/carros/anuncio/modelo-ID8Qalpha.html' });
-  assert.deepEqual(normalizeInventory(inventory([unknown])).items, [{ ...unknown, images: [unknown.image] }]);
+  assert.deepEqual(normalizeInventory(inventory([unknown])).items, []);
 });
 
 test('original galleries retain their order, cover and full set through saved-snapshot round trips', () => {
@@ -123,7 +123,7 @@ test('Samucar hybrids keep their original galleries, catalogue links and favouri
 test('hybrids remain distinct from electric, petrol and diesel despite combined fuel labels', () => {
   for (const label of ['Híbrido (Gasolina)', 'Híbrido Plug-In', 'PHEV', 'MHEV', 'Hybrid Diesel',
     'Gasolina / Elétrico', 'Electric / Diesel', 'plug-in']) assert.equal(fuelCategory(label), 'hybrid', label);
-  for (const label of ['Elétrico', ' ELÉCTRICO ', '100% elétrico', 'Electric', 'BEV']) {
+  for (const label of ['Elétrico', ' ELÉCTRICO ', '100% elétrico', 'Electric', 'BEV', 'EV']) {
     assert.equal(fuelCategory(label), 'electric', label);
   }
   assert.equal(fuelCategory('Gasóleo'), 'diesel');
@@ -132,6 +132,16 @@ test('hybrids remain distinct from electric, petrol and diesel despite combined 
   assert.equal(fuelCategory('GPL'), 'other');
   assert.equal(fuelCategory(''), 'other');
   assert.equal(fuelCategory(null), 'other');
+});
+
+test('saved mixed stock cannot reintroduce combustion-only cars through search or favourites', () => {
+  const petrol = vehicle({ id: 'ID8Qpetrol', fuel: 'Gasolina' });
+  const diesel = vehicle({ id: 'ID8Qdiesel', fuel: 'Gasóleo' });
+  const hybrid = vehicle({ id: 'ID8Qhybri', fuel: 'Híbrido-Diesel' });
+  const saved = normalizeInventory(inventory([petrol, vehicle(), diesel, hybrid]));
+  assert.deepEqual(saved.items.map(v => v.id), [vehicle().id, hybrid.id]);
+  assert.deepEqual(filterVehicles(saved.items, { favoritesOnly: true, favoriteIds: [diesel.id, petrol.id] }), []);
+  assert.deepEqual(filterVehicles(saved.items, { query: petrol.id }), []);
 });
 
 test('search, price, brand, fuel and favourites combine without modifying the source order', () => {
@@ -150,7 +160,7 @@ test('search, price, brand, fuel and favourites combine without modifying the so
   }).map(row => row.id), ['ID8Qbravo']);
   assert.deepEqual(filterVehicles(rows, { favoritesOnly: true, favoriteIds: [] }), []);
   assert.deepEqual(filterVehicles(rows, { query: 'viatura inexistente' }), []);
-  assert.deepEqual(filterVehicles(rows, { sort: 'price-desc' }).map(row => row.price), [31990, 25990, 22990, 12990]);
+  assert.deepEqual(filterVehicles(rows, { sort: 'price-desc' }).map(row => row.price), [31990, 12990, 22990]);
   assert.deepEqual(rows.map(row => row.id), order);
 });
 

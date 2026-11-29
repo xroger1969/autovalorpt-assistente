@@ -99,6 +99,17 @@ test('legacy saved catalogues without a gallery remain usable with the original 
   assert.equal(snapshot.items[0].image, vehicle.image);
 });
 
+test('an older mixed snapshot exposes only eligible vehicles to every native screen', () => {
+  const petrol = car('ID8Qpetrol', { fuel: 'Gasolina' });
+  const diesel = car('ID8Qdiesel', { fuel: 'Gasóleo' });
+  const unknown = car('ID8Qother1', { fuel: '' });
+  const hybrid = car('ID8Qhybri', { fuel: 'Híbrido-Diesel' });
+  const snapshot = normalizeInventory(payload([petrol, vehicle, diesel, unknown, hybrid]));
+  assert.deepEqual(snapshot.items, [vehicle, hybrid]);
+  assert.deepEqual(filterVehicles(snapshot.items, { favoritesOnly: true, favoriteIds: [petrol.id, diesel.id] }), []);
+  assert.deepEqual(filterVehicles(snapshot.items, { query: petrol.id }), []);
+});
+
 test('the first refresh restores a legacy cached gallery even when its server revision and date are current', () => {
   const { images: _gallery, ...legacy } = vehicle;
   const cached = normalizeInventory({ ...payload(), items: [legacy] });
@@ -168,6 +179,7 @@ test('hybrids remain separate even when fuel also mentions electricity or gasoli
     assert.equal(fuelCategory(value), 'hybrid', value);
   }
   assert.equal(fuelCategory('100% Elétrico'), 'electric');
+  assert.equal(fuelCategory('EV'), 'electric');
   assert.equal(fuelCategory('Gasóleo'), 'diesel');
   assert.equal(fuelCategory('Gasolina'), 'petrol');
   assert.equal(fuelCategory('Não indicado'), 'other');
@@ -183,8 +195,8 @@ test('combines accent-insensitive search, brand, fuel, price and favourites with
   assert.deepEqual(filterVehicles(stock, { query: 'zoe eletrico', brand: 'renault', fuel: 'electric', maxPrice: '15000' }).map(v => v.id), [vehicle.id]);
   assert.deepEqual(filterVehicles(stock, { fuel: 'hybrid' }).map(v => v.id), ['ID8Q1lYB']);
   assert.deepEqual(filterVehicles(stock, { favoritesOnly: true, favoriteIds: [vehicle.id], maxPrice: 12000 }), []);
-  assert.deepEqual(filterVehicles(stock, { sort: 'year-desc' }).map(v => v.id), ['ID8Q1pSL', 'ID8Q1lYB', vehicle.id]);
-  assert.deepEqual(filterVehicles(stock, { sort: 'mileage-asc' }).map(v => v.id), ['ID8Q1pSL', 'ID8Q1lYB', vehicle.id]);
+  assert.deepEqual(filterVehicles(stock, { sort: 'year-desc' }).map(v => v.id), ['ID8Q1pSL', vehicle.id, 'ID8Q1lYB']);
+  assert.deepEqual(filterVehicles(stock, { sort: 'mileage-asc' }).map(v => v.id), ['ID8Q1pSL', vehicle.id, 'ID8Q1lYB']);
   assert.deepEqual(stock, original);
 });
 

@@ -10,7 +10,7 @@ O painel continua acessível em `/stock-rapido.html`, através da rewrite para `
 
 ## Atualização do catálogo
 
-O modo público `GET /api/stock?integration=catalogue-app` lê a última cópia válida das contas Standvirtual Samucar e AutoValorPT, também usada pelo WhatsApp/Meta. As versões atualizadas da app pedem `&version=2` e recebem também os híbridos disponíveis no site da Samucar. A aplicação abre as fotografias originais diretamente nos respetivos sites.
+O modo público `GET /api/stock?integration=catalogue-app` lê a última cópia válida das contas Standvirtual Samucar e AutoValorPT, também usada pelo WhatsApp/Meta. As versões atualizadas da app pedem `&version=2` e incluem os híbridos disponíveis no site da Samucar. O XML do catálogo do WhatsApp reúne a mesma seleção pela mesma ordem. A aplicação abre as fotografias originais diretamente nos respetivos sites.
 
 A rotina das 08h00 e o botão **Atualizar tudo** consultam a lista pública da Samucar. A integração guarda os dados e os endereços das fotografias. Se a leitura falhar, conserva a última lista válida. Uma atualização administrativa isolada pode usar `POST /api/stock?integration=morning-flow&action=refresh-samucar`.
 
@@ -24,7 +24,7 @@ A consulta pública não inicia uma sincronização, não publica em redes socia
 
 A app consulta a fonte ao abrir, ao regressar ao primeiro plano, de 60 em 60 segundos enquanto está visível e através da atualização manual. Se a ligação falhar, a última cópia local pode continuar visível, claramente identificada como informação guardada. Essa cópia não constitui confirmação atual de disponibilidade ou preço. A recuperação da ligação volta a consultar o stock.
 
-Os filtros incluem híbridos como categoria própria, distinta de elétricos, gasolina e gasóleo. Os favoritos são guardados apenas no navegador/dispositivo; não criam uma conta de cliente nem sincronizam entre dispositivos. O contacto atual da AutoValorPT nesta app é `+351 965 637 736`. Abrir uma ligação WhatsApp prepara a mensagem; o visitante confirma o envio no WhatsApp.
+Os filtros são **Todos**, **Elétricos** e **Híbridos**. Em **Todos**, os elétricos aparecem primeiro. Cada capa preenche uma moldura horizontal de proporção 3:2, e a ficha permite ver a fotografia completa. Os favoritos são guardados apenas no navegador/dispositivo; não criam uma conta de cliente nem sincronizam entre dispositivos. O contacto atual da AutoValorPT nesta app é `+351 965 637 736`. Abrir uma ligação WhatsApp prepara a mensagem; o visitante confirma o envio no WhatsApp.
 
 ## PWA e cache
 

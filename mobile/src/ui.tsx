@@ -48,7 +48,9 @@ export function Chip({ title, selected, onPress, icon }: { title: string; select
     <Text style={[s.chipText, selected && s.chipTextSelected]}>{title}</Text>
   </Pressable>;
 }
-export function VehicleImage({ uri, title, style }: { uri: string; title: string; style?: StyleProp<ViewStyle> }) {
+export function VehicleImage({ uri, title, style, contentFit = 'contain' }: {
+  uri: string; title: string; style?: StyleProp<ViewStyle>; contentFit?: 'cover' | 'contain';
+}) {
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [uri]);
   return <View style={[s.imageFrame, style]}>
@@ -58,7 +60,7 @@ export function VehicleImage({ uri, title, style }: { uri: string; title: string
         <Text style={s.imageRetryText}>Tentar novamente</Text>
       </Pressable></View> :
       <Image key={uri} source={{ uri }} recyclingKey={uri} accessibilityLabel={title} accessible
-        contentFit="contain" cachePolicy="disk" transition={0} style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />}
+        contentFit={contentFit} contentPosition="center" cachePolicy="disk" transition={0} style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />}
   </View>;
 }
 export function EmptyState({ icon = 'car-outline', title, message, action, onAction, loading = false }: {

@@ -15,7 +15,7 @@ import { BIO_LINKS } from './src/links';
 import {
   filterVehicles, formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, WHATSAPP_NUMBER,
-  type FuelCategory, type SortOrder, type Vehicle,
+  type CatalogueFuelFilter, type SortOrder, type Vehicle,
 } from './src/catalogue';
 import { BrandMark, Button, Chip, colors, EmptyState, Icon, IconButton, Notice, VehicleImage, type IconName } from './src/ui';
 import { VehicleGallery } from './src/VehicleGallery';
@@ -75,7 +75,7 @@ function CatalogueApp() {
   const listRef = useRef<FlatList<Vehicle>>(null);
   const [tab, setTab] = useState<Tab>('stock');
   const [query, setQuery] = useState('');
-  const [fuel, setFuel] = useState<FuelCategory | 'all'>('all');
+  const [fuel, setFuel] = useState<CatalogueFuelFilter>('all');
   const [brand, setBrand] = useState('all');
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [sort, setSort] = useState<SortOrder>('price-asc');
@@ -141,7 +141,7 @@ function CatalogueApp() {
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
-            {(['all', 'electric', 'hybrid', 'petrol'] as const).map(value =>
+            {(['all', 'electric', 'hybrid'] as const).map(value =>
               <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
           </ScrollView>
           <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? ' encontradas' : ' em stock'}</Text>
@@ -203,7 +203,7 @@ function CatalogueApp() {
           {preferences.comparisonIds.length > 0 && <Button title="Limpar seleção guardada" variant="secondary" onPress={() => preferences.clearComparison()} />}</> : <>
           <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.compareScroller}>
             {comparison.map(item => <View key={item.id} style={[s.comparisonCard, { width: Math.max(235, Math.min(300, contentWidth - 65)) }]}>
-              <VehicleImage uri={item.image} title={item.title} />
+              <VehicleImage uri={item.image} title={item.title} contentFit="cover" />
               <View style={s.compareBody}><View style={s.compareTitleRow}><Text style={s.compareBrand}>{item.brand.toUpperCase()}</Text>
                 <IconButton name="close" label={`Retirar ${item.title} da comparação`} onPress={() => preferences.toggleComparison(item.id)} /></View>
                 <Text style={s.compareTitle} numberOfLines={3}>{item.title}</Text>
@@ -327,7 +327,7 @@ function VehicleCard({ vehicle, width, favorite, comparing, preferencesReady, on
 }) {
   const category = fuelCategory(vehicle.fuel);
   return <View style={[s.card, { width }]}>
-    <View><Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Ver ${vehicle.title}`}><VehicleImage uri={vehicle.image} title={vehicle.title} /></Pressable>
+    <View><Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Ver ${vehicle.title}`}><VehicleImage uri={vehicle.image} title={vehicle.title} contentFit="cover" /></Pressable>
       <View style={s.cardFuel}><Text style={s.cardFuelText}>{category === 'electric' ? 'Elétrico' : category === 'hybrid' ? 'Híbrido' : vehicle.fuel || 'Viatura'}</Text></View>
       <View style={s.cardFavorite}><IconButton name={favorite ? 'heart' : 'heart-outline'} selected={favorite} disabled={!preferencesReady}
         label={`${favorite ? 'Retirar' : 'Guardar'} ${vehicle.title} ${favorite ? 'dos' : 'nos'} favoritos`} onPress={onFavorite} /></View>

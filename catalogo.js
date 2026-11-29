@@ -116,7 +116,7 @@
       // The remote gallery verification is the relevant result in this state.
       $('photoCounts').replaceChildren();
       $('photoStatus').textContent = 'Fotografias principais e galerias das viaturas verificadas na Meta.';
-      $('photoNote').textContent = 'O catálogo utiliza exclusivamente fotografias originais do Standvirtual, sem adicionar fundos ou modificar imagens.';
+      $('photoNote').textContent = 'O catálogo utiliza exclusivamente fotografias originais do Standvirtual e da Samucar, sem adicionar fundos ou modificar imagens.';
       return;
     }
     const diagnostics = Array.isArray(r.imageDiagnostics) ? r.imageDiagnostics.filter(entry =>
@@ -134,7 +134,7 @@
       : 'Ainda sem verificação das fotografias originais.';
     $('photoNote').textContent = totals.review_required || totals.failed
       ? 'O catálogo utiliza apenas fotografias originais, sem alterações de fundo. Confirme os elementos pendentes antes de importar.'
-      : 'O catálogo utiliza exclusivamente fotografias originais do Standvirtual, sem adicionar fundos ou modificar imagens.';
+      : 'O catálogo utiliza exclusivamente fotografias originais do Standvirtual e da Samucar, sem adicionar fundos ou modificar imagens.';
   }
   function show(data) {
     configuration = data.configuration || configuration;

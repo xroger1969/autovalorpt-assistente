@@ -590,8 +590,8 @@ test('automatic sync holds arrivals on both destinations, applies one decision, 
   const selected = await f.source.decide({ revision: preview.revision, mode: 'choose', selectedIds: [second.id] });
   assert.equal(selected.valid, true);
   const app = await publicCatalogue(f.source);
-  assert.deepEqual(app.items.map(row => row.id), [second.id, 'ID8stock1', 'ID8stock2']);
-  assert.equal(app.items[0].image, second.image_link);
+  assert.deepEqual(app.items.map(row => row.id), ['ID8stock1', second.id, 'ID8stock2']);
+  assert.equal(app.items.find(row => row.id === second.id).image, second.image_link);
   const xml = stockFeedXml((await f.source.feed('latest')).csv);
   assert.ok(xml.includes(second.image_link)); assert.ok(!xml.includes(first.id));
   assert.equal((await f.source.decide({ revision: preview.revision, mode: 'all' })).reason, 'stock_selection_stale');

@@ -1,7 +1,7 @@
 import {
   normalizeInventory, isVehicleId, fuelCategory, filterVehicles, readFavoriteIds,
   saveFavoriteIds, FAVORITES_KEY, formatPrice, formatMileage, vehicleShareUrl, whatsappUrl,
-} from './catalogue-core.js?v=20261129-2';
+} from './catalogue-core.js?v=20261129-3';
 
 const $ = id => document.getElementById(id);
 const SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v2';
@@ -136,8 +136,9 @@ function renderVehicles() {
     imageButton.setAttribute('aria-label', `Ver ${item.title}`);
     imageButton.addEventListener('click', () => openVehicle(item.id));
     const fuel = node.querySelector('.fuel-badge');
-    fuel.textContent = item.fuel || 'Combustível por confirmar';
-    fuel.classList.add(fuelCategory(item.fuel));
+    const category = fuelCategory(item.fuel);
+    fuel.textContent = category === 'hybrid' ? 'Híbrido' : 'Elétrico';
+    fuel.classList.add(category);
     const favorite = node.querySelector('.card-favorite');
     favoriteState(favorite, item);
     favorite.addEventListener('click', () => toggleFavorite(item));

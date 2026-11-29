@@ -1,6 +1,6 @@
 # AutoValorPT: verificação e importação do catálogo Meta
 
-A produção usa snapshots validados da união dos inventários completos Standvirtual da Samucar Premium e da AutoValorPT. A Google Sheets mantém-se como espelho diário e como semente única do histórico. O catálogo e o feed existentes são preservados. Cada importação manual usa a representação XML do URL imutável correspondente ao hash auditado; a importação periódica da Meta é migrada para a representação XML do último snapshot confirmado, preservando o seu intervalo.
+A app e o catálogo do WhatsApp reúnem os elétricos e híbridos selecionados das duas contas Standvirtual e os híbridos disponíveis no site público da Samucar. A lista apresenta primeiro os elétricos e depois os híbridos, por preço crescente dentro de cada grupo. A Google Sheets mantém-se como espelho diário e como semente única do histórico. O catálogo e o feed existentes são preservados. Cada importação manual usa a representação XML do URL imutável correspondente ao hash auditado; a importação periódica da Meta é migrada para a representação XML do último snapshot confirmado, preservando o seu intervalo.
 
 ## Contas Standvirtual incluídas
 
@@ -21,11 +21,11 @@ As galerias de vídeo continuam limitadas a estas duas origens e à viatura exat
 
 O catálogo Meta recebe a fotografia principal e, conservadoramente, até **20 fotografias adicionais**, por ordem. A galeria completa, até 100 fotografias, permanece disponível para a app web e nativa; os limites de cada canal são aplicados apenas ao exportar.
 
-O CSV interno conserva os nove campos existentes e acrescenta a coluna opcional `additional_image_link`. Para a Meta, o servidor produz RSS XML com um elemento `additional_image_link` por fotografia adicional, evitando juntar os longos URLs originais num único campo CSV. O hash do snapshot continua a identificar o CSV validado do qual o XML é gerado.
+O CSV interno conserva os nove campos existentes e acrescenta a coluna opcional `additional_image_link`. Para a Meta, o servidor produz RSS XML com um elemento `additional_image_link` por fotografia adicional, evitando juntar os longos URLs originais num único campo CSV. O novo snapshot de importação identifica pelo hash os próprios bytes do XML e inclui a categoria de cada viatura em `g:product_type`. Os URLs das importações anteriores continuam acessíveis no formato correspondente.
 
 | Utilização | Endereço |
 | --- | --- |
-| Importação Meta de um snapshot confirmado | `/api/stock?integration=stock-feed&snapshot=HASH&format=xml` |
+| Importação Meta de um snapshot confirmado | `/api/stock?integration=stock-feed&snapshot=HASH&format=xml&version=2` |
 | Agendamento periódico da Meta | `/api/stock?integration=stock-feed&snapshot=latest&format=xml` |
 | Leitura CSV compatível com integrações anteriores | `/api/stock?integration=stock-feed&snapshot=HASH` |
 

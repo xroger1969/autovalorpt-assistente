@@ -119,21 +119,26 @@ export function normalizeInventory(payload) {
       url: publicUrl(item.url, 'advert', item.id),
     };
   });
-  return { updatedAt, revision: payload.revision, items };
+  return { updatedAt, revision: payload.revision, items: items.filter(isElectrifiedVehicle) };
 }
 
 export function fuelCategory(fuel) {
   const label = fold(fuel);
-  const hasElectric = /\b(?:eletric[oa]s?|electric(?:[oa]s?)?|bev)\b/.test(label);
+  const hasElectric = /\b(?:eletric[oa]s?|electric(?:[oa]s?)?|bev|ev)\b/.test(label);
   const hasPetrol = /\b(?:gasolina|gasoline|petrol|benzina)\b/.test(label);
   const hasDiesel = /\b(?:gasoleo|diesel)\b/.test(label);
   // A hybrid may mention electricity, petrol and diesel. Check it first.
-  if (/\b(?:hibrid\w*|hybrid\w*|phev|mhev|hev)\b|\bplug[\s-]?in\b/.test(label) ||
+  if (/\b(?:hibrid\w*|hybrid\w*|phev|mhev|fhev|hev)\b|\bplug[\s-]?in\b/.test(label) ||
       hasElectric && (hasPetrol || hasDiesel)) return 'hybrid';
   if (hasElectric) return 'electric';
   if (hasDiesel) return 'diesel';
   if (hasPetrol) return 'petrol';
   return 'other';
+}
+
+export function isElectrifiedVehicle({ fuel }) {
+  const category = fuelCategory(fuel);
+  return category === 'electric' || category === 'hybrid';
 }
 
 export function filterVehicles(items, {
@@ -145,7 +150,8 @@ export function filterVehicles(items, {
   const favorites = new Set(favoriteIds);
   const limit = maxPrice === null || maxPrice === '' ? null : Number(maxPrice);
   const filtered = items.filter(item => {
-    if (fuel !== 'all' && fuelCategory(item.fuel) !== fuel) return false;
+    const category = fuelCategory(item.fuel);
+    if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
     if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
     if (limit !== null && Number.isFinite(limit) && item.price > limit) return false;
     if (favoritesOnly && !favorites.has(item.id)) return false;
@@ -160,7 +166,8 @@ export function filterVehicles(items, {
     'mileage-asc': (a, b) => (a.mileage ?? Infinity) - (b.mileage ?? Infinity),
     title: compareTitle,
   }[sort] || ((a, b) => a.price - b.price);
-  return filtered.sort((a, b) => by(a, b) || compareTitle(a, b));
+  return filtered.sort((a, b) => Number(fuelCategory(b.fuel) === 'electric') - Number(fuelCategory(a.fuel) === 'electric')
+    || by(a, b) || compareTitle(a, b));
 }
 
 function cleanFavoriteIds(ids) {

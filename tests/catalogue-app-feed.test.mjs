@@ -53,7 +53,7 @@ test('public catalogue projects the committed snapshot without scraping, writing
   const result = await call(handler);
   assert.equal(result.code, 200);
   assert.deepEqual(result.body, {
-    ok: true, updatedAt: checkedAt, revision: record.fingerprint, total: 1,
+    ok: true, updatedAt: checkedAt, revision: fingerprint(record.fingerprint + '\nelectric-first-v1'), total: 1,
     items: [{ id: 'ID8Qapp01', title: 'BMW X1 1.5 xDrive25e', brand: 'BMW', year: 2020,
       mileage: 68000, price: 22990, fuel: 'Híbrido Plug-In', image: active.image_link, images: [active.image_link], url: active.link }],
     contact: { whatsapp: '351965637736' },
@@ -69,21 +69,28 @@ test('public catalogue projects the committed snapshot without scraping, writing
   assert.equal((await source.feed(record.fingerprint)).checkedAt, undefined);
 });
 
-test('explicit catalogue metadata preserves plug-in and conventional hybrids, decimals and original photos', async () => {
+test('both public feeds keep only confirmed electrics and hybrids, including diesel hybrids', async () => {
   const rows = [
     car('ID8Qplug1', { title: 'BMW X1 1.5 xDrive25e', fuel: 'Híbrido Plug-In', price: '22990.50 EUR' }),
     car('ID8Qhybr1', { title: 'Toyota Corolla 1.8', brand: 'Toyota', fuel: 'Híbrido (Gasolina)' }),
-    car('ID8Qdies1', { title: 'Mercedes-Benz E 220 d | AMG', brand: 'Mercedes-Benz', fuel: 'Diesel', mileage: 0 }),
+    car('ID8Qdies1', { fuel: 'Diesel' }),
+    car('ID8Qpetr1', { fuel: 'Gasolina' }),
+    car('ID8Qdies2', { title: 'Mercedes-Benz E 300 de | AMG', brand: 'Mercedes-Benz', fuel: 'Híbrido-Diesel', mileage: 0 }),
     car('ID8Qelec1', { title: 'Renault ZOE "Intens"', brand: 'Renault', fuel: 'Elétrico' }),
   ];
-  const result = await call(createCatalogueAppFeed({ source: { feed: async () => snapshot(rows, { secret: 'PRIVATE_SNAPSHOT_TOKEN' }) } }));
+  const record = snapshot(rows, { secret: 'PRIVATE_SNAPSHOT_TOKEN' });
+  const handler = createCatalogueAppFeed({ source: { feed: async () => record }, samucar: { latest: async () => null } });
+  const result = await call(handler);
   assert.equal(result.code, 200);
-  assert.deepEqual(result.body.items.map(item => item.fuel), ['Híbrido Plug-In', 'Híbrido (Gasolina)', 'Diesel', 'Elétrico']);
-  assert.equal(result.body.items[0].price, 22990.5);
-  assert.equal(result.body.items[2].title, 'Mercedes-Benz E 220 d | AMG');
-  assert.equal(result.body.items[2].mileage, 0);
-  assert.equal(result.body.items[3].title, 'Renault ZOE "Intens"');
-  assert.deepEqual(result.body.items.map(item => item.image), rows.map(item => item.image_link));
+  assert.deepEqual((await call(handler, 'GET', { version: '2' })).body, result.body);
+  assert.notEqual(result.body.revision, record.fingerprint, 'older clients refresh their mixed snapshot');
+  assert.equal(result.body.total, 4);
+  assert.deepEqual(result.body.items.map(item => item.fuel), ['Elétrico', 'Híbrido-Diesel', 'Híbrido (Gasolina)', 'Híbrido Plug-In']);
+  assert.equal(result.body.items[3].price, 22990.5);
+  assert.equal(result.body.items[1].title, 'Mercedes-Benz E 300 de | AMG');
+  assert.equal(result.body.items[1].mileage, 0);
+  assert.equal(result.body.items[0].title, 'Renault ZOE "Intens"');
+  assert.deepEqual(result.body.items.map(item => item.image), [rows[5], rows[4], rows[1], rows[0]].map(item => item.image_link));
   assert.doesNotMatch(JSON.stringify(result.body), /PRIVATE_SNAPSHOT_TOKEN/);
 });
 
@@ -125,11 +132,8 @@ test('legacy or conflicting text never becomes guessed year, mileage or fuel', a
   const conflicting = { ...car('ID8Qother'), description: 'BMW X1 1.5 xDrive25e. Gasolina. 2021. 68 000 km.' };
   const result = await call(createCatalogueAppFeed({ source: { feed: async () => snapshot([legacy, conflicting]) } }));
   assert.equal(result.code, 200);
-  assert.deepEqual({ title: result.body.items[0].title, year: result.body.items[0].year,
-    mileage: result.body.items[0].mileage, fuel: result.body.items[0].fuel },
-  { title: 'Peugeot 2008', year: null, mileage: null, fuel: '' });
-  assert.equal(result.body.items[1].year, 2020);
-  assert.equal(result.body.items[1].fuel, '');
+  assert.deepEqual(result.body.items, []);
+  assert.equal(result.body.total, 0);
 });
 
 test('GET and HEAD read latest only; user parameters cannot synchronise, select snapshots or mutate stock', async () => {

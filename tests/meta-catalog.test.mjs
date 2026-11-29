@@ -39,6 +39,24 @@ function galleryAudit(galleries = [[originalImages[0].replace('/image', '-interi
 }
 const galleryProducts = audit => imageProducts(audit).map(item => ({ ...item, additional_image_urls: [...audit.expectedAdditionalImages[item.retailer_id]] }));
 
+test('Meta checks Samucar IDs, the pinned XML and every original photo before confirming WhatsApp approval', async () => {
+  const id = 'SAM00000000000000000000000000123456';
+  const image = 'https://www.samucar.pt/api/images/migrated/123456/0.jpg';
+  const side = 'https://www.samucar.pt/api/images/migrated/123456/1.jpg';
+  const feedHash = 'b'.repeat(64);
+  const audit = { valid: true, sourceCount: 1, expectedCount: 1, feedHash,
+    feedUrl: `https://autovalorpt-assistente.vercel.app/api/stock?integration=stock-feed&snapshot=${feedHash}&format=xml&version=2`,
+    items: [{ ...items[0], id, image_link: image, additional_image_link: side }],
+    expectedImages: { [id]: image }, expectedAdditionalImages: { [id]: [side] } };
+  const products = galleryProducts(audit);
+  const f = fixture({ auditSource: async () => structuredClone(audit), remote: { products } });
+  assert.equal((await f.service.check()).catalogConfirmed, true);
+  products[0].additional_image_urls = [];
+  assert.deepEqual((await f.service.check()).imageMismatchIds, [id]);
+  audit.expectedAdditionalImages[id] = [side.replace('www.samucar.pt', 'www.example.com')];
+  assert.equal((await f.service.check()).sourceValid, false);
+});
+
 test('different source and feed counts survive persistence and status reads', async () => {
   const f = fixture({ auditSource: async () => ({ valid: false, reason: 'source_feed_mismatch', sourceCount: 9, expectedCount: 7 }) });
   const report = await f.service.run();

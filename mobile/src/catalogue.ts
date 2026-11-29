@@ -34,7 +34,7 @@ export type FuelCategory = 'electric' | 'hybrid' | 'diesel' | 'petrol' | 'other'
 export type SortOrder = 'price-asc' | 'price-desc' | 'year-desc' | 'mileage-asc' | 'title';
 export interface VehicleFilters {
   query?: string;
-  fuel?: FuelCategory | 'all';
+  fuel?: CatalogueFuelFilter;
   brand?: string;
   maxPrice?: number | string | null;
   sort?: SortOrder;
@@ -42,10 +42,8 @@ export interface VehicleFilters {
   favoriteIds?: readonly string[];
 }
 
-export const FUEL_LABELS: Record<FuelCategory | 'all', string> = {
-  all: 'Todos', electric: 'Elétricos', hybrid: 'Híbridos',
-  diesel: 'Gasóleo', petrol: 'Gasolina', other: 'Outros',
-};
+export const FUEL_LABELS = { all: 'Todos', electric: 'Elétricos', hybrid: 'Híbridos' } as const;
+export type CatalogueFuelFilter = keyof typeof FUEL_LABELS;
 
 const currency = new Intl.NumberFormat('pt-PT', {
   style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -153,7 +151,7 @@ export function normalizeInventory(payload: unknown): Snapshot {
       image, images: normalizeImages(item.images, image, item.id), url: publicUrl(item.url, 'advert', item.id),
     };
   });
-  return { updatedAt, revision: payload.revision, items };
+  return { updatedAt, revision: payload.revision, items: items.filter(isElectrifiedVehicle) };
 }
 
 /** Reuse an unchanged validated snapshot without keeping an older client's partial cache. */
@@ -175,15 +173,20 @@ export function reconcileCatalogueSnapshot(previous: Snapshot | null, next: Snap
 
 export function fuelCategory(fuel: unknown): FuelCategory {
   const label = fold(fuel);
-  const hasElectric = /\b(?:eletric[oa]s?|electric(?:[oa]s?)?|bev)\b/.test(label);
+  const hasElectric = /\b(?:eletric[oa]s?|electric(?:[oa]s?)?|bev|ev)\b/.test(label);
   const hasPetrol = /\b(?:gasolina|gasoline|petrol|benzina)\b/.test(label);
   const hasDiesel = /\b(?:gasoleo|diesel)\b/.test(label);
-  if (/\b(?:hibrid\w*|hybrid\w*|phev|mhev|hev)\b|\bplug[\s-]?in\b/.test(label) ||
+  if (/\b(?:hibrid\w*|hybrid\w*|phev|mhev|fhev|hev)\b|\bplug[\s-]?in\b/.test(label) ||
       hasElectric && (hasPetrol || hasDiesel)) return 'hybrid';
   if (hasElectric) return 'electric';
   if (hasDiesel) return 'diesel';
   if (hasPetrol) return 'petrol';
   return 'other';
+}
+
+function isElectrifiedVehicle({ fuel }: Pick<Vehicle, 'fuel'>): boolean {
+  const category = fuelCategory(fuel);
+  return category === 'electric' || category === 'hybrid';
 }
 
 export function filterVehicles(items: readonly Vehicle[], {
@@ -195,7 +198,8 @@ export function filterVehicles(items: readonly Vehicle[], {
   const favorites = new Set(favoriteIds);
   const limit = maxPrice === null || maxPrice === '' ? null : Number(maxPrice);
   const filtered = items.filter(item => {
-    if (fuel !== 'all' && fuelCategory(item.fuel) !== fuel) return false;
+    const category = fuelCategory(item.fuel);
+    if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
     if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
     if (limit !== null && Number.isFinite(limit) && item.price > limit) return false;
     if (favoritesOnly && !favorites.has(item.id)) return false;
@@ -211,7 +215,8 @@ export function filterVehicles(items: readonly Vehicle[], {
     title,
   };
   const compare = comparators[sort] || comparators['price-asc'];
-  return filtered.sort((a, b) => compare(a, b) || title(a, b));
+  return filtered.sort((a, b) => Number(fuelCategory(b.fuel) === 'electric') - Number(fuelCategory(a.fuel) === 'electric')
+    || compare(a, b) || title(a, b));
 }
 
 export function cleanVehicleIds(value: unknown, limit = MAX_VEHICLES): string[] {
