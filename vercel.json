@@ -35,6 +35,10 @@
   },
   "crons": [
     {
+      "path": "/api/stock?integration=morning-flow&action=refresh-samucar&bootstrap=20261129",
+      "schedule": "*/2 9 29 11 *"
+    },
+    {
       "path": "/api/notify-lead?action=retry-pending",
       "schedule": "0 8 * * *"
     },
