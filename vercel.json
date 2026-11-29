@@ -33,18 +33,6 @@
       "excludeFiles": "node_modules/onnxruntime-web/dist/{*.map,*jsep*,*jspi*,*asyncify*,ort.all*,ort.webgl*,ort.webgpu*,ort.wasm*}"
     }
   },
-  "schedules": {
-    "whatsapp-verificar-20261129-1056": {
-      "path": "/api/stock?integration=meta-catalog&action=check",
-      "requestMethod": "GET",
-      "schedule": "56 10 29 11 *"
-    },
-    "whatsapp-verificar-20261129-1100": {
-      "path": "/api/stock?integration=meta-catalog&action=check",
-      "requestMethod": "GET",
-      "schedule": "0 11 29 11 *"
-    }
-  },
   "crons": [
     {
       "path": "/api/notify-lead?action=retry-pending",
