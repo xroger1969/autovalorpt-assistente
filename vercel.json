@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "release/testflight-samucar-20261129": false } },
   "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [
