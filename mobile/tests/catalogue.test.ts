@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cleanVehicleIds, filterVehicles, formatMileage, formatPrice, fuelCategory,
+  CATALOGUE_ENDPOINT, cleanVehicleIds, filterVehicles, formatMileage, formatPrice, fuelCategory, incomingVehicleId,
   isSnapshotStale, MAX_COMPARISON_VEHICLES, MAX_VEHICLE_IMAGES, normalizeInventory, reconcileCatalogueSnapshot, STOCK_STALE_AFTER_MS,
   toggleComparisonIds, vehicleShareMessage, vehicleShareUrl, whatsappUrl,
   type Vehicle,
@@ -53,6 +53,31 @@ test('allows only original images and adverts belonging to the matching public v
     'https://www.standvirtual.com/carros/anuncio/renault-ID8Q1lYB.html',
     'https://www.standvirtual.com/carros/anuncio/renault-ID8Q1pLS.html?secret=x',
   ]) assert.throws(() => normalizeInventory(payload([{ ...vehicle, url }])));
+});
+
+test('Samucar hybrids retain direct original photos, share links and comparison IDs', () => {
+  const id = 'SAM6243a1e3ab754fd58d97ef5e9d5adc79';
+  const image = 'https://www.samucar.pt/api/images/migrated/123456/0.jpg';
+  const interior = 'https://www.samucar.pt/api/images/2026/ada2ab80-f729-4fa0-9b37-a0314b028107.jpg';
+  const url = 'https://www.samucar.pt/viaturas/mercedes-classe-c-c63s-e-performance-5adc79';
+  const hybrid = car(id, { title: 'Mercedes Classe C', brand: 'Mercedes', fuel: 'Híbrido-Diesel', image, images: [image, interior], url });
+  const snapshot = normalizeInventory(payload([vehicle, hybrid]));
+  assert.deepEqual(filterVehicles(snapshot.items, { fuel: 'hybrid' }), [hybrid]);
+  assert.equal(new URL(CATALOGUE_ENDPOINT).searchParams.get('version'), '2');
+  assert.equal(vehicleShareUrl(hybrid), url);
+  assert.ok(new URL(whatsappUrl(hybrid)).searchParams.get('text')?.endsWith(url));
+  assert.equal(incomingVehicleId(`autovalorpt://viatura/${id}`), id);
+  assert.equal(incomingVehicleId(`autovalorpt://viatura/${id}?x=1`), null);
+  assert.equal(incomingVehicleId(`autovalorpt://viatura/${vehicle.id}`), vehicle.id);
+  assert.deepEqual(toggleComparisonIds([vehicle.id], id), [vehicle.id, id]);
+  for (const change of [
+    { url: url.replace('5adc79', '5adc80') },
+    { url: url.replace('www.samucar.pt', 'www.samucar.pt.example') },
+    { url: `${url}?redirect=other` },
+    { image: vehicle.image },
+    { images: [image, 'https://www.samucar.pt/api/stock'] },
+  ]) assert.throws(() => normalizeInventory(payload([vehicle, { ...hybrid, ...change }])));
+  assert.throws(() => normalizeInventory(payload([{ ...vehicle, image }])));
 });
 
 test('preserves the full original gallery in order and makes an independent copy', () => {

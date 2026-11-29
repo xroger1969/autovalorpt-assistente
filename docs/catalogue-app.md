@@ -10,7 +10,9 @@ O painel continua acessível em `/stock-rapido.html`, através da rewrite para `
 
 ## Atualização do catálogo
 
-O modo público `GET /api/stock?integration=catalogue-app` lê exclusivamente o último snapshot válido produzido pelo sistema de stock. É a mesma fonte que alimenta o catálogo WhatsApp/Meta: união das contas Standvirtual Samucar e AutoValorPT, com fotografias originais. As viaturas retiradas do stock deixam de aparecer depois de uma sincronização bem-sucedida.
+O modo público `GET /api/stock?integration=catalogue-app` lê a última cópia válida das contas Standvirtual Samucar e AutoValorPT, também usada pelo WhatsApp/Meta. As versões atualizadas da app pedem `&version=2` e recebem também os híbridos disponíveis no site da Samucar. A aplicação abre as fotografias originais diretamente nos respetivos sites.
+
+A rotina das 08h00 e o botão **Atualizar tudo** consultam a lista pública da Samucar. A integração guarda os dados e os endereços das fotografias. Se a leitura falhar, conserva a última lista válida. Uma atualização administrativa isolada pode usar `POST /api/stock?integration=morning-flow&action=refresh-samucar`.
 
 O estado de stock **v3** guarda a galeria completa de cada viatura disponível, até **100 fotografias**, com a capa primeiro e a ordem do anúncio preservada. A sincronização lê o anúncio exato identificado na montra e valida o ID, vendedor, título, preço e fotografias iniciais antes de aceitar a galeria. Uma galeria inválida ou indisponível conserva o último stock completo; não substitui silenciosamente as fotografias por uma capa isolada. Mantêm-se os originais, sem retoques, substituição de fundos ou imagens geradas.
 
@@ -30,7 +32,7 @@ O manifest é `/app/manifest.webmanifest`, com `id` e `start_url` em `/app/index
 
 Registar `/app/sw.js` com `{ scope: '/app/', updateViaCache: 'none' }`. O service worker fica estritamente limitado à app e não substitui o `OneSignalSDKWorker.js` existente na raiz. A lista de cache contém apenas o HTML, CSS, módulos JavaScript, manifest e ícones desta app. Nunca armazena o endpoint `/api/stock`, imagens externas de viaturas, credenciais, páginas administrativas ou respostas de autenticação.
 
-O HTML deve incluir `<meta name="autovalor-app-build" content="20261126-4">`. As referências a `styles.css`, `catalogue.js` e ao import de `catalogue-core.js` usam `?v=20261126-4`. A instalação só conclui quando todo o shell válido está disponível. As navegações procuram primeiro a página online; na ausência de rede, recuperam a página da mesma versão do shell, preservando ligações `?viatura=ID...`. A API continua a ser consultada pela app e não pelo worker.
+A instalação só conclui quando os ficheiros da versão atual estão disponíveis. As navegações procuram primeiro a página online e recuperam a página guardada quando falta ligação, preservando ligações `?viatura=...`. A app consulta a API diretamente.
 
 O worker não força a substituição de uma versão em utilização. Uma atualização preparada entra em vigor quando a versão anterior deixa de ter janelas abertas. Na ativação são eliminadas apenas caches com o prefixo `autovalor-catalogue-v1-`; caches de outros componentes permanecem intactas. O HTML de uma versão futura nunca substitui o HTML offline da versão atual, e as URLs com versões diferentes de CSS/JS passam diretamente para a rede.
 

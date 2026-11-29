@@ -88,9 +88,11 @@ test('manifest installs the public catalogue with a separate identity, scope and
 test('catalogue worker never intercepts private routes, API calls, external photos or unknown files', () => {
   const worker = runtime();
   for (const url of [
-    '/api/stock?integration=catalogue-app', '/api/stock?integration=morning-flow&action=start',
+    '/api/stock?integration=catalogue-app', '/api/stock?integration=catalogue-app&version=2',
+    '/api/stock?integration=morning-flow&action=start',
     '/stock-rapido.html', '/catalogo.html', '/OneSignalSDKWorker.js', '/app/private.json',
-    'https://ireland.apollo.olxcdn.com/v1/files/photo/image', 'https://wa.me/351965637736',
+    'https://ireland.apollo.olxcdn.com/v1/files/photo/image',
+    'https://www.samucar.pt/api/images/migrated/123456/0.jpg', 'https://wa.me/351965637736',
   ]) {
     assert.equal(worker.dispatch(url), undefined, url);
     assert.equal(worker.dispatch(url, { navigate: true }), undefined, url);
@@ -106,9 +108,11 @@ test('offline navigation keeps a vehicle link while serving one complete version
   assert.equal(worker.cacheStores.get(CACHE).size, 8);
   assert.ok(worker.requests.every(request => request.credentials === 'omit' && request.redirect === 'error'));
   worker.fetchWith(() => { throw new Error('offline'); });
-  const page = await worker.dispatch('/app/index.html?viatura=ID8Q1pLS', { navigate: true });
-  assert.equal(page.status, 200);
-  assert.match(await page.text(), /Catálogo/);
+  for (const id of ['ID8Q1pLS', 'SAM6243a1e3ab754fd58d97ef5e9d5adc79']) {
+    const page = await worker.dispatch(`/app/index.html?viatura=${id}`, { navigate: true });
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Catálogo/);
+  }
   const count = worker.requests.length;
   const script = await worker.dispatch(`/app/catalogue.js?v=${BUILD}`);
   assert.equal(await script.text(), 'shell');

@@ -13,7 +13,7 @@ import { useCatalogue } from './src/useCatalogue';
 import { usePreferences } from './src/storage';
 import { BIO_LINKS } from './src/links';
 import {
-  filterVehicles, formatMileage, formatPrice, fuelCategory, FUEL_LABELS,
+  filterVehicles, formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, WHATSAPP_NUMBER,
   type FuelCategory, type SortOrder, type Vehicle,
 } from './src/catalogue';
@@ -60,10 +60,6 @@ function dateLabel(value?: string | null) {
   if (!value) return 'A confirmar o stock';
   return new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(new Date(value));
 }
-function incomingVehicle(url: string | null | undefined): string | null {
-  return typeof url === 'string' ? url.match(/^autovalorpt:\/\/viatura\/(ID[A-Za-z0-9]{5,30})$/)?.[1] ?? null : null;
-}
-
 export default function App() {
   const [fontsLoaded, fontError] = useFonts(Ionicons.font);
   useEffect(() => { if (fontsLoaded || fontError) void SplashScreen.hideAsync(); }, [fontsLoaded, fontError]);
@@ -102,8 +98,8 @@ function CatalogueApp() {
   const advancedFilterCount = Number(brand !== 'all') + Number(maxPrice !== null);
 
   useEffect(() => {
-    void Linking.getInitialURL().then(url => { const id = incomingVehicle(url); if (id) setSelectedId(id); }).catch(() => {});
-    const subscription = Linking.addEventListener('url', ({ url }) => { const id = incomingVehicle(url); if (id) setSelectedId(id); });
+    void Linking.getInitialURL().then(url => { const id = incomingVehicleId(url); if (id) setSelectedId(id); }).catch(() => {});
+    const subscription = Linking.addEventListener('url', ({ url }) => { const id = incomingVehicleId(url); if (id) setSelectedId(id); });
     return () => subscription.remove();
   }, []);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), 3500); return () => clearTimeout(timer); }, [toast]);
