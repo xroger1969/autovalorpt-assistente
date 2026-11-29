@@ -5,7 +5,8 @@ import {
   type Snapshot,
 } from './catalogue';
 
-const SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v1';
+const SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v2';
+const LEGACY_SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v1';
 const PREFERENCES_KEY = 'autovalor.native.catalogue.preferences.v1';
 const MAX_CACHE_BYTES = 4 * 1024 * 1024;
 
@@ -25,23 +26,24 @@ let snapshotWrites: Promise<unknown> = Promise.resolve();
 let preferenceWrites: Promise<unknown> = Promise.resolve();
 
 export async function readCachedCatalogue(): Promise<CachedCatalogue | null> {
-  try {
-    await snapshotWrites;
-    const value = await AsyncStorage.getItem(SNAPSHOT_KEY);
-    if (!value || value.length > MAX_CACHE_BYTES) return null;
-    const parsed: unknown = JSON.parse(value);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const record = parsed as Record<string, unknown>;
-    if (record.version !== 1 || !record.snapshot || typeof record.snapshot !== 'object' || Array.isArray(record.snapshot)) return null;
-    const saved = record.snapshot as Record<string, unknown>;
-    const snapshot = normalizeInventory({
-      ok: true, updatedAt: saved.updatedAt, revision: saved.revision,
-      total: Array.isArray(saved.items) ? saved.items.length : -1, items: saved.items,
-    });
-    return { snapshot, lastChecked: normalizeTimestamp(record.lastChecked) };
-  } catch {
-    return null;
+  await snapshotWrites;
+  for (const key of [SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY]) {
+    try {
+      const value = await AsyncStorage.getItem(key);
+      if (!value || value.length > MAX_CACHE_BYTES) continue;
+      const parsed: unknown = JSON.parse(value);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      const record = parsed as Record<string, unknown>;
+      if (record.version !== 1 || !record.snapshot || typeof record.snapshot !== 'object' || Array.isArray(record.snapshot)) continue;
+      const saved = record.snapshot as Record<string, unknown>;
+      const snapshot = normalizeInventory({
+        ok: true, updatedAt: saved.updatedAt, revision: saved.revision,
+        total: Array.isArray(saved.items) ? saved.items.length : -1, items: saved.items,
+      });
+      return { snapshot, lastChecked: normalizeTimestamp(record.lastChecked) };
+    } catch { /* Try the previous app version's saved catalogue. */ }
   }
+  return null;
 }
 
 export function saveCachedCatalogue(snapshot: Snapshot, lastChecked: string): Promise<boolean> {

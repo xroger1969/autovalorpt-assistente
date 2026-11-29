@@ -100,7 +100,7 @@ Referência editorial das notas atualizadas e guardadas no App Store Connect em 
 
 > A AutoValorPT é uma aplicação de catálogo automóvel com interface nativa React Native. A consulta do catálogo, a pesquisa, os favoritos e a comparação decorrem dentro da app, sem WebView. Não é necessário iniciar sessão para usar estas funcionalidades.
 >
-> O catálogo é obtido por HTTPS a partir de https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app. Apresenta o último stock sincronizado pelo sistema comercial existente. As fotografias originais são carregadas a partir do domínio ireland.apollo.olxcdn.com. A data do catálogo identifica a sincronização dos dados, não a hora de publicação da app. Os dados de gestor e as credenciais de administração não são usados pela aplicação.
+> O catálogo é obtido por HTTPS a partir de https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=2. Apresenta o último stock sincronizado pelo sistema comercial, incluindo os híbridos disponíveis da Samucar. As fotografias originais são carregadas diretamente de ireland.apollo.olxcdn.com e www.samucar.pt. A data do catálogo corresponde à sincronização dos dados. Os dados de gestor e as credenciais de administração não são usados pela aplicação.
 >
 > Para verificar as funcionalidades: abra o catálogo com internet; pesquise uma marca ou modelo; experimente os filtros; guarde uma viatura nos favoritos; selecione duas ou três viaturas para comparação. Os favoritos e a seleção para comparação são guardados localmente no dispositivo.
 >

@@ -1,11 +1,12 @@
 import {
-  normalizeInventory, fuelCategory, filterVehicles, readFavoriteIds,
+  normalizeInventory, isVehicleId, fuelCategory, filterVehicles, readFavoriteIds,
   saveFavoriteIds, FAVORITES_KEY, formatPrice, formatMileage, vehicleShareUrl, whatsappUrl,
-} from './catalogue-core.js?v=20261126-4';
+} from './catalogue-core.js?v=20261129-1';
 
 const $ = id => document.getElementById(id);
-const SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v1';
-const API = '/api/stock?integration=catalogue-app';
+const SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v2';
+const LEGACY_SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v1';
+const API = '/api/stock?integration=catalogue-app&version=2';
 const REFRESH_MS = 60_000;
 const DATE = new Intl.DateTimeFormat('pt-PT', {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon',
@@ -21,10 +22,14 @@ const gallery = { id: null, images: [], index: 0, zoomed: false, suppressClickUn
 
 function safeStorage() { try { return window.localStorage; } catch { return null; } }
 function storedInventory() {
-  try {
-    const raw = safeStorage()?.getItem(SNAPSHOT_KEY);
-    return raw ? normalizeInventory(JSON.parse(raw)) : null;
-  } catch { return null; }
+  const storage = safeStorage();
+  for (const key of [SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY]) {
+    try {
+      const raw = storage?.getItem(key);
+      if (raw) return normalizeInventory(JSON.parse(raw));
+    } catch { /* Try the previous app version's saved catalogue. */ }
+  }
+  return null;
 }
 function saveInventory(inventory) {
   try {
@@ -345,7 +350,7 @@ function fillVehicle(item) {
   $('detail-source').href = item.url;
   $('detail-whatsapp').href = whatsappUrl(item, window.location.origin);
   $('detail-note').textContent = state.confirmed && navigator.onLine
-    ? 'Fotografias originais do anúncio. Consulte o Standvirtual para ver todos os detalhes.'
+    ? 'Fotografias originais do anúncio.'
     : 'Está a ver uma versão guardada. Confirme o preço e a disponibilidade quando tiver ligação.';
 }
 function openVehicle(id, changeUrl = true) {
@@ -357,7 +362,7 @@ function openVehicle(id, changeUrl = true) {
 }
 function openRequestedVehicle() {
   const id = new URL(window.location.href).searchParams.get('viatura');
-  if (id && /^ID[A-Za-z0-9]{5,30}$/.test(id) && state.inventory && !state.activeId) openVehicle(id, false);
+  if (isVehicleId(id) && state.inventory && !state.activeId) openVehicle(id, false);
 }
 async function refreshInventory(manual = false) {
   if (state.loading) return;
@@ -457,7 +462,7 @@ document.querySelectorAll('dialog').forEach(dialog => {
 });
 window.addEventListener('popstate', () => {
   const id = new URL(window.location.href).searchParams.get('viatura');
-  if (id && /^ID[A-Za-z0-9]{5,30}$/.test(id) && state.inventory) openVehicle(id, false);
+  if (isVehicleId(id) && state.inventory) openVehicle(id, false);
   else if ($('vehicle-dialog').open) closeDialog('vehicle-dialog');
 });
 $('share-vehicle').addEventListener('click', async () => {

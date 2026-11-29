@@ -1,10 +1,13 @@
 /** Public catalogue data only. This module cannot update stock or publish messages. */
-export const CATALOGUE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app';
+export const CATALOGUE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=2';
 export const WHATSAPP_NUMBER = '351965637736';
 export const MAX_COMPARISON_VEHICLES = 3;
 export const STOCK_STALE_AFTER_MS = 36 * 60 * 60 * 1000;
 export const MAX_VEHICLE_IMAGES = 100;
-const VEHICLE_ID = /^ID[A-Za-z0-9]{5,30}$/;
+const STANDVIRTUAL_ID = /^ID[A-Za-z0-9]{5,30}$/;
+const SAMUCAR_ID = /^SAM[a-f0-9]{32}$/;
+const SAMUCAR_ADVERT_PATH = /^\/viaturas\/[a-z0-9]+(?:-[a-z0-9]+)*-([a-f0-9]{6})$/;
+const SAMUCAR_PHOTO_PATH = /^\/api\/images\/(?:migrated\/[0-9]{1,16}\/[0-9]{1,4}|20[0-9]{2}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.(?:jpe?g|png|webp|avif)$/;
 const REVISION = /^[a-f0-9]{64}$/;
 const MAX_VEHICLES = 2000;
 
@@ -78,14 +81,28 @@ export function normalizeTimestamp(value: unknown): string {
   return new Date(millis).toISOString();
 }
 
-function publicUrl(value: unknown, kind: 'advert' | 'image', id?: string): string {
+function isVehicleId(value: unknown): value is string {
+  return typeof value === 'string' && (STANDVIRTUAL_ID.test(value) || SAMUCAR_ID.test(value));
+}
+
+export function incomingVehicleId(url: string | null | undefined): string | null {
+  const id = typeof url === 'string' ? /^autovalorpt:\/\/viatura\/([^/]+)$/.exec(url)?.[1] : undefined;
+  return isVehicleId(id) ? id : null;
+}
+
+function publicUrl(value: unknown, kind: 'advert' | 'image', id: string): string {
   if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) throw invalidInventory();
   let url: URL;
   try { url = new URL(value); } catch { throw invalidInventory(); }
   if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) {
     throw invalidInventory();
   }
-  if (kind === 'advert') {
+  if (SAMUCAR_ID.test(id)) {
+    const matchesPath = kind === 'advert'
+      ? SAMUCAR_ADVERT_PATH.exec(url.pathname)?.[1] === id.slice(-6)
+      : SAMUCAR_PHOTO_PATH.test(url.pathname);
+    if (url.hostname !== 'www.samucar.pt' || !matchesPath) throw invalidInventory();
+  } else if (kind === 'advert') {
     const match = url.pathname.match(/^\/carros\/anuncio\/[^/]+-(ID[A-Za-z0-9]{5,30})\.html$/);
     if (!['www.standvirtual.com', 'standvirtual.com'].includes(url.hostname) || match?.[1] !== id) {
       throw invalidInventory();
@@ -98,10 +115,10 @@ function publicUrl(value: unknown, kind: 'advert' | 'image', id?: string): strin
 }
 
 /** Older API responses and saved snapshots contain only the cover image. */
-function normalizeImages(value: unknown, cover: string): string[] {
+function normalizeImages(value: unknown, cover: string, id: string): string[] {
   if (value === undefined) return [cover];
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_VEHICLE_IMAGES) throw invalidInventory();
-  const images = [...new Set(value.map(image => publicUrl(image, 'image')))];
+  const images = [...new Set(value.map(image => publicUrl(image, 'image', id)))];
   // Keep the cover and gallery consistent; a malformed response must never
   // silently replace a known-good local catalogue.
   if (images[0] !== cover) throw invalidInventory();
@@ -120,20 +137,20 @@ export function normalizeInventory(payload: unknown): Snapshot {
   const ids = new Set<string>();
   const maximumYear = new Date().getUTCFullYear() + 1;
   const items: Vehicle[] = payload.items.map((item: unknown) => {
-    if (!isRecord(item) || typeof item.id !== 'string' || !VEHICLE_ID.test(item.id) || ids.has(item.id) ||
+    if (!isRecord(item) || !isVehicleId(item.id) || ids.has(item.id) ||
         typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price <= 0 || item.price > 9_999_999.99 ||
         !(item.year === null || typeof item.year === 'number' && Number.isSafeInteger(item.year) && item.year >= 1900 && item.year <= maximumYear) ||
         !(item.mileage === null || typeof item.mileage === 'number' && Number.isSafeInteger(item.mileage) && item.mileage >= 0 && item.mileage <= 3_000_000)) {
       throw invalidInventory();
     }
     ids.add(item.id);
-    const image = publicUrl(item.image, 'image');
+    const image = publicUrl(item.image, 'image', item.id);
     // Never spread the server object into local storage or components.
     return {
       id: item.id, title: text(item.title, 500), brand: text(item.brand, 100),
       year: item.year as number | null, mileage: item.mileage as number | null,
       price: item.price, fuel: text(item.fuel, 100, true),
-      image, images: normalizeImages(item.images, image), url: publicUrl(item.url, 'advert', item.id),
+      image, images: normalizeImages(item.images, image, item.id), url: publicUrl(item.url, 'advert', item.id),
     };
   });
   return { updatedAt, revision: payload.revision, items };
@@ -199,7 +216,7 @@ export function filterVehicles(items: readonly Vehicle[], {
 
 export function cleanVehicleIds(value: unknown, limit = MAX_VEHICLES): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((id): id is string => typeof id === 'string' && VEHICLE_ID.test(id)))].slice(0, limit);
+  return [...new Set(value.filter(isVehicleId))].slice(0, limit);
 }
 
 /** null means that an invalid ID or the three-vehicle limit blocked the change. */

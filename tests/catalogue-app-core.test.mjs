@@ -96,6 +96,30 @@ test('inventory links permit only the correct public advert and original OLX ima
   for (const change of attacks) assert.throws(() => normalizeInventory(inventory([vehicle(change)])));
 });
 
+test('Samucar hybrids keep their original galleries, catalogue links and favourites', () => {
+  const id = 'SAM6243a1e3ab754fd58d97ef5e9d5adc79';
+  const cover = 'https://www.samucar.pt/api/images/migrated/123456/0.jpg';
+  const interior = 'https://www.samucar.pt/api/images/2026/ada2ab80-f729-4fa0-9b37-a0314b028107.jpg';
+  const url = 'https://www.samucar.pt/viaturas/mercedes-classe-c-c63s-e-performance-5adc79';
+  const hybrid = vehicle({ id, title: 'Mercedes Classe C', brand: 'Mercedes', fuel: 'Híbrido-Gasolina', image: cover, images: [cover, interior], url });
+  const snapshot = normalizeInventory(inventory([vehicle(), hybrid]));
+  assert.deepEqual(filterVehicles(snapshot.items, { fuel: 'hybrid' }), [hybrid]);
+  assert.equal(new URL(vehicleShareUrl(id)).searchParams.get('viatura'), id);
+  let favorites;
+  const storage = { setItem: (_key, value) => { favorites = value; }, getItem: () => favorites };
+  assert.equal(saveFavoriteIds(storage, [id, 'ID8Qalpha']), true);
+  assert.deepEqual(readFavoriteIds(storage), [id, 'ID8Qalpha']);
+
+  for (const change of [
+    { url: url.replace('5adc79', '5adc80') },
+    { url: url.replace('www.samucar.pt', 'www.samucar.pt.example') },
+    { url: `${url}?redirect=other` },
+    { image: vehicle().image },
+    { images: [cover, 'https://www.samucar.pt/api/stock'] },
+  ]) assert.throws(() => normalizeInventory(inventory([vehicle(), { ...hybrid, ...change }])));
+  assert.throws(() => normalizeInventory(inventory([vehicle({ image: cover })])));
+});
+
 test('hybrids remain distinct from electric, petrol and diesel despite combined fuel labels', () => {
   for (const label of ['Híbrido (Gasolina)', 'Híbrido Plug-In', 'PHEV', 'MHEV', 'Hybrid Diesel',
     'Gasolina / Elétrico', 'Electric / Diesel', 'plug-in']) assert.equal(fuelCategory(label), 'hybrid', label);

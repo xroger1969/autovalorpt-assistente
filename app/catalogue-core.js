@@ -1,6 +1,9 @@
 // Shared, dependency-free catalogue logic. Nothing in this module starts a
 // synchronisation, sends a message or reads a private management endpoint.
-const VEHICLE_ID = /^ID[A-Za-z0-9]{5,30}$/;
+const STANDVIRTUAL_ID = /^ID[A-Za-z0-9]{5,30}$/;
+const SAMUCAR_ID = /^SAM[a-f0-9]{32}$/;
+const SAMUCAR_ADVERT_PATH = /^\/viaturas\/[a-z0-9]+(?:-[a-z0-9]+)*-([a-f0-9]{6})$/;
+const SAMUCAR_PHOTO_PATH = /^\/api\/images\/(?:migrated\/[0-9]{1,16}\/[0-9]{1,4}|20[0-9]{2}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.(?:jpe?g|png|webp|avif)$/;
 const REVISION = /^[a-f0-9]{64}$/;
 const PRODUCTION_ORIGIN = 'https://autovalorpt-assistente.vercel.app';
 const WHATSAPP_NUMBER = '351965637736';
@@ -41,6 +44,10 @@ function timestamp(value) {
   return new Date(millis).toISOString();
 }
 
+export function isVehicleId(value) {
+  return typeof value === 'string' && (STANDVIRTUAL_ID.test(value) || SAMUCAR_ID.test(value));
+}
+
 function publicUrl(value, kind, id) {
   if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) throw invalidInventory();
   let url;
@@ -48,7 +55,12 @@ function publicUrl(value, kind, id) {
   if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) {
     throw invalidInventory();
   }
-  if (kind === 'advert') {
+  if (SAMUCAR_ID.test(id)) {
+    const matchesPath = kind === 'advert'
+      ? SAMUCAR_ADVERT_PATH.exec(url.pathname)?.[1] === id.slice(-6)
+      : SAMUCAR_PHOTO_PATH.test(url.pathname);
+    if (url.hostname !== 'www.samucar.pt' || !matchesPath) throw invalidInventory();
+  } else if (kind === 'advert') {
     const match = url.pathname.match(/^\/carros\/anuncio\/[^/]+-(ID[A-Za-z0-9]{5,30})\.html$/);
     if (!['www.standvirtual.com', 'standvirtual.com'].includes(url.hostname) || match?.[1] !== id) {
       throw invalidInventory();
@@ -60,12 +72,12 @@ function publicUrl(value, kind, id) {
   return value;
 }
 
-function originalImages(image, images) {
+function originalImages(image, images, id) {
   // Saved snapshots from before galleries contained only the cover. Keep them
   // usable offline, while validating every URL in a newly supplied gallery.
   if (images === undefined) return [image];
   if (!Array.isArray(images) || images.length < 1 || images.length > MAX_IMAGES) throw invalidInventory();
-  const gallery = [...new Set(images.map(url => publicUrl(url, 'image')))];
+  const gallery = [...new Set(images.map(url => publicUrl(url, 'image', id)))];
   if (gallery[0] !== image) throw invalidInventory();
   return gallery;
 }
@@ -85,14 +97,14 @@ export function normalizeInventory(payload) {
   const ids = new Set();
   const maximumYear = new Date().getUTCFullYear() + 1;
   const items = payload.items.map(item => {
-    if (!record(item) || typeof item.id !== 'string' || !VEHICLE_ID.test(item.id) || ids.has(item.id) ||
+    if (!record(item) || !isVehicleId(item.id) || ids.has(item.id) ||
         typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price <= 0 || item.price > 9_999_999.99 ||
         !(item.year === null || Number.isSafeInteger(item.year) && item.year >= 1900 && item.year <= maximumYear) ||
         !(item.mileage === null || Number.isSafeInteger(item.mileage) && item.mileage >= 0 && item.mileage <= 3_000_000)) {
       throw invalidInventory();
     }
     ids.add(item.id);
-    const image = publicUrl(item.image, 'image');
+    const image = publicUrl(item.image, 'image', item.id);
     // Explicit projection keeps unrelated/private fields out of browser storage.
     return {
       id: item.id,
@@ -103,7 +115,7 @@ export function normalizeInventory(payload) {
       price: item.price,
       fuel: text(item.fuel, 100, true),
       image,
-      images: originalImages(image, item.images),
+      images: originalImages(image, item.images, item.id),
       url: publicUrl(item.url, 'advert', item.id),
     };
   });
@@ -153,7 +165,7 @@ export function filterVehicles(items, {
 
 function cleanFavoriteIds(ids) {
   if (!Array.isArray(ids) && !(ids instanceof Set)) return [];
-  return [...new Set([...ids].filter(id => typeof id === 'string' && VEHICLE_ID.test(id)))].slice(0, MAX_VEHICLES);
+  return [...new Set([...ids].filter(isVehicleId))].slice(0, MAX_VEHICLES);
 }
 
 export function readFavoriteIds(storage) {
@@ -193,7 +205,7 @@ function catalogueUrl(origin = PRODUCTION_ORIGIN) {
 }
 
 export function vehicleShareUrl(id, origin = PRODUCTION_ORIGIN) {
-  if (typeof id !== 'string' || !VEHICLE_ID.test(id)) throw new Error('Viatura inválida.');
+  if (!isVehicleId(id)) throw new Error('Viatura inválida.');
   const url = catalogueUrl(origin);
   url.searchParams.set('viatura', id);
   return url.href;

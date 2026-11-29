@@ -87,6 +87,39 @@ test('explicit catalogue metadata preserves plug-in and conventional hybrids, de
   assert.doesNotMatch(JSON.stringify(result.body), /PRIVATE_SNAPSHOT_TOKEN/);
 });
 
+test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or dropping ambiguous matches', async () => {
+  const image = 'https://www.samucar.pt/api/images/migrated/421045219/1.jpg';
+  const samucarVehicle = (suffix, fields = {}) => ({
+    id: `SAM${suffix.padStart(32, '0')}`, title: 'BMW X1 1.5 xDrive25e', brand: 'BMW',
+    year: 2020, mileage: 68000, price: 23500, fuel: 'Híbrido-Gasolina',
+    image, images: [image], url: `https://www.samucar.pt/viaturas/bmw-x1-${suffix}`, ...fields,
+  });
+  const match = samucarVehicle('000001');
+  const different = samucarVehicle('000002', { mileage: 94000 });
+  const second = samucarVehicle('000003', { mileage: 138000 });
+  const third = samucarVehicle('000004', { mileage: 138000 });
+  const snapshotTime = '2026-11-25T08:10:43.000Z';
+  let hybridReads = 0;
+  const handler = createCatalogueAppFeed({
+    source: { feed: async () => snapshot([car(), car('ID8Qapp02', { mileage: 138000 })]) },
+    samucar: { latest: async () => {
+      hybridReads++;
+      return { revision: 'a'.repeat(64), checkedAt: snapshotTime, items: [match, different, second, third] };
+    } },
+  });
+  const legacy = await call(handler);
+  assert.equal(legacy.code, 200);
+  assert.equal(hybridReads, 0);
+  const merged = await call(handler, 'GET', { version: '2' });
+  assert.equal(merged.code, 200);
+  assert.equal(merged.body.updatedAt, snapshotTime);
+  assert.notEqual(legacy.body.revision, merged.body.revision);
+  assert.deepEqual(merged.body.items, [...legacy.body.items, different, second, third]);
+  assert.equal(merged.body.total, 5);
+  assert.equal(hybridReads, 1);
+  assert.deepEqual((await call(handler, 'GET', { version: ['2'] })).body, legacy.body);
+});
+
 test('legacy or conflicting text never becomes guessed year, mileage or fuel', async () => {
   const legacy = { ...car(), title: 'Peugeot 2008', description: 'Electric design. Contacte-nos.' };
   const conflicting = { ...car('ID8Qother'), description: 'BMW X1 1.5 xDrive25e. Gasolina. 2021. 68 000 km.' };

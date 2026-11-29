@@ -2,7 +2,7 @@
   "id": "/app/index.html",
   "name": "AutoValorPT",
   "short_name": "AutoValorPT",
-  "description": "As viaturas AutoValorPT no seu telemóvel, com o stock do catálogo WhatsApp.",
+  "description": "Consulte o stock AutoValorPT e os híbridos Samucar no telemóvel.",
   "lang": "pt-PT",
   "dir": "ltr",
   "start_url": "/app/index.html",
