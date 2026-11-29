@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Vehicle } from './catalogue';
-import { colors, Icon } from './ui';
+import { Button, colors, Icon } from './ui';
 import {
   eligibleTerm, fullSimulatorUrl, QUICK_TERMS, referenceAmount,
   type CreditLimits,
@@ -212,12 +212,12 @@ export function QuickFinance({ vehicle, onOpenFull }: {
       <Text style={s.disclaimer}>Não foi possível confirmar uma prestação atual. Tenta novamente ou abre o simulador completo.</Text>
       <Pressable onPress={() => setRetry(value => value + 1)} accessibilityRole="button" style={s.retry}><Text style={s.openText}>Atualizar simulação</Text></Pressable>
     </View>}
-    <Pressable style={({ pressed }) => [s.openLink, pressed && { opacity: 0.6 }]}
-      accessibilityRole="link" accessibilityLabel="Abrir simulador completo CREDICARROS"
-      onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year))}>
-      <Text style={s.openText}>Personalizar no simulador completo</Text>
-      <Icon name="arrow-forward-outline" size={17} color={colors.green} />
-    </Pressable>
+    <View style={s.simulatorAction}>
+      <Button title="Simular financiamento" icon="calculator-outline"
+        style={s.simulatorButton}
+        onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year))} />
+      <Text style={s.simulatorHint}>Abrir o simulador completo com o preço e o prazo selecionado.</Text>
+    </View>
   </View>;
 }
 
@@ -249,8 +249,9 @@ const s = StyleSheet.create({
   termValue: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   termActive: { color: colors.green, fontWeight: '800' },
   disclaimer: { fontSize: 12, lineHeight: 17, color: colors.muted },
-  openLink: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 9,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
+  simulatorAction: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 6 },
+  simulatorButton: { backgroundColor: colors.green },
+  simulatorHint: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   quoteDetails: { gap: 4 },
   quoteDetail: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   retry: { minHeight: 44, justifyContent: 'center' },
