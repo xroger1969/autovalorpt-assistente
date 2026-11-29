@@ -347,11 +347,6 @@ export default async function handler(req, res) {
   if (req.query?.integration === 'morning-flow') {
     return (await import('../lib/morning-flow-handler.js')).default(req, res);
   }
-  if (req.query?.integration === 'samucar-bootstrap') {
-    return (await import('../lib/morning-flow-handler.js')).default({
-      method: req.method, headers: req.headers, query: { action: 'refresh-samucar', bootstrap: req.query.bootstrap },
-    }, res);
-  }
   if (req.query?.integration === 'editorial') {
     return (await import('../lib/instagram-editorial-handler.js')).default(req, res);
   }
