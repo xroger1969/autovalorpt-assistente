@@ -141,7 +141,7 @@ function CatalogueApp() {
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
-            {(['all', 'electric', 'hybrid', 'diesel', 'petrol'] as const).map(value =>
+            {(['all', 'electric', 'hybrid', 'petrol'] as const).map(value =>
               <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
           </ScrollView>
           <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? ' encontradas' : ' em stock'}</Text>

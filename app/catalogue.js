@@ -1,7 +1,7 @@
 import {
   normalizeInventory, isVehicleId, fuelCategory, filterVehicles, readFavoriteIds,
   saveFavoriteIds, FAVORITES_KEY, formatPrice, formatMileage, vehicleShareUrl, whatsappUrl,
-} from './catalogue-core.js?v=20261129-1';
+} from './catalogue-core.js?v=20261129-2';
 
 const $ = id => document.getElementById(id);
 const SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v2';
