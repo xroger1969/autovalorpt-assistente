@@ -406,3 +406,26 @@ test('an old tab migrating a session receipt preserves the newer generation in p
   assert.deepEqual(JSON.parse(durable.get(key)), recent);
   assert.equal(legacy.size, 0);
 });
+
+
+test('manual video picker and confirmation present only AutoValorPT vehicle information, not supplier labels or internal supplier keys', async () => {
+  const id = 'SAM' + 'a'.repeat(32);
+  const item = { id, title: 'Peugeot 3008 GT Plug-In', brand: 'Peugeot', fuel: 'Híbrido-Gasolina', price: '26990 EUR', sources: ['Samucar · site'] };
+  const app = dashboard({ stock: () => ({ ok: true, items: [item] }) });
+  await app.open();
+  const details = app.results()[0].children[0].children[1].children[1].textContent;
+  assert.match(details, /26.*990.*Híbrido-Gasolina/);
+  assert.doesNotMatch(details, /Samucar|SAM[a-f0-9]{32}|Standvirtual/i);
+  const input = app.element('vehicleSearch');
+  input.value = 'Samucar'; input.emit('input');
+  assert.equal(app.results().length, 0);
+  input.value = id; input.emit('input');
+  assert.equal(app.results().length, 1);
+  await app.select(0);
+  assert.equal(app.calls.find(call => call.action === 'create').body.id, id);
+  assert.doesNotMatch(app.element('vehicleDetails').textContent, /Samucar|SAM[a-f0-9]{32}/i);
+  app.click('publishStory');
+  assert.match(app.element('confirmStoryText').textContent, /Peugeot 3008 GT Plug-In.*@autovalorpt/);
+  assert.doesNotMatch(app.element('confirmStoryText').textContent, /Samucar|SAM[a-f0-9]{32}/i);
+  assert.equal(app.calls.filter(call => call.action === 'publish').length, 0);
+});

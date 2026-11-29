@@ -199,7 +199,7 @@
       button.type = 'button'; button.className = 'ms-action'; button.disabled = busy;
       const needsReview = attempt.status === 'preparing' && !attempt.autoEligible && (!sameAttempt(preview, attempt) || phase !== 'preparing');
       const known = stock.find(item => item.id === attempt.id);
-      const display = visibleId(attempt.id) || (known ? title(known) : preview?.id === attempt.id ? preview.title : 'Samucar · ref. ' + attempt.id.slice(-8));
+      const display = visibleId(attempt.id) || (known ? title(known) : preview?.id === attempt.id ? preview.title : 'Viatura do catálogo · ref. ' + attempt.id.slice(-8));
       button.textContent = (needsReview ? 'Rever vídeo para continuar · ' : 'Consultar envio · ') + display;
       button.addEventListener('click', () => {
         if (busy || attempt.sending || attempt.checking) return;
@@ -273,7 +273,7 @@
     const words = $('vehicleSearch').value.trim().split(/\s+/).map(normalized).filter(Boolean);
     let count = 0;
     for (const item of stock) {
-      const fields = [item.id, item.title, item.brand, item.model, item.plate, item.fuel, ...(item.sources || [])].map(normalized);
+      const fields = [item.id, item.title, item.brand, item.model, item.plate, item.fuel].map(normalized);
       if (!words.every(word => fields.some(field => field.includes(word)))) continue;
       count++;
       const row = document.createElement('li'), button = document.createElement('button');
@@ -285,8 +285,7 @@
       }
       const info = document.createElement('span'), name = document.createElement('strong'), details = document.createElement('small');
       name.textContent = title(item);
-      const sources = Array.isArray(item.sources) ? item.sources.map(source => source === 'Samucar · site' ? 'Samucar (site)' : source) : [];
-      details.textContent = [price(item), item.fuel, visibleId(item.id), item.plate, ...sources].filter(Boolean).join(' · ');
+      details.textContent = [price(item), item.fuel, visibleId(item.id), item.plate].filter(Boolean).join(' · ');
       info.append(name, details); button.append(photo, info); row.appendChild(button); list.appendChild(row);
       button.addEventListener('click', () => prepare(item));
     }
@@ -306,7 +305,7 @@
     const version = sessionVersion;
     clearPreview(); setPicker(true); busy = true; updateControls();
     $('vehicleResults').replaceChildren(); $('vehicleSearch').value = '';
-    $('vehicleCount').textContent = 'A consultar o catálogo completo…'; message('A consultar o stock da Samucar e da AutoValorPT…');
+    $('vehicleCount').textContent = 'A consultar o catálogo completo…'; message('A consultar o catálogo AutoValorPT…');
     let selected;
     try {
       await loadStock();
