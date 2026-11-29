@@ -34,15 +34,15 @@
     }
   },
   "schedules": {
-    "whatsapp-run-2026-11-29": {
-      "path": "/api/stock?integration=meta-catalog&action=run",
-      "requestMethod": "GET",
-      "schedule": "44 10 29 11 *"
-    },
-    "whatsapp-check-2026-11-29": {
+    "whatsapp-verificar-20261129-1056": {
       "path": "/api/stock?integration=meta-catalog&action=check",
       "requestMethod": "GET",
-      "schedule": "49 10 29 11 *"
+      "schedule": "56 10 29 11 *"
+    },
+    "whatsapp-verificar-20261129-1100": {
+      "path": "/api/stock?integration=meta-catalog&action=check",
+      "requestMethod": "GET",
+      "schedule": "0 11 29 11 *"
     }
   },
   "crons": [
