@@ -123,11 +123,12 @@ function CatalogueApp() {
   const openVehicle = (vehicle: Vehicle) => { setSelectedId(vehicle.id); };
   const closeVehicle = () => { setSelectedId(null); };
   const refreshControl = <RefreshControl refreshing={catalogue.isRefreshing && !catalogue.isLoading}
-    onRefresh={() => void catalogue.refresh()} tintColor={colors.navy} colors={[colors.navy]} />;
+    onRefresh={() => void catalogue.refresh()} tintColor={colors.teal} colors={[colors.teal]} />;
 
   const catalogueHeader = (<View style={[s.catalogueHeader, { maxWidth: 1180 }]}>
-          <View style={s.headingRow}><View style={s.flex}><Text style={s.eyebrow}>{tab === 'favorites' ? 'A TUA SELEÇÃO' : 'ESCOLHE COM CONFIANÇA'}</Text>
-            <Text accessibilityRole="header" style={s.pageTitle}>{tab === 'favorites' ? 'Os teus favoritos' : 'Encontra a tua viatura'}</Text></View>
+          <View style={s.headingRow}><View style={s.flex}><View style={s.heroKicker}><View style={s.orangeRule} /><Text style={s.heroEyebrow}>{tab === 'favorites' ? 'A TUA SELEÇÃO' : 'ESCOLHE COM CONFIANÇA'}</Text></View>
+            <Text accessibilityRole="header" style={s.heroTitle}>{tab === 'favorites' ? 'Os teus favoritos' : <>O teu próximo <Text style={s.heroAccent}>automóvel</Text></>}</Text>
+            {tab === 'stock' && <Text style={s.heroLead}>Pesquisa, compara e escolhe com confiança.</Text>}</View>
             <View style={s.countBadge}><Text style={s.countText}>{tab === 'favorites' ? favorites.length : items.length}</Text></View></View>
           <View style={s.searchRow}>
             <View style={s.searchBox}><Icon name="search-outline" size={20} color={colors.muted} />
@@ -136,7 +137,7 @@ function CatalogueApp() {
               {!!query && <IconButton name="close" label="Limpar pesquisa" onPress={() => setQuery('')} />}</View>
             <Pressable onPress={() => setFiltersVisible(true)} style={s.filterButton} accessibilityRole="button"
               accessibilityLabel={`Filtros e ordenação${advancedFilterCount ? `, ${advancedFilterCount} filtros ativos` : ''}`}>
-              <Icon name="options-outline" color={colors.white} />
+              <Icon name="options-outline" color={colors.navy} />
               {advancedFilterCount > 0 && <View style={s.filterDot} />}
             </Pressable>
           </View>
@@ -146,12 +147,12 @@ function CatalogueApp() {
           </ScrollView>
           <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? ' encontradas' : ' em stock'}</Text>
             <Pressable onPress={() => void catalogue.refresh()} accessibilityRole="button" accessibilityLabel="Atualizar stock" style={s.refreshButton}>
-              <Icon name="refresh-outline" size={15} color={colors.muted} /><Text style={s.updatedLabel}>{catalogue.isRefreshing ? 'A atualizar…' : dateLabel(catalogue.snapshot?.updatedAt)}</Text>
+              <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing ? 'A atualizar…' : dateLabel(catalogue.snapshot?.updatedAt)}</Text>
             </Pressable></View>
           {tab === 'stock' && <Pressable onPress={() => changeTab('contact')} accessibilityRole="button"
             accessibilityLabel="Abrir simuladores e avaliação do usado" style={({ pressed }) => [s.toolsShortcut, pressed && { opacity: 0.7 }]}>
-            <Icon name="calculator-outline" size={20} color={colors.navy} /><Text style={s.toolsShortcutText}>Simuladores e avaliação do usado</Text>
-            <Icon name="chevron-forward" size={18} color={colors.navy} />
+            <Icon name="calculator-outline" size={20} color={colors.teal} /><Text style={s.toolsShortcutText}>Simuladores e avaliação do usado</Text>
+            <Icon name="chevron-forward" size={18} color={colors.teal} />
           </Pressable>}
         </View>);
 
@@ -190,7 +191,7 @@ function CatalogueApp() {
             message={catalogue.isLoading ? 'Estamos a consultar o stock da AutoValorPT.' : !catalogue.snapshot ? 'Verifica a ligação à Internet e tenta novamente.' : tab === 'favorites' && !favorites.length ? 'Toca no coração de uma viatura para a encontrares aqui. A tua seleção fica guardada neste dispositivo.' : hasFilters ? 'Experimenta outra pesquisa ou ajusta os filtros.' : 'Volta em breve para consultar as novas entradas.'}
             action={!catalogue.snapshot && !catalogue.isLoading ? 'Tentar novamente' : hasFilters ? 'Limpar filtros' : tab === 'favorites' ? 'Explorar viaturas' : undefined}
             onAction={!catalogue.snapshot ? () => void catalogue.refresh() : hasFilters ? resetFilters : () => changeTab('stock')} />}
-          ListFooterComponent={filtered.length > 0 ? <Text style={s.listFooter}>Disponibilidade sujeita a confirmação.{tab === 'favorites' ? '\nSó aparecem favoritos que continuam no stock atual.' : '\nDesliza para baixo para atualizar.'}</Text> : undefined}
+          ListFooterComponent={filtered.length > 0 ? <Text style={[s.listFooter, s.catalogueFooter]}>Disponibilidade sujeita a confirmação.{tab === 'favorites' ? '\nSó aparecem favoritos que continuam no stock atual.' : '\nDesliza para baixo para atualizar.'}</Text> : undefined}
         />
       </>}
       {tab === 'compare' && <ScrollView refreshControl={refreshControl} contentContainerStyle={s.pageContent}>
@@ -247,7 +248,7 @@ function CatalogueApp() {
       {TABS.map(item => { const active = tab === item.id; const count = item.id === 'favorites' ? favorites.length : item.id === 'compare' ? comparison.length : 0;
         return <Pressable key={item.id} onPress={() => changeTab(item.id)} accessibilityRole="tab" accessibilityState={{ selected: active }}
           accessibilityLabel={`${item.label}${count ? `, ${count} viaturas` : ''}`} style={[s.tabItem, active && s.tabItemActive]}>
-          <View><Icon name={active ? item.selectedIcon : item.icon} size={23} color={active ? colors.navy : colors.muted} />
+          <View><Icon name={active ? item.selectedIcon : item.icon} size={23} color={active ? colors.teal : colors.shellText} />
             {count > 0 && <View style={s.tabBadge}><Text style={s.tabBadgeText}>{count}</Text></View>}</View>
           <Text style={[s.tabLabel, active && s.tabLabelActive]}>{item.label}</Text>
         </Pressable>; })}
@@ -328,15 +329,16 @@ function VehicleCard({ vehicle, width, favorite, comparing, preferencesReady, on
   const category = fuelCategory(vehicle.fuel);
   return <View style={[s.card, { width }]}>
     <View><Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Ver ${vehicle.title}`}><VehicleImage uri={vehicle.image} title={vehicle.title} contentFit="cover" /></Pressable>
-      <View style={s.cardFuel}><Text style={s.cardFuelText}>{category === 'electric' ? 'Elétrico' : category === 'hybrid' ? 'Híbrido' : vehicle.fuel || 'Viatura'}</Text></View>
+      <View style={[s.cardFuel, category === 'electric' && s.cardFuelElectric, category === 'hybrid' && s.cardFuelHybrid]}><Text style={s.cardFuelText}>{category === 'electric' ? 'Elétrico' : category === 'hybrid' ? 'Híbrido' : vehicle.fuel || 'Viatura'}</Text></View>
       <View style={s.cardFavorite}><IconButton name={favorite ? 'heart' : 'heart-outline'} selected={favorite} disabled={!preferencesReady}
         label={`${favorite ? 'Retirar' : 'Guardar'} ${vehicle.title} ${favorite ? 'dos' : 'nos'} favoritos`} onPress={onFavorite} /></View>
     </View>
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${vehicle.title}, ${formatPrice(vehicle.price)}, ver detalhes`} style={s.cardMain}>
       <Text style={s.cardBrand}>{vehicle.brand.toUpperCase()}</Text><Text style={s.cardTitle} numberOfLines={2}>{vehicle.title}</Text>
+      <Text style={s.cardPrice}>{formatPrice(vehicle.price)}</Text>
       <View style={s.cardSpecs}><View style={s.smallSpec}><Icon name="calendar-outline" size={15} color={colors.muted} /><Text style={s.cardSpecText}>{vehicle.year ?? 'Ano a confirmar'}</Text></View>
         <View style={s.smallSpec}><Icon name="speedometer-outline" size={15} color={colors.muted} /><Text style={s.cardSpecText}>{formatMileage(vehicle.mileage)}</Text></View></View>
-      <View style={s.cardBottom}><Text style={s.cardPrice}>{formatPrice(vehicle.price)}</Text><Icon name="arrow-forward" size={22} color={colors.amber} /></View>
+      <View style={s.cardBottom}><Text style={s.cardDetails}>Ver detalhes</Text><Icon name="arrow-forward" size={20} color={colors.tealInk} /></View>
     </Pressable>
     <Pressable accessibilityRole="button" accessibilityState={{ selected: comparing, disabled: !preferencesReady }}
       accessibilityLabel={`${comparing ? 'Retirar' : 'Adicionar'} ${vehicle.title} ${comparing ? 'da' : 'à'} comparação`}
@@ -356,40 +358,46 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper }, flex: { flex: 1 }, main: { flex: 1 },
   header: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headerText: { flex: 1 }, brandName: { color: colors.white, fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
+  headerText: { flex: 1 }, brandName: { color: colors.white, fontSize: 23, fontWeight: '900', letterSpacing: -0.8 },
   brandSubtitle: { fontSize: 11, marginTop: 3, color: '#B8C8D1' },
-  catalogueHeader: { paddingHorizontal: 0, paddingTop: 19, alignSelf: 'center', width: '100%' },
-  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 17 },
+  catalogueHeader: { paddingHorizontal: 0, paddingTop: 18, alignSelf: 'center', width: '100%' },
+  headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 17, backgroundColor: colors.navy, borderRadius: 20, borderWidth: 1, borderColor: colors.shellLine, padding: 18 },
+  heroKicker: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 10 },
+  orangeRule: { width: 21, height: 3, borderRadius: 2, backgroundColor: colors.accent },
+  heroEyebrow: { flexShrink: 1, fontSize: 10, lineHeight: 16, letterSpacing: 1.1, fontWeight: '800', color: colors.teal },
+  heroTitle: { fontSize: 30, lineHeight: 36, letterSpacing: -1.1, color: colors.white, fontWeight: '900' },
+  heroAccent: { color: colors.accent },
+  heroLead: { color: colors.shellText, fontSize: 13, lineHeight: 19, marginTop: 8 },
   eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1.7, fontWeight: '700', color: colors.muted },
   pageTitle: { fontSize: 25, lineHeight: 32, letterSpacing: -0.7, color: colors.ink, fontWeight: '800' },
-  countBadge: { minWidth: 36, minHeight: 36, padding: 8, borderRadius: 12, backgroundColor: '#E9EEE9', alignItems: 'center', justifyContent: 'center' }, countText: { color: colors.green, fontWeight: '700', fontSize: 15 },
+  countBadge: { minWidth: 36, minHeight: 36, padding: 8, borderRadius: 12, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' }, countText: { color: colors.navy, fontWeight: '800', fontSize: 15 },
   searchRow: { flexDirection: 'row', gap: 10 }, searchBox: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 14, paddingRight: 3, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white },
   searchInput: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 15, paddingVertical: 12 },
-  filterButton: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.navy }, filterDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.gold, position: 'absolute', top: 8, right: 8 },
+  filterButton: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.accent }, filterDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.navy, position: 'absolute', top: 8, right: 8 },
   chips: { gap: 8, paddingVertical: 12 }, resultRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 5, paddingBottom: 8 },
-  resultLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' }, refreshButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4 }, updatedLabel: { color: colors.muted, fontSize: 11 },
-  toolsShortcut: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, backgroundColor: '#F1EBDD', borderRadius: 13, paddingHorizontal: 14, paddingVertical: 11, marginTop: 5 }, toolsShortcutText: { flex: 1, color: colors.navy, fontSize: 13, lineHeight: 20, fontWeight: '600' },
-  list: { flex: 1 }, listContent: { paddingHorizontal: 20, paddingBottom: 20, gap: 16 }, cardRow: { gap: 16, alignItems: 'stretch' }, notices: { gap: 10 }, activeFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  resultLabel: { color: colors.shellText, fontSize: 12, fontWeight: '700' }, refreshButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4 }, updatedLabel: { color: colors.shellText, fontSize: 11 },
+  toolsShortcut: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, backgroundColor: colors.navyLight, borderWidth: 1, borderColor: colors.shellLine, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 11, marginTop: 5 }, toolsShortcutText: { flex: 1, color: colors.white, fontSize: 13, lineHeight: 20, fontWeight: '600' },
+  list: { flex: 1, backgroundColor: colors.shell }, listContent: { paddingHorizontal: 20, paddingBottom: 20, gap: 16 }, cardRow: { gap: 16, alignItems: 'stretch' }, notices: { gap: 10 }, activeFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { backgroundColor: colors.white, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  cardFuel: { position: 'absolute', left: 12, top: 12, backgroundColor: '#FFFFFFF0', borderRadius: 7, paddingVertical: 5, paddingHorizontal: 9, maxWidth: '70%' }, cardFuelText: { fontSize: 11, fontWeight: '700', color: colors.green },
+  cardFuel: { position: 'absolute', left: 12, top: 12, backgroundColor: colors.white, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 11, maxWidth: '70%' }, cardFuelElectric: { backgroundColor: colors.teal }, cardFuelHybrid: { backgroundColor: colors.accent }, cardFuelText: { fontSize: 11, fontWeight: '800', color: colors.navy },
   cardFavorite: { position: 'absolute', top: 8, right: 8 }, cardMain: { flex: 1, padding: 17 }, cardBrand: { fontSize: 10, lineHeight: 14, letterSpacing: 1.8, fontWeight: '700', color: colors.muted },
   cardTitle: { fontSize: 19, lineHeight: 25, minHeight: 50, fontWeight: '700', letterSpacing: -0.5, color: colors.ink, marginTop: 6 },
   cardSpecs: { flexDirection: 'row', flexWrap: 'wrap', gap: 13, marginTop: 11, marginBottom: 17 }, smallSpec: { flexDirection: 'row', alignItems: 'center', gap: 5 }, cardSpecText: { fontSize: 12, color: colors.muted },
-  cardBottom: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto' }, cardPrice: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.8, flexShrink: 1 },
+  cardBottom: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto' }, cardPrice: { fontSize: 28, fontWeight: '900', color: colors.accentInk, letterSpacing: -0.8, flexShrink: 1, marginTop: 8 }, cardDetails: { color: colors.tealInk, fontWeight: '800', fontSize: 13 },
   compareButton: { minHeight: 44, borderTopWidth: 1, borderTopColor: '#EAF0EE', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, padding: 10 }, compareButtonActive: { backgroundColor: colors.greenLight }, compareButtonText: { fontSize: 12, color: colors.muted, fontWeight: '600' },
-  listFooter: { fontSize: 12, color: colors.muted, lineHeight: 20, textAlign: 'center', paddingVertical: 14 },
+  listFooter: { fontSize: 12, color: colors.muted, lineHeight: 20, textAlign: 'center', paddingVertical: 14 }, catalogueFooter: { color: colors.shellText },
   pageContent: { width: '100%', maxWidth: 1180, alignSelf: 'center', padding: 22, paddingBottom: 32, gap: 14 }, lead: { color: colors.muted, fontSize: 16, lineHeight: 24, maxWidth: 590, marginBottom: 6 },
   compareScroller: { gap: 14, paddingBottom: 16 }, comparisonCard: { backgroundColor: colors.white, borderRadius: 18, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }, compareBody: { padding: 16 },
   compareTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, compareBrand: { fontSize: 10, color: colors.muted, letterSpacing: 1.4, fontWeight: '700' }, compareTitle: { fontSize: 19, lineHeight: 25, minHeight: 75, fontWeight: '700', color: colors.ink, marginBottom: 12 },
-  compareRow: { minHeight: 78, borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: 13, gap: 6 }, compareRowLabel: { fontSize: 12, color: colors.muted }, compareRowValue: { fontSize: 16, lineHeight: 22, color: colors.ink, fontWeight: '600' }, comparePrice: { fontSize: 25, fontWeight: '800', lineHeight: 30 },
+  compareRow: { minHeight: 78, borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: 13, gap: 6 }, compareRowLabel: { fontSize: 12, color: colors.muted }, compareRowValue: { fontSize: 16, lineHeight: 22, color: colors.ink, fontWeight: '600' }, comparePrice: { fontSize: 25, fontWeight: '800', lineHeight: 30, color: colors.accentInk },
   contactCard: { padding: 24, gap: 14, borderRadius: 20, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line }, contactAvatar: { width: 70, height: 70, borderRadius: 24, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   externalCard: { minHeight: 98, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
-  externalIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#F1EBDD', alignItems: 'center', justifyContent: 'center' }, externalTitle: { color: colors.ink, fontSize: 17, lineHeight: 23, fontWeight: '700' }, externalDescription: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 4 }, externalHint: { color: colors.muted, fontSize: 12, lineHeight: 19, marginBottom: 6 },
+  externalIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#D8F5F1', alignItems: 'center', justifyContent: 'center' }, externalTitle: { color: colors.ink, fontSize: 17, lineHeight: 23, fontWeight: '700' }, externalDescription: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 4 }, externalHint: { color: colors.muted, fontSize: 12, lineHeight: 19, marginBottom: 6 },
   contactName: { color: colors.ink, fontSize: 24, fontWeight: '800', textAlign: 'center' }, contactNumber: { color: colors.muted, fontSize: 17, textAlign: 'center', marginBottom: 7 }, infoCard: { flexDirection: 'row', gap: 13, paddingVertical: 12 }, infoTitle: { color: colors.ink, fontSize: 15, fontWeight: '700', marginBottom: 5 }, infoCopy: { color: colors.muted, fontSize: 14, lineHeight: 22 },
-  tabBar: { backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8, flexDirection: 'row', gap: 4 }, tabItem: { flex: 1, minHeight: 54, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, gap: 4 }, tabItemActive: { backgroundColor: '#F0F0E9' }, tabLabel: { fontSize: 10, color: colors.muted, fontWeight: '600' }, tabLabelActive: { color: colors.navy, fontWeight: '800' }, tabBadge: { position: 'absolute', right: -10, top: -5, minWidth: 16, height: 16, paddingHorizontal: 3, backgroundColor: colors.gold, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, tabBadgeText: { fontSize: 9, fontWeight: '800', color: colors.navy },
+  tabBar: { backgroundColor: colors.navy, borderTopWidth: 1, borderTopColor: colors.shellLine, paddingTop: 8, flexDirection: 'row', gap: 4 }, tabItem: { flex: 1, minHeight: 54, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, gap: 4 }, tabItemActive: { backgroundColor: colors.navyLight }, tabLabel: { fontSize: 10, color: colors.shellText, fontWeight: '600' }, tabLabelActive: { color: colors.teal, fontWeight: '800' }, tabBadge: { position: 'absolute', right: -10, top: -5, minWidth: 16, height: 16, paddingHorizontal: 3, backgroundColor: colors.accent, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, tabBadgeText: { fontSize: 9, fontWeight: '800', color: colors.navy },
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: colors.navy, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, maxWidth: '90%', zIndex: 5 }, toastText: { color: colors.white, fontSize: 13, textAlign: 'center' },
   modalRoot: { flex: 1, backgroundColor: colors.paper }, modalHeader: { paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.white }, modalTitle: { flex: 1, fontSize: 17, lineHeight: 23, fontWeight: '700', color: colors.ink }, inlineActions: { flexDirection: 'row', gap: 5 }, modalFooter: { padding: 18, gap: 7, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.line },
   filterContent: { padding: 22, gap: 15 }, sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 5 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 }, sortOptions: { backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', marginBottom: 12 }, sortOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 12 }, sortLabel: { fontSize: 15, color: colors.ink, flex: 1 },
-  detailContent: { width: '100%', maxWidth: 850, alignSelf: 'center', paddingBottom: 14 }, detailBody: { padding: 22, gap: 17 }, detailBrandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, fuelText: { color: colors.green, fontSize: 12, fontWeight: '600' }, detailTitle: { fontSize: 28, lineHeight: 35, fontWeight: '800', color: colors.ink, letterSpacing: -0.7 }, detailPrice: { fontSize: 36, lineHeight: 44, fontWeight: '800', color: colors.ink, letterSpacing: -1 },
+  detailContent: { width: '100%', maxWidth: 850, alignSelf: 'center', paddingBottom: 14 }, detailBody: { padding: 22, gap: 17 }, detailBrandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, fuelText: { color: colors.green, fontSize: 12, fontWeight: '600' }, detailTitle: { fontSize: 28, lineHeight: 35, fontWeight: '800', color: colors.ink, letterSpacing: -0.7 }, detailPrice: { fontSize: 36, lineHeight: 44, fontWeight: '800', color: colors.accentInk, letterSpacing: -1 },
   specsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, spec: { flexGrow: 1, flexBasis: '44%', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 15, gap: 7 }, specLabel: { color: colors.muted, fontSize: 12 }, specValue: { color: colors.ink, fontSize: 16, lineHeight: 23, fontWeight: '700' }, detailNote: { color: colors.muted, fontSize: 12, lineHeight: 19 }, whatsappHint: { color: colors.muted, fontSize: 11, textAlign: 'center' },
 });
