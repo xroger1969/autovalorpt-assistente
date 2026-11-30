@@ -11,10 +11,11 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "npm run typecheck && npm test && expo install --check",
     "export:native": "expo export --platform ios --platform android --output-dir dist-native",
-    "build:ios": "eas build --platform ios --profile production",
-    "submit:ios": "eas submit --platform ios --profile production",
-    "build:android": "eas build --platform android --profile production",
-    "preview:android": "eas build --platform android --profile preview"
+    "build:ios": "npm run eas -- build --platform ios --profile production",
+    "submit:ios": "npm run eas -- submit --platform ios --profile production",
+    "build:android": "npm run eas -- build --platform android --profile production",
+    "preview:android": "npm run eas -- build --platform android --profile preview",
+    "eas": "npx --yes eas-cli@27.11.0"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -33,7 +34,6 @@
   "devDependencies": {
     "@types/node": "^24.19.4",
     "@types/react": "~19.3.0",
-    "eas-cli": "27.11.0",
     "typescript": "~6.0.3"
   },
   "engines": {

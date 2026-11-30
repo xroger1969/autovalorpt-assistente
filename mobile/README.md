@@ -139,17 +139,17 @@ O projeto Expo **`autovalorpt-catalogo`** foi criado na conta **`cvasconcelos196
 O EAS CLI instalado pelo projeto permite consultar a sessão e o projeto já associado:
 
 ```sh
-npx eas whoami
-npx eas project:info
+npm run eas -- whoami
+npm run eas -- project:info
 ```
 
 O login é necessário apenas quando não existe uma sessão válida. Num ambiente com o browser separado do terminal, o fluxo oficial de dispositivo permite autorizar a sessão sem copiar cookies ou tokens:
 
 ```sh
-npx eas login --device --non-interactive
+npm run eas -- login --device --non-interactive
 ```
 
-Depois da aprovação no endereço apresentado, retomar com `npx eas login --device --non-interactive --resume REQUEST_ID`; acrescentar `--match NUMERO_APRESENTADO` apenas se o fluxo pedir essa confirmação. A build de simulador de referência foi iniciada pela interface web Expo a partir do GitHub, sem autenticar o CLI local.
+Depois da aprovação no endereço apresentado, retomar com `npm run eas -- login --device --non-interactive --resume REQUEST_ID`; acrescentar `--match NUMERO_APRESENTADO` apenas se o fluxo pedir essa confirmação. A build de simulador de referência foi iniciada pela interface web Expo a partir do GitHub, sem autenticar o CLI local.
 
 As credenciais Apple e Expo devem ser introduzidas através dos fluxos oficiais ou do armazenamento seguro de segredos do serviço. Não colocar palavras-passe, códigos de autenticação, chaves `.p8`, certificados ou tokens neste repositório, em `app.json`, no código da app ou em variáveis `EXPO_PUBLIC_*`.
 
@@ -182,7 +182,7 @@ Uma ligação pública para testadores externos ainda não está confirmada. Tes
 O perfil `simulator` permite preparar uma build iOS de simulador, sem assinatura de dispositivo:
 
 ```sh
-npx eas build --platform ios --profile simulator
+npm run eas -- build --platform ios --profile simulator
 ```
 
 Uma build de simulador não pode ser enviada para TestFlight. O simulador iOS local exige Mac. A alternativa Expo Simulators permite controlo remoto a partir de Linux, mas depende da disponibilidade do serviço para a conta; não foi possível executar essa validação nesta entrega.
