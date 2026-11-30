@@ -1,4 +1,4 @@
-import { filterVehicles, fuelCategory, type CatalogueFuelFilter, type Vehicle, type VehicleFilters } from './catalogue';
+import { filterVehicles, fuelCategory, type CatalogueFuelFilter, type Vehicle, type VehicleFilters } from './catalogue.ts';
 
 export interface SmartCriteria {
   query: string;
