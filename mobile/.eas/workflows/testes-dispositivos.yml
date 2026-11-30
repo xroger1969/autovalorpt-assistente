@@ -8,8 +8,8 @@ on:
         required: true
       android_build:
         type: string
-        description: ID da compilação APK de teste
-        required: true
+        description: ID do APK (omitir para testar apenas iOS)
+        required: false
 jobs:
   iphone:
     name: iPhone · catálogo e guias
@@ -17,17 +17,26 @@ jobs:
     runs_on: macos-medium
     params:
       build_id: ${{ inputs.ios_build }}
-      device_identifier: iPhone 17 Pro Max
+      device_identifier: EletriGO iPhone
       flow_path: maestro/catalogo.yml
+    hooks:
+      after_checkout:
+        - name: Preparar iPhone no simulador instalado
+          run: python3 scripts/prepare-ios-simulator.py iPhone
   ipad:
     name: iPad · catálogo e guias
     type: maestro
     runs_on: macos-medium
     params:
       build_id: ${{ inputs.ios_build }}
-      device_identifier: iPad Pro 13-inch (M5)
+      device_identifier: EletriGO iPad
       flow_path: maestro/catalogo.yml
+    hooks:
+      after_checkout:
+        - name: Preparar iPad no simulador instalado
+          run: python3 scripts/prepare-ios-simulator.py iPad
   android:
+    if: ${{ !!inputs.android_build }}
     name: Android · catálogo e guias
     type: maestro
     runs_on: linux-medium-nested-virtualization

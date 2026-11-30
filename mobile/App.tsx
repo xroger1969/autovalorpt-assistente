@@ -104,7 +104,6 @@ function CatalogueApp() {
   const cardWidth = (contentWidth - 40 - (columns - 1) * 16) / columns;
   const selected = items.find(item => item.id === selectedId);
   useEffect(() => { setMonths(84); }, [selectedId]);
-  const technical = selected ? technicalSheet(selected) : null;
   const favorites = useMemo(() => items.filter(item => preferences.favorites.includes(item.id)), [items, preferences.favorites]);
   const comparison = preferences.comparisonIds.map(id => items.find(item => item.id === id)).filter((item): item is Vehicle => Boolean(item));
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
@@ -258,6 +257,7 @@ function CatalogueApp() {
                 <CompareRow label="Ano" value={item.year?.toString() ?? 'Por confirmar'} />
                 <CompareRow label="Quilómetros" value={formatMileage(item.mileage)} />
                 <CompareRow label="Combustível" value={item.fuel || 'Por confirmar'} />
+                <ComparisonTechnical vehicle={item} />
                 <Button title="Ver viatura" onPress={() => openVehicle(item)} />
               </View>
             </View>)}
@@ -394,14 +394,6 @@ function CatalogueApp() {
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
               </View>
               <QuickFinance key={selected.id} vehicle={selected} months={months} onChangeTerm={setMonths} onOpenFull={url => void openExternal(url)} />
-              <View style={s.technicalCard}>
-                <View style={s.technicalHeading}><Icon name="battery-charging-outline" color={colors.tealInk} size={24} /><Text style={s.technicalTitle}>Bateria e autonomia</Text></View>
-                {technical?.rows.map(row => <View key={row.key} style={s.technicalRow}>
-                  <Text style={s.technicalLabel}>{row.label}</Text><Text style={s.technicalPending}>{row.value}</Text></View>)}
-                {technical?.source && <Button title={technical.source.name} icon="open-outline" variant="secondary"
-                  onPress={() => { if (technical.source) void openExternal(technical.source.url); }} />}
-                <Button title="Pedir dados técnicos" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(technicalRequestUrl(selected, WHATSAPP_NUMBER))} />
-              </View>
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
                 <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
@@ -456,6 +448,22 @@ function VehicleCard({ vehicle, width, favorite, comparing, preferencesReady, on
     </Pressable>
   </View>;
 }
+function ComparisonTechnical({ vehicle }: { vehicle: Vehicle }) {
+  const [expanded, setExpanded] = useState(false);
+  const { rows, source } = technicalSheet(vehicle);
+  const confirmed = rows.filter(row => row.value !== 'Por confirmar');
+  return <View style={s.compareTechnical}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={s.compareTechnicalToggle}>
+      <Text style={s.sourceLink}>Dados técnicos</Text><Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={colors.tealInk} size={18} />
+    </Pressable>
+    {expanded && <>
+      {confirmed.length ? confirmed.map(row => <CompareRow key={row.key} label={row.label} value={row.value} />) :
+        <Text style={s.infoCopy}>Dados desta versão por confirmar.</Text>}
+      {source && <Button title={source.name} icon="open-outline" variant="secondary" onPress={() => void openExternal(source.url)} />}
+      <Button title="Pedir dados técnicos" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(technicalRequestUrl(vehicle, WHATSAPP_NUMBER))} />
+    </>}
+  </View>;
+}
 function CompareRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return <View style={s.compareRow}><Text style={s.compareRowLabel}>{label}</Text><Text style={[s.compareRowValue, strong && s.comparePrice]}>{value}</Text></View>;
 }
@@ -478,12 +486,10 @@ const s = StyleSheet.create({
   sourceLink: { flexShrink: 1, color: colors.tealInk, fontWeight: '700', fontSize: 15 },
   articleMeta: { color: colors.tealInk, fontWeight: '700', fontSize: 13 },
   technicalCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, gap: 12 },
+  compareTechnical: { gap: 8 },
+  compareTechnicalToggle: { minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   technicalHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  technicalTitle: { flexShrink: 1, color: colors.ink, fontSize: 18, fontWeight: '800' },
-  technicalCopy: { color: colors.muted, fontSize: 13, lineHeight: 20 },
-  technicalRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.line },
   technicalLabel: { flex: 1, color: colors.ink, fontSize: 13, lineHeight: 18 },
-  technicalPending: { flex: 1, color: colors.muted, fontSize: 12, textAlign: 'right', fontWeight: '600' },
   root: { flex: 1, backgroundColor: colors.paper }, flex: { flex: 1 }, main: { flex: 1 },
   header: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerText: { flex: 1 }, brandName: { color: colors.white, fontSize: 23, fontWeight: '900', letterSpacing: -0.8 },
