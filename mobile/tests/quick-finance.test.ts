@@ -16,12 +16,20 @@ test('compact slider only uses requested terms', () => {
   assert.equal(eligibleTerm(72, { ...limits, maxMonths: 60 }), false);
   assert.equal(eligibleTerm(84, { ...limits, monthStep: 12 }), true);
   assert.equal(eligibleTerm(72, { ...limits, monthStep: 7 }), false);
-  assert.equal(eligibleTerm(72, { ...limits, minMonths: 25 }), true);
+  assert.equal(eligibleTerm(72, { ...limits, minMonths: 25 }), false);
+  assert.equal(eligibleTerm(73, { ...limits, minMonths: 25 }), true);
 });
 
 test('financing never silently changes advertised vehicle price', () => {
   assert.deepEqual(referenceAmount(13000, limits), { amount: 13000, differentAmount: false });
   assert.deepEqual(referenceAmount(12990, limits), { amount: 13000, differentAmount: true });
+  assert.deepEqual(referenceAmount(17990, limits), { amount: 18000, differentAmount: true });
+  assert.deepEqual(referenceAmount(12750, limits), { amount: 13000, differentAmount: true });
+  assert.deepEqual(referenceAmount(12600, limits), { amount: 12500, differentAmount: true });
+  assert.deepEqual(referenceAmount(12990.99, limits), { amount: 13000, differentAmount: true });
+  assert.deepEqual(referenceAmount(5000, limits), { amount: 5000, differentAmount: false });
+  assert.deepEqual(referenceAmount(75000, limits), { amount: 75000, differentAmount: false });
+  assert.equal(referenceAmount(4999, limits), null);
   assert.equal(referenceAmount(2000, limits), null);
   assert.equal(referenceAmount(Number.NaN, limits), null);
   assert.equal(referenceAmount(75001, limits), null);

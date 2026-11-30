@@ -168,7 +168,7 @@ export function QuickFinance({ vehicle, onOpenFull }: {
         <Text style={s.subtitle}>Simulação rápida · sem entrada</Text></View>
     </View>
     <View style={s.amountRow}>
-      <Text style={s.amountLabel}>{result.differentAmount ? 'Prestação de referência (outro montante)' : 'Prestação indicativa'}</Text>
+      <Text style={s.amountLabel}>{result.differentAmount ? 'Prestação de referência' : 'Prestação indicativa'}</Text>
       <View style={s.amountValue}>
         {result.status === 'loading' && <ActivityIndicator size="small" color={colors.green} />}
         <Text accessibilityLiveRegion="polite" style={s.payment}>{paymentText}</Text>
@@ -176,9 +176,9 @@ export function QuickFinance({ vehicle, onOpenFull }: {
       </View>
     </View>
     {result.status === 'ready' && <View style={s.quoteDetails}>
-      <Text style={s.quoteDetail}>Financiamento: {euro.format(result.reference ?? vehicle.price)} € · {months} meses</Text>
+      <Text style={s.quoteDetail}>{result.differentAmount ? 'Montante de referência' : 'Montante a financiar'}: {euro.format(result.reference ?? vehicle.price)} € · {months} meses</Text>
       <Text style={s.quoteDetail}>TAEG {percent.format(result.taeg ?? 0)}%</Text>
-      {result.differentAmount && <Text style={s.disclaimer}>Referência para um montante diferente do preço de {euro.format(vehicle.price)} €. Não é uma simulação exata desta viatura sem entrada.</Text>}
+      {result.differentAmount && <Text style={s.disclaimer}>Preço da viatura: {euro.format(vehicle.price)} € · Entrada: 0 €. Preço e entrada mantidos. A prestação exata depende da proposta final.</Text>}
       <Text style={s.disclaimer}>TAN {percent.format(result.tan ?? 0)}% · MTIC {euro.format(result.mtic ?? 0)} € · Fonte: Banco Credibom (CREDICARROS).</Text>
     </View>}
     <Text style={s.termLabel}>Escolhe o prazo: <Text style={s.termSelected}>{months} meses</Text></Text>

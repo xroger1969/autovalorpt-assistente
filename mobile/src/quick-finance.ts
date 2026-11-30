@@ -21,23 +21,31 @@ export interface ReferenceAmount {
 export function eligibleTerm(months: number, limits: CreditLimits): boolean {
   return Number.isInteger(months) && Number.isInteger(limits.monthStep) &&
     limits.monthStep > 0 && months >= limits.minMonths && months <= limits.maxMonths &&
-    months % limits.monthStep === 0;
+    (months - limits.minMonths) % limits.monthStep === 0;
+}
+
+/** Same cent-based reference calculation as CREDICARROS. */
+function roundedReference(amount: number, limits: CreditLimits): number | null {
+  if (!Number.isFinite(amount) || amount <= 0 ||
+      !Number.isFinite(limits.minAmount) || !Number.isFinite(limits.maxAmount) ||
+      !Number.isFinite(limits.amountStep) || limits.amountStep <= 0 ||
+      amount < limits.minAmount || amount > limits.maxAmount) return null;
+  const cents = Math.round(amount * 100);
+  const step = Math.round(limits.amountStep * 100);
+  if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(step) || step <= 0) return null;
+  const first = Math.ceil(Math.round(limits.minAmount * 100) / step) * step;
+  const last = Math.floor(Math.round(limits.maxAmount * 100) / step) * step;
+  if (first > last) return null;
+  const reference = Math.max(first, Math.min(last, Math.round(cents / step) * step));
+  // Never use a distant amount if the provider changes its discrete price grid.
+  if (Math.abs(reference - cents) > Math.min(50000, cents * 0.05)) return null;
+  return reference / 100;
 }
 
 /** Never silently replace the advertised PVP by a different financed amount. */
 export function referenceAmount(price: number, limits: CreditLimits): ReferenceAmount | null {
-  if (!Number.isFinite(price) || price <= 0 ||
-      !Number.isFinite(limits.minAmount) || !Number.isFinite(limits.maxAmount) ||
-      !Number.isFinite(limits.amountStep) || limits.amountStep <= 0 ||
-      price < limits.minAmount || price > limits.maxAmount) return null;
-  const first = Math.ceil(limits.minAmount / limits.amountStep) * limits.amountStep;
-  const last = Math.floor(limits.maxAmount / limits.amountStep) * limits.amountStep;
-  if (first > last) return null;
-  const amount = Math.max(first, Math.min(last, Math.round(price / limits.amountStep) * limits.amountStep));
-  const difference = Math.abs(price - amount);
-  // Only use a genuinely nearby permitted amount as an explicitly separate reference.
-  if (difference > Math.min(500, price * 0.05)) return null;
-  return { amount, differentAmount: difference > 0.005 };
+  const amount = roundedReference(price, limits);
+  return amount === null ? null : { amount, differentAmount: Math.round(amount * 100) !== Math.round(price * 100) };
 }
 
 export function fullSimulatorUrl(price: number, term: QuickTerm, year: number | null): string {
