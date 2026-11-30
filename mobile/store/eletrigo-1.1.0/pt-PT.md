@@ -47,3 +47,12 @@ Os alertas são calculados no dispositivo quando a app obtém stock atualizado. 
 | 1 | Catálogo | [iPhone](iphone/01-catalogo.jpg) | [iPad](ipad/01-catalogo.jpg) |
 | 2 | Ficha de viatura | [iPhone](iphone/02-viatura.jpg) | [iPad](ipad/02-viatura.jpg) |
 | 3 | Notícias e guias | [iPhone](iphone/03-guias.jpg) | [iPad](ipad/03-guias.jpg) |
+
+## Imagens de financiamento
+
+| Ordem | Imagem | iPhone com ecrã médio | iPad |
+| --- | --- | --- | --- |
+| 4 | Prazo e prestação | [iPhone](iphone-medio/04-prazo-e-prestacao.png) | [iPad](ipad/04-prazo-e-prestacao.png) |
+| 5 | Simulador completo no navegador | [iPhone](iphone-medio/05-simulador-completo.png) | [iPad](ipad/05-simulador-completo.png) |
+
+A imagem 4 combina a fotografia da ficha nativa com o cartão de financiamento da versão 1.1.0, renderizado em React Native Web. A imagem 5 mostra o simulador externo aberto a partir dessa viatura. Ambas usam o Renault Zoe Intens 50, com preço anunciado de 12 990 €, entrada de 0 € e montante de referência de 13 000 €. A consulta de 30 de novembro de 2026 devolveu 218,51 €/mês a 84 meses. Os PNG de iPhone têm 1206 × 2622 píxeis e os de iPad têm 2064 × 2752.
