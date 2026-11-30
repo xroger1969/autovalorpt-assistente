@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 export const colors = {
-  // EletriGO-inspired visual tokens; AutoValorPT logo and business logic remain unchanged.
   navy: '#0B1622', navyLight: '#173044', gold: '#D6B36A', paper: '#EEF3F5',
   shell: '#07111C', shellText: '#C2D2DB', shellLine: '#2D4555',
   accent: '#FF7A00', accentInk: '#B84B00', teal: '#00E5D6', tealInk: '#006978',

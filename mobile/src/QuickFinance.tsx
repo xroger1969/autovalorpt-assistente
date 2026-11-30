@@ -4,7 +4,7 @@ import type { Vehicle } from './catalogue';
 import { Button, colors, Icon } from './ui';
 import {
   eligibleTerm, fullSimulatorUrl, QUICK_TERMS, referenceAmount,
-  type CreditLimits,
+  type CreditLimits, type QuickTerm,
 } from './quick-finance';
 
 const CREDIT_API = 'https://credicarros.vercel.app/api';
@@ -90,22 +90,21 @@ async function quoteFor(price: number, months: number, signal: AbortSignal): Pro
   };
 }
 
-export function QuickFinance({ vehicle, onOpenFull }: {
-  vehicle: Vehicle; onOpenFull: (url: string) => void;
+export function QuickFinance({ vehicle, months, onChangeTerm, onOpenFull }: {
+  vehicle: Vehicle; months: QuickTerm; onChangeTerm: (months: QuickTerm) => void; onOpenFull: (url: string) => void;
 }) {
-  const [index, setIndex] = useState(2);
+  const index = QUICK_TERMS.indexOf(months);
   const [response, setResponse] = useState<{ key: string; result: Result } | null>(null);
   const [retry, setRetry] = useState(0);
   const trackWidth = useRef(1);
   const gestureStart = useRef(2);
   const indexRef = useRef(2);
-  const months = QUICK_TERMS[index];
   const key = `${vehicle.price}:${months}`;
   const result: Result = response?.key === key ? response.result : { status: 'loading' };
   const chooseIndex = (value: number) => {
     const next = Math.max(0, Math.min(QUICK_TERMS.length - 1, value));
     indexRef.current = next;
-    setIndex(next);
+    onChangeTerm(QUICK_TERMS[next]);
   };
   const responder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -214,7 +213,7 @@ export function QuickFinance({ vehicle, onOpenFull }: {
     </View>}
     <View style={s.simulatorAction}>
       <Button title="Simular financiamento" icon="calculator-outline"
-        style={s.simulatorButton}
+        variant="secondary"
         onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year, vehicle))} />
       <Text style={s.simulatorHint}>Abrir o simulador completo com o preço e o prazo selecionado.</Text>
     </View>
@@ -250,7 +249,6 @@ const s = StyleSheet.create({
   termActive: { color: colors.tealInk, fontWeight: '800' },
   disclaimer: { fontSize: 12, lineHeight: 17, color: colors.muted },
   simulatorAction: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 6 },
-  simulatorButton: { backgroundColor: colors.accent },
   simulatorHint: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   quoteDetails: { gap: 4 },
   quoteDetail: { color: colors.ink, fontSize: 15, fontWeight: '700' },

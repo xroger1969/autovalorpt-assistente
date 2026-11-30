@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, FlatList, Linking, Modal, Platform, Pressable, RefreshControl,
-  ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  ScrollView, Share, Switch, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -22,6 +22,11 @@ import {
 } from './src/catalogue';
 import { BrandMark, Button, Chip, colors, EmptyState, Icon, IconButton, Notice, VehicleImage, type IconName } from './src/ui';
 import { VehicleGallery } from './src/VehicleGallery';
+import { useStockAlerts } from './src/useStockAlerts';
+import { alertTypes, type AlertType } from './src/stock-alerts';
+import { technicalSheet } from './src/technical';
+import guides from './assets/guias.json';
+import { fullSimulatorUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -78,6 +83,11 @@ function CatalogueApp() {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Vehicle>>(null);
   const [tab, setTab] = useState<Tab>('stock');
+  const [morePage, setMorePage] = useState<'menu' | 'alerts' | 'guides'>('menu');
+  const alerts = useStockAlerts(preferences.isReady && savedSearches.isReady && !catalogue.isStale && !catalogue.error
+    ? catalogue.snapshot : null, preferences.favorites, savedSearches.items);
+  const unread = alerts.state.events.filter(e => e.unread).length;
+  const [months, setMonths] = useState<QuickTerm>(84);
   const [query, setQuery] = useState('');
   const [fuel, setFuel] = useState<CatalogueFuelFilter>('all');
   const [brand, setBrand] = useState('all');
@@ -93,6 +103,8 @@ function CatalogueApp() {
   const contentWidth = Math.min(availableWidth, 1180);
   const cardWidth = (contentWidth - 40 - (columns - 1) * 16) / columns;
   const selected = items.find(item => item.id === selectedId);
+  useEffect(() => { setMonths(84); }, [selectedId]);
+  const technical = selected ? technicalSheet(selected) : null;
   const favorites = useMemo(() => items.filter(item => preferences.favorites.includes(item.id)), [items, preferences.favorites]);
   const comparison = preferences.comparisonIds.map(id => items.find(item => item.id === id)).filter((item): item is Vehicle => Boolean(item));
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
@@ -120,7 +132,7 @@ function CatalogueApp() {
     for (const id of preferences.comparisonIds) if (!currentIds.has(id)) preferences.toggleComparison(id);
   }, [catalogue.snapshot, catalogue.isStale, preferences.isReady, preferences.comparisonIds, preferences.toggleComparison]);
   const resetFilters = useCallback(() => { setQuery(''); setFuel('all'); setBrand('all'); setMaxPrice(null); }, []);
-  const changeTab = (next: Tab) => { listRef.current?.scrollToOffset({ offset: 0, animated: false }); setTab(next); resetFilters(); };
+  const changeTab = (next: Tab) => { listRef.current?.scrollToOffset({ offset: 0, animated: false }); setTab(next); setMorePage('menu'); resetFilters(); };
   const saveCurrentSearch = () => {
     const result = savedSearches.save(currentSearch);
     if (result === 'saved') setToast('Pesquisa guardada neste dispositivo');
@@ -167,6 +179,9 @@ function CatalogueApp() {
             <Pressable onPress={() => setSavedVisible(true)} accessibilityRole="button" style={s.savedShortcut}>
               <Icon name="bookmark-outline" size={18} color={colors.teal} /><Text style={s.savedShortcutText}>Pesquisas guardadas{savedSearches.items.length ? ' (' + savedSearches.items.length + ')' : ''}</Text>
             </Pressable>
+            <Pressable onPress={() => { changeTab('contact'); setMorePage('alerts'); }} accessibilityRole="button" style={s.savedShortcut}>
+              <Icon name="notifications-outline" size={18} color={colors.teal} /><Text style={s.savedShortcutText}>{unread ? 'Alertas (' + unread + ')' : 'Alertas'}</Text>
+            </Pressable>
             {hasFilters && <Pressable disabled={!savedSearches.isReady || alreadySaved} onPress={saveCurrentSearch} accessibilityRole="button"
               accessibilityState={{ disabled: !savedSearches.isReady || alreadySaved }} style={[s.saveAction, (!savedSearches.isReady || alreadySaved) && { opacity: 0.6 }]}>
               <Icon name={alreadySaved ? 'checkmark-circle-outline' : 'add-circle-outline'} size={18} color={colors.navy} /><Text style={s.saveActionText}>{alreadySaved ? 'Guardada' : 'Guardar'}</Text>
@@ -191,9 +206,8 @@ function CatalogueApp() {
     <StatusBar style="light" />
     <View style={{ backgroundColor: colors.navy }}><SafeAreaView edges={['top', 'left', 'right']}>
       <View style={s.header}>
-        <BrandMark size={42} />
         <View style={s.headerText}><Text style={s.brandName}>Eletri<Text style={{ color: colors.accent }}>GO</Text></Text>
-          <Text style={s.brandSubtitle}>by AutoValorPT · O teu próximo automóvel</Text></View>
+          <Text style={s.brandSubtitle}>by AutoValorPT</Text></View>
         <IconButton name="call-outline" label="Telefonar para a AutoValorPT" light onPress={() => void openExternal(`tel:+${WHATSAPP_NUMBER}`)} />
       </View>
     </SafeAreaView></View>
@@ -252,9 +266,41 @@ function CatalogueApp() {
           <Button title="Limpar comparação" variant="secondary" onPress={() => preferences.clearComparison()} />
         </>}
       </ScrollView>}
-      {tab === 'contact' && <ScrollView contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
+      {tab === 'contact' && morePage !== 'menu' && <ScrollView key={morePage} contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
+        <Pressable accessibilityRole="button" onPress={() => setMorePage('menu')} style={s.backLink}>
+          <Icon name="chevron-back" color={colors.tealInk} /><Text style={s.sourceLink}>Mais</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={s.pageTitle}>{morePage === 'alerts' ? 'Alertas de stock' : 'Notícias e guias'}</Text>
+        {morePage === 'alerts' ? <>
+          <Text style={s.lead}>Os avisos aparecem quando abres ou atualizas a app. Com a app fechada, não são enviadas notificações.</Text>
+          {alerts.error && <Notice warning message="O armazenamento de alertas está indisponível. As alterações ficam nesta sessão." />}
+          {catalogue.isStale && <Notice warning message="A aguardar stock atualizado para verificar novos alertas." />}
+          <View style={s.technicalCard}>{(Object.keys(alertTypes) as AlertType[]).map(kind =>
+            <View style={s.technicalHeading} key={kind}><Text style={s.technicalLabel}>{alertTypes[kind]}</Text>
+              <Switch accessibilityLabel={alertTypes[kind]} disabled={!alerts.ready} value={alerts.state.enabled[kind]} onValueChange={() => alerts.toggle(kind)} />
+            </View>)}</View>
+          {!alerts.state.events.length ? <EmptyState loading={!alerts.ready} icon="notifications-outline" title={alerts.ready ? 'Ainda não há avisos' : 'A carregar avisos'}
+            message="Guarda pesquisas ou marca favoritos para acompanhar as próximas alterações do stock." /> : <>
+            {unread > 0 && <Button title="Marcar todos como lidos" variant="secondary" onPress={alerts.markRead} />}
+            {alerts.state.events.map(event => <View key={event.key} style={s.technicalCard}>
+              <Text style={s.articleMeta}>{[event.unread ? 'Por ler' : '', dateLabel(event.date)].filter(Boolean).join(' · ')}</Text>
+              <Text style={s.externalTitle}>{event.title}</Text><Text style={s.infoCopy}>{event.detail}</Text>
+              {items.some(v => v.id === event.id) && <Button title="Ver viatura" variant="secondary" onPress={() => setSelectedId(event.id)} />}
+            </View>)}
+          </>}
+        </> : guides.map(article => <View key={article.id} style={s.technicalCard}>
+          <Text style={s.articleMeta}>{article.topic} · {article.date.split('-').reverse().join('/')}</Text>
+          <Text accessibilityRole="header" style={s.externalTitle}>{article.title}</Text><Text style={s.infoCopy}>{article.body}</Text>
+          <Pressable accessibilityRole="link" onPress={() => void openExternal(article.url)} style={s.backLink}>
+            <Text style={s.sourceLink}>{article.source}</Text><Icon name="open-outline" color={colors.tealInk} size={16} />
+          </Pressable>
+        </View>)}
+      </ScrollView>}
+      {tab === 'contact' && morePage === 'menu' && <ScrollView contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
         <Text style={s.eyebrow}>FERRAMENTAS E CONTACTOS</Text><Text accessibilityRole="header" style={s.pageTitle}>Tudo à mão</Text>
         <Text style={s.lead}>As ferramentas da AutoValorPT para preparares a tua próxima escolha.</Text>
+        <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
+        <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
         {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
           icon={tool.icon} onPress={() => void openExternal(tool.url)} />)}
         <Text style={s.externalHint}>Os simuladores e a avaliação abrem no navegador e precisam de Internet.</Text>
@@ -347,23 +393,25 @@ function CatalogueApp() {
                 <Spec icon="flash-outline" label="Combustível" value={selected.fuel || 'Por confirmar'} />
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
               </View>
-              <QuickFinance key={selected.id} vehicle={selected} onOpenFull={url => void openExternal(url)} />
+              <QuickFinance key={selected.id} vehicle={selected} months={months} onChangeTerm={setMonths} onOpenFull={url => void openExternal(url)} />
               <View style={s.technicalCard}>
                 <View style={s.technicalHeading}><Icon name="battery-charging-outline" color={colors.tealInk} size={24} /><Text style={s.technicalTitle}>Bateria e autonomia</Text></View>
-                <Text style={s.technicalCopy}>Os dados específicos desta viatura não estão disponíveis no catálogo. Confirma-os antes de decidir.</Text>
-                {['Capacidade da bateria (kWh)', 'Autonomia elétrica WLTP (quando aplicável)', 'Potência de carregamento (quando aplicável)', 'Estado de saúde da bateria (SOH)'].map(label =>
-                  <View key={label} style={s.technicalRow}><Text style={s.technicalLabel}>{label}</Text><Text style={s.technicalPending}>Por confirmar</Text></View>)}
+                {technical?.rows.map(row => <View key={row.key} style={s.technicalRow}>
+                  <Text style={s.technicalLabel}>{row.label}</Text><Text style={s.technicalPending}>{row.value}</Text></View>)}
+                {technical?.source && <Button title={technical.source.name} icon="open-outline" variant="secondary"
+                  onPress={() => { if (technical.source) void openExternal(technical.source.url); }} />}
                 <Button title="Pedir dados técnicos" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(technicalRequestUrl(selected, WHATSAPP_NUMBER))} />
               </View>
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
                 <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
+              <Button title="Conversar sobre a viatura" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(whatsappUrl(selected))} />
               <Button title="Ver anúncio original" icon="open-outline" variant="secondary" onPress={() => void openExternal(selected.url)} />
               <Text style={s.detailNote}>Fotografias originais do anúncio. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
           </ScrollView>
-          <View style={s.modalFooter}><Button title="Pedir informações" icon="logo-whatsapp" variant="whatsapp" onPress={() => void openExternal(whatsappUrl(selected))} />
-            <Text style={s.whatsappHint}>Abre o WhatsApp com a viatura selecionada.</Text></View>
+          <View style={s.modalFooter}><Button title="Pedir contacto / Financiamento" icon="chatbubbles-outline" onPress={() => void openExternal(fullSimulatorUrl(selected.price, months, selected.year, selected) + '#contactOpen')} />
+            <Text style={s.whatsappHint}>A viatura e o prazo seguem para o pedido. Os anexos são opcionais.</Text></View>
         </> : <EmptyState loading={catalogue.isLoading} title={catalogue.isLoading ? 'A consultar a viatura' : 'Viatura indisponível'}
           message={catalogue.isLoading ? 'Estamos a atualizar o catálogo.' : 'Esta viatura já não consta do stock disponível ou não foi possível confirmar os seus dados.'}
           action="Voltar ao catálogo" onAction={closeVehicle} />}
@@ -426,13 +474,16 @@ const s = StyleSheet.create({
   savedCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 15, backgroundColor: colors.white, borderRadius: 15, borderWidth: 1, borderColor: colors.line },
   savedCardTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', lineHeight: 22 },
   savedCardHint: { color: colors.tealInk, fontSize: 12, lineHeight: 18, marginTop: 4, fontWeight: '700' },
+  backLink: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5 },
+  sourceLink: { flexShrink: 1, color: colors.tealInk, fontWeight: '700', fontSize: 15 },
+  articleMeta: { color: colors.tealInk, fontWeight: '700', fontSize: 13 },
   technicalCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, gap: 12 },
   technicalHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   technicalTitle: { flexShrink: 1, color: colors.ink, fontSize: 18, fontWeight: '800' },
   technicalCopy: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   technicalRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.line },
   technicalLabel: { flex: 1, color: colors.ink, fontSize: 13, lineHeight: 18 },
-  technicalPending: { flexShrink: 1, color: colors.muted, fontSize: 12, textAlign: 'right', fontWeight: '600' },
+  technicalPending: { flex: 1, color: colors.muted, fontSize: 12, textAlign: 'right', fontWeight: '600' },
   root: { flex: 1, backgroundColor: colors.paper }, flex: { flex: 1 }, main: { flex: 1 },
   header: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerText: { flex: 1 }, brandName: { color: colors.white, fontSize: 23, fontWeight: '900', letterSpacing: -0.8 },
