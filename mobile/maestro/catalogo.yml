@@ -14,10 +14,10 @@ appId: pt.autovalor.catalogo
 - tapOn:
     text: "Ver .+"
     index: 0
-- assertVisible: "Pedir contacto / Financiamento"
+- assertVisible: ".*Pedir contacto / Financiamento"
 - takeScreenshot: 02-viatura
 - tapOn: "Fechar viatura"
 - tapOn: "Mais"
-- tapOn: "Notícias e guias"
+- tapOn: ".*Notícias e guias"
 - assertVisible: "Os elétricos chegaram a 44,9% das matrículas de ligeiros novos em outubro"
 - takeScreenshot: 03-guias

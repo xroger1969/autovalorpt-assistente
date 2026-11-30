@@ -1,5 +1,6 @@
 """Create a simulator on the current EAS image, preferring App Store screenshot sizes."""
 import json
+import re
 import subprocess
 import sys
 
@@ -17,8 +18,15 @@ ios = sorted((r for r in runtimes if r["isAvailable"] and ".iOS-" in r["identifi
              key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
 types = json.loads(simctl("list", "devicetypes", "-j"))["devicetypes"]
 preferred = ("Pro Max", "Plus") if family == "iPhone" else ("Pro 13", "Pro (12.9", "Air 13")
-candidates = [t for t in reversed(types) if t["name"].startswith(family)]
-candidates.sort(key=lambda t: next((i for i, term in enumerate(preferred) if term in t["name"]), len(preferred)))
+def preference(device):
+    name = device["name"]
+    category = next((i for i, term in enumerate(preferred) if term in name), len(preferred))
+    model = re.search(r"iPhone (\d+)|\(M(\d+)\)", name)
+    generation = int(model.group(1) or model.group(2)) if model else 0
+    return (category, -generation)
+
+
+candidates = sorted((t for t in types if t["name"].startswith(family)), key=preference)
 for runtime in ios:
     for device_type in candidates:
         result = subprocess.run(["xcrun", "simctl", "create", alias, device_type["identifier"],
