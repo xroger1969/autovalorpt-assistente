@@ -10,8 +10,15 @@ on:
         type: string
         description: ID do APK (omitir para testar apenas iOS)
         required: false
+      ios_family:
+        type: choice
+        description: Dispositivos Apple
+        required: false
+        default: ambos
+        options: [ambos, iPhone, iPad]
 jobs:
   iphone:
+    if: ${{ inputs.ios_family != 'iPad' }}
     name: iPhone · catálogo e guias
     type: maestro
     runs_on: macos-medium
@@ -24,6 +31,7 @@ jobs:
         - name: Preparar iPhone no simulador instalado
           run: python3 scripts/prepare-ios-simulator.py iPhone
   ipad:
+    if: ${{ inputs.ios_family != 'iPhone' }}
     name: iPad · catálogo e guias
     type: maestro
     runs_on: macos-medium
