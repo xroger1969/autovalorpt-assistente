@@ -1,0 +1,40 @@
+name: AutoValorPT - Enviar para TestFlight
+# Explicit release requests only. Never build on ordinary stock/web changes.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: ['main']
+    paths: ['mobile/.eas/release-testflight.txt']
+
+concurrency:
+  group: autovalorpt-ios-testflight
+  cancel_in_progress: false
+
+jobs:
+  verify:
+    name: Validar app iOS
+    tools:
+      node: '22'
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Validar TypeScript
+        run: npm run typecheck
+      - name: Executar testes nativos
+        run: npm test
+
+  build_ios:
+    name: Compilar iOS
+    needs: [verify]
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit_ios:
+    name: Enviar binario para TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: production
