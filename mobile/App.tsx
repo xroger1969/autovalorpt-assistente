@@ -161,8 +161,8 @@ function CatalogueApp() {
     <View style={{ backgroundColor: colors.navy }}><SafeAreaView edges={['top', 'left', 'right']}>
       <View style={s.header}>
         <BrandMark size={42} />
-        <View style={s.headerText}><Text style={s.brandName}>AutoValor<Text style={{ color: colors.gold }}>PT</Text></Text>
-          <Text style={s.brandSubtitle}>O teu próximo automóvel</Text></View>
+        <View style={s.headerText}><Text style={s.brandName}>Eletri<Text style={{ color: colors.accent }}>GO</Text></Text>
+          <Text style={s.brandSubtitle}>by AutoValorPT · O teu próximo automóvel</Text></View>
         <IconButton name="call-outline" label="Telefonar para a AutoValorPT" light onPress={() => void openExternal(`tel:+${WHATSAPP_NUMBER}`)} />
       </View>
     </SafeAreaView></View>
@@ -240,7 +240,7 @@ function CatalogueApp() {
           <Text style={s.infoTitle}>Stock atualizado</Text><Text style={s.infoCopy}>A app consulta o stock ao abrir e enquanto a utilizas. Última atualização do stock: {dateLabel(catalogue.snapshot?.updatedAt)}.</Text></View></View>
         <Button title="Privacidade" icon="lock-closed-outline" variant="secondary" onPress={() => void openExternal(`${ORIGIN}/app/privacidade.html`)} />
         <Button title="Ajuda e suporte" icon="help-circle-outline" variant="secondary" onPress={() => void openExternal(`${ORIGIN}/app/apoio.html`)} />
-        <Text style={s.listFooter}>AutoValorPT · Versão {APP_VERSION}{`\n`}Preços e disponibilidade sujeitos a confirmação.</Text>
+        <Text style={s.listFooter}>EletriGO · by AutoValorPT · Versão {APP_VERSION}{`\n`}Preços e disponibilidade sujeitos a confirmação.</Text>
       </ScrollView>}
     </SafeAreaView>
     {toast && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: Math.max(insets.bottom, 12) + 70 }]}><Text style={s.toastText}>{toast}</Text></View>}
