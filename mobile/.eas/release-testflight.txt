@@ -1,0 +1,5 @@
+Pedido de compilação iOS e envio para TestFlight
+Data: 2026-11-30
+Alteração: botão Simular financiamento na ficha da viatura.
+Origem: pedido explícito do titular.
+Apenas TestFlight; não substituir versões em App Review.
