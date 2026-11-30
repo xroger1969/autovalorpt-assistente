@@ -11,9 +11,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
 import { useCatalogue } from './src/useCatalogue';
 import { usePreferences } from './src/storage';
+import { useSavedSearches } from './src/useSavedSearches';
+import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
+import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { BIO_LINKS } from './src/links';
 import {
-  filterVehicles, formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
+  formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, WHATSAPP_NUMBER,
   type CatalogueFuelFilter, type SortOrder, type Vehicle,
 } from './src/catalogue';
@@ -70,6 +73,7 @@ export default function App() {
 function CatalogueApp() {
   const catalogue = useCatalogue();
   const preferences = usePreferences();
+  const savedSearches = useSavedSearches();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Vehicle>>(null);
@@ -80,6 +84,7 @@ function CatalogueApp() {
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [sort, setSort] = useState<SortOrder>('price-asc');
   const [filtersVisible, setFiltersVisible] = useState(false);
+  const [savedVisible, setSavedVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const items = catalogue.snapshot?.items ?? [];
@@ -91,11 +96,15 @@ function CatalogueApp() {
   const favorites = useMemo(() => items.filter(item => preferences.favorites.includes(item.id)), [items, preferences.favorites]);
   const comparison = preferences.comparisonIds.map(id => items.find(item => item.id === id)).filter((item): item is Vehicle => Boolean(item));
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
-  const filtered = useMemo(() => filterVehicles(items, {
+  const filtered = useMemo(() => filterSmartVehicles(items, {
     query, fuel, brand, maxPrice, sort, favoritesOnly: tab === 'favorites', favoriteIds: preferences.favorites,
   }), [items, query, fuel, brand, maxPrice, sort, tab, preferences.favorites]);
   const hasFilters = query.length > 0 || fuel !== 'all' || brand !== 'all' || maxPrice !== null;
   const advancedFilterCount = Number(brand !== 'all') + Number(maxPrice !== null);
+  const smartCriteria = useMemo(() => parseSmartSearch(query), [query]);
+  const smartLabel = smartCriteriaLabel(smartCriteria, formatPrice);
+  const currentSearch: SavedSearch = { query, fuel, brand, maxPrice, sort };
+  const alreadySaved = savedSearches.items.some(search => savedSearchKey(search) === savedSearchKey({ ...currentSearch, query: query.trim().replace(/\s+/g, ' ') }));
 
   useEffect(() => {
     void Linking.getInitialURL().then(url => { const id = incomingVehicleId(url); if (id) setSelectedId(id); }).catch(() => {});
@@ -112,6 +121,18 @@ function CatalogueApp() {
   }, [catalogue.snapshot, catalogue.isStale, preferences.isReady, preferences.comparisonIds, preferences.toggleComparison]);
   const resetFilters = useCallback(() => { setQuery(''); setFuel('all'); setBrand('all'); setMaxPrice(null); }, []);
   const changeTab = (next: Tab) => { listRef.current?.scrollToOffset({ offset: 0, animated: false }); setTab(next); resetFilters(); };
+  const saveCurrentSearch = () => {
+    const result = savedSearches.save(currentSearch);
+    if (result === 'saved') setToast('Pesquisa guardada neste dispositivo');
+    else if (result === 'duplicate') setToast('Esta pesquisa já está guardada');
+    else if (result === 'limit') Alert.alert('Limite de pesquisas', 'Remove uma pesquisa guardada para adicionar outra (máximo de 12).');
+    else Alert.alert('Pesquisa por guardar', 'Indica uma pesquisa ou escolhe pelo menos um filtro.');
+  };
+  const applySavedSearch = (search: SavedSearch) => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    setTab('stock'); setQuery(search.query); setFuel(search.fuel); setBrand(search.brand);
+    setMaxPrice(search.maxPrice); setSort(search.sort); setSavedVisible(false);
+  };
   const compareVehicle = (vehicle: Vehicle) => {
     if (!preferences.isReady) return;
     const wasSelected = preferences.comparisonIds.includes(vehicle.id);
@@ -132,8 +153,8 @@ function CatalogueApp() {
             <View style={s.countBadge}><Text style={s.countText}>{tab === 'favorites' ? favorites.length : items.length}</Text></View></View>
           <View style={s.searchRow}>
             <View style={s.searchBox}><Icon name="search-outline" size={20} color={colors.muted} />
-              <TextInput value={query} onChangeText={setQuery} placeholder="Marca, modelo ou ano" placeholderTextColor={colors.muted}
-                accessibilityLabel="Pesquisar viaturas por marca, modelo ou ano" style={s.searchInput} returnKeyType="search" autoCorrect={false} />
+              <TextInput value={query} onChangeText={setQuery} placeholder="Elétrico até 25 mil €" placeholderTextColor={colors.muted}
+                accessibilityLabel="Pesquisar por marca, modelo, ano, motorização, preço ou quilometragem" maxLength={200} style={s.searchInput} returnKeyType="search" autoCorrect={false} />
               {!!query && <IconButton name="close" label="Limpar pesquisa" onPress={() => setQuery('')} />}</View>
             <Pressable onPress={() => setFiltersVisible(true)} style={s.filterButton} accessibilityRole="button"
               accessibilityLabel={`Filtros e ordenação${advancedFilterCount ? `, ${advancedFilterCount} filtros ativos` : ''}`}>
@@ -141,6 +162,16 @@ function CatalogueApp() {
               {advancedFilterCount > 0 && <View style={s.filterDot} />}
             </Pressable>
           </View>
+          {smartLabel ? <View style={s.smartBanner}><Icon name="sparkles-outline" size={16} color={colors.teal} /><Text style={s.smartText}>{smartLabel}</Text></View> : null}
+          {tab === 'stock' && <View style={s.savedActions}>
+            <Pressable onPress={() => setSavedVisible(true)} accessibilityRole="button" style={s.savedShortcut}>
+              <Icon name="bookmark-outline" size={18} color={colors.teal} /><Text style={s.savedShortcutText}>Pesquisas guardadas{savedSearches.items.length ? ' (' + savedSearches.items.length + ')' : ''}</Text>
+            </Pressable>
+            {hasFilters && <Pressable disabled={!savedSearches.isReady || alreadySaved} onPress={saveCurrentSearch} accessibilityRole="button"
+              accessibilityState={{ disabled: !savedSearches.isReady || alreadySaved }} style={[s.saveAction, (!savedSearches.isReady || alreadySaved) && { opacity: 0.6 }]}>
+              <Icon name={alreadySaved ? 'checkmark-circle-outline' : 'add-circle-outline'} size={18} color={colors.navy} /><Text style={s.saveActionText}>{alreadySaved ? 'Guardada' : 'Guardar'}</Text>
+            </Pressable>}
+          </View>}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
             {(['all', 'electric', 'hybrid'] as const).map(value =>
               <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
@@ -177,6 +208,7 @@ function CatalogueApp() {
             {catalogue.error && <Notice warning message={catalogue.snapshot ? `${catalogue.error} A mostrar o último stock guardado.` : catalogue.error} />}
             {!catalogue.error && catalogue.isStale && <Notice warning message="O stock precisa de confirmação. Atualiza a lista e confirma a disponibilidade connosco." />}
             {preferences.storageError && <Notice warning message={preferences.storageError} />}
+            {tab === 'stock' && savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
             {(brand !== 'all' || maxPrice !== null) && <View style={s.activeFilters}>
               {brand !== 'all' && <Chip title={`${brand} ×`} selected onPress={() => setBrand('all')} />}
               {maxPrice !== null && <Chip title={`Até ${formatPrice(maxPrice)} ×`} selected onPress={() => setMaxPrice(null)} />}
@@ -226,6 +258,7 @@ function CatalogueApp() {
         {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
           icon={tool.icon} onPress={() => void openExternal(tool.url)} />)}
         <Text style={s.externalHint}>Os simuladores e a avaliação abrem no navegador e precisam de Internet.</Text>
+        <Button title="Pesquisas guardadas" icon="bookmark-outline" variant="secondary" onPress={() => setSavedVisible(true)} />
         <Text accessibilityRole="header" style={s.sectionTitle}>Fala connosco</Text>
         <View style={s.contactCard}><BrandMark size={70} style={s.contactAvatar} />
           <Text style={s.contactName}>AutoValorPT</Text><Text style={s.contactNumber}>+351 965 637 736</Text>
@@ -235,7 +268,7 @@ function CatalogueApp() {
         <ExternalLink title="Instagram · @autovalorpt" description="Dicas, novidades e todas as ligações da bio."
           icon="logo-instagram" onPress={() => void openExternal(BIO_LINKS.instagram)} />
         <View style={s.infoCard}><Icon name="shield-checkmark-outline" size={26} color={colors.green} /><View style={s.flex}>
-          <Text style={s.infoTitle}>A tua seleção, no teu dispositivo</Text><Text style={s.infoCopy}>Podes consultar o catálogo, guardar favoritos e comparar viaturas sem criar uma conta.</Text></View></View>
+          <Text style={s.infoTitle}>A tua seleção, no teu dispositivo</Text><Text style={s.infoCopy}>Podes consultar o catálogo, guardar favoritos e pesquisas e comparar viaturas sem criar uma conta.</Text></View></View>
         <View style={s.infoCard}><Icon name="sync-outline" size={26} color={colors.green} /><View style={s.flex}>
           <Text style={s.infoTitle}>Stock atualizado</Text><Text style={s.infoCopy}>A app consulta o stock ao abrir e enquanto a utilizas. Última atualização do stock: {dateLabel(catalogue.snapshot?.updatedAt)}.</Text></View></View>
         <Button title="Privacidade" icon="lock-closed-outline" variant="secondary" onPress={() => void openExternal(`${ORIGIN}/app/privacidade.html`)} />
@@ -253,6 +286,26 @@ function CatalogueApp() {
           <Text style={[s.tabLabel, active && s.tabLabelActive]}>{item.label}</Text>
         </Pressable>; })}
     </View>
+
+    <Modal visible={savedVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSavedVisible(false)}>
+      <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
+        <StatusBar style="dark" />
+        <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Pesquisas guardadas</Text><IconButton name="close" label="Fechar pesquisas" onPress={() => setSavedVisible(false)} /></View>
+        <ScrollView contentContainerStyle={s.filterContent}>
+          <Text style={s.lead}>Guarda as tuas preferências e volta a pesquisar no stock atual sem configurar tudo novamente.</Text>
+          {savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
+          {!savedSearches.isReady ? <EmptyState loading title="A carregar pesquisas" message="A consultar as preferências deste dispositivo." /> :
+            savedSearches.items.length === 0 ? <EmptyState icon="bookmark-outline" title="Ainda não guardaste pesquisas" message="Pesquisa por uma marca, um orçamento ou uma motorização e toca em Guardar." action="Explorar viaturas" onAction={() => { setSavedVisible(false); changeTab('stock'); }} /> :
+            savedSearches.items.map(search => <View key={savedSearchKey(search)} style={s.savedCard}>
+              <Pressable style={s.flex} onPress={() => applySavedSearch(search)} accessibilityRole="button" accessibilityLabel={'Abrir pesquisa: ' + savedSearchTitle(search, formatPrice)}>
+                <Text style={s.savedCardTitle}>{savedSearchTitle(search, formatPrice)}</Text>
+                <Text style={s.savedCardHint}>Consultar stock com esta pesquisa →</Text>
+              </Pressable>
+              <IconButton name="trash-outline" label={'Remover pesquisa: ' + savedSearchTitle(search, formatPrice)} onPress={() => savedSearches.remove(search)} />
+            </View>)}
+        </ScrollView>
+      </SafeAreaView></SafeAreaProvider>
+    </Modal>
 
     <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFiltersVisible(false)}>
       <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
@@ -295,6 +348,13 @@ function CatalogueApp() {
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
               </View>
               <QuickFinance key={selected.id} vehicle={selected} onOpenFull={url => void openExternal(url)} />
+              <View style={s.technicalCard}>
+                <View style={s.technicalHeading}><Icon name="battery-charging-outline" color={colors.tealInk} size={24} /><Text style={s.technicalTitle}>Bateria e autonomia</Text></View>
+                <Text style={s.technicalCopy}>Os dados específicos desta viatura não estão disponíveis no catálogo. Confirma-os antes de decidir.</Text>
+                {['Capacidade da bateria (kWh)', 'Autonomia elétrica WLTP (quando aplicável)', 'Potência de carregamento (quando aplicável)', 'Estado de saúde da bateria (SOH)'].map(label =>
+                  <View key={label} style={s.technicalRow}><Text style={s.technicalLabel}>{label}</Text><Text style={s.technicalPending}>Por confirmar</Text></View>)}
+                <Button title="Pedir dados técnicos" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(technicalRequestUrl(selected, WHATSAPP_NUMBER))} />
+              </View>
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
                 <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
@@ -356,6 +416,23 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
 }
 
 const s = StyleSheet.create({
+  smartBanner: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 10, padding: 10, backgroundColor: colors.navyLight, marginTop: 9 },
+  smartText: { flex: 1, color: colors.teal, fontSize: 12, lineHeight: 18, fontWeight: '700' },
+  savedActions: { flexDirection: 'row', alignItems: 'stretch', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  savedShortcut: { minHeight: 44, flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: colors.shellLine, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 9, backgroundColor: colors.navyLight, borderRadius: 12 },
+  savedShortcutText: { flexShrink: 1, color: colors.white, fontSize: 12, fontWeight: '700' },
+  saveAction: { minHeight: 44, borderRadius: 12, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8 },
+  saveActionText: { color: colors.navy, fontSize: 12, fontWeight: '800' },
+  savedCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 15, backgroundColor: colors.white, borderRadius: 15, borderWidth: 1, borderColor: colors.line },
+  savedCardTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', lineHeight: 22 },
+  savedCardHint: { color: colors.tealInk, fontSize: 12, lineHeight: 18, marginTop: 4, fontWeight: '700' },
+  technicalCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, gap: 12 },
+  technicalHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  technicalTitle: { flexShrink: 1, color: colors.ink, fontSize: 18, fontWeight: '800' },
+  technicalCopy: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  technicalRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.line },
+  technicalLabel: { flex: 1, color: colors.ink, fontSize: 13, lineHeight: 18 },
+  technicalPending: { flexShrink: 1, color: colors.muted, fontSize: 12, textAlign: 'right', fontWeight: '600' },
   root: { flex: 1, backgroundColor: colors.paper }, flex: { flex: 1 }, main: { flex: 1 },
   header: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerText: { flex: 1 }, brandName: { color: colors.white, fontSize: 23, fontWeight: '900', letterSpacing: -0.8 },
