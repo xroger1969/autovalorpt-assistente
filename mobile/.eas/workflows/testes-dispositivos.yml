@@ -1,0 +1,37 @@
+name: EletriGO — testar catálogo e capturar ecrãs
+on:
+  workflow_dispatch:
+    inputs:
+      ios_build:
+        type: string
+        description: ID da compilação iOS de simulador
+        required: true
+      android_build:
+        type: string
+        description: ID da compilação APK de teste
+        required: true
+jobs:
+  iphone:
+    name: iPhone · catálogo e guias
+    type: maestro
+    runs_on: macos-medium
+    params:
+      build_id: ${{ inputs.ios_build }}
+      device_identifier: iPhone 17 Pro Max
+      flow_path: maestro/catalogo.yml
+  ipad:
+    name: iPad · catálogo e guias
+    type: maestro
+    runs_on: macos-medium
+    params:
+      build_id: ${{ inputs.ios_build }}
+      device_identifier: iPad Pro 13-inch (M5)
+      flow_path: maestro/catalogo.yml
+  android:
+    name: Android · catálogo e guias
+    type: maestro
+    runs_on: linux-medium-nested-virtualization
+    params:
+      build_id: ${{ inputs.android_build }}
+      device_identifier: pixel_6
+      flow_path: maestro/catalogo.yml
