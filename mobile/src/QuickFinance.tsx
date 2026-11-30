@@ -215,7 +215,7 @@ export function QuickFinance({ vehicle, onOpenFull }: {
     <View style={s.simulatorAction}>
       <Button title="Simular financiamento" icon="calculator-outline"
         style={s.simulatorButton}
-        onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year))} />
+        onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year, vehicle))} />
       <Text style={s.simulatorHint}>Abrir o simulador completo com o preço e o prazo selecionado.</Text>
     </View>
   </View>;

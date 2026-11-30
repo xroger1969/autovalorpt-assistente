@@ -2,6 +2,8 @@
  * A fonte CREDICARROS aceita montantes discretos. Não apresentar um valor
  * ajustado como cotação exata para o PVP da viatura.
  */
+import type { Vehicle } from './catalogue';
+
 export const QUICK_TERMS = [60, 72, 84, 120] as const;
 export type QuickTerm = (typeof QUICK_TERMS)[number];
 
@@ -48,9 +50,19 @@ export function referenceAmount(price: number, limits: CreditLimits): ReferenceA
   return amount === null ? null : { amount, differentAmount: Math.round(amount * 100) !== Math.round(price * 100) };
 }
 
-export function fullSimulatorUrl(price: number, term: QuickTerm, year: number | null): string {
+export function fullSimulatorUrl(price: number, term: QuickTerm, year: number | null,
+  vehicle?: Pick<Vehicle, 'id' | 'title' | 'brand' | 'mileage' | 'fuel' | 'url'>): string {
   const cleanPrice = Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : 0;
-  const cleanYear = year !== null && Number.isInteger(year) && year >= 1900 && year <= new Date().getFullYear()
+  const cleanYear = year !== null && Number.isInteger(year) && year >= 1900 && year <= new Date().getFullYear() + 1
     ? `&ano=${year}` : '';
-  return `https://xroger1969.github.io/CREDICARROS/?pvp=${cleanPrice}&entrada=0&prazo=${term}&tipo=used${cleanYear}&utm_source=autovalorpt-app`;
+  // Public catalogue fields only; no personal data, documents or credentials in the URL.
+  const fields: [string, string][] = vehicle ? [
+    ['viatura_ref', vehicle.id], ['viatura', vehicle.title], ['marca', vehicle.brand],
+    ['combustivel', vehicle.fuel], ['anuncio', vehicle.url],
+  ] : [];
+  if (vehicle?.mileage !== null && vehicle?.mileage !== undefined && Number.isSafeInteger(vehicle.mileage) && vehicle.mileage >= 0 && vehicle.mileage <= 3000000) {
+    fields.push(['km', String(vehicle.mileage)]);
+  }
+  const catalogue = fields.map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join('');
+  return `https://xroger1969.github.io/CREDICARROS/?pvp=${cleanPrice}&entrada=0&prazo=${term}&tipo=used${cleanYear}&utm_source=autovalorpt-app${catalogue}`;
 }

@@ -8,3 +8,8 @@ Pedido de nova compilação iOS e envio para TestFlight
 Data: 2026-11-30
 Alteração: harmonização da simulação de referência com CREDICARROS.
 Apenas TestFlight; não substituir versões em App Review.
+
+Pedido de nova compilação iOS e envio para TestFlight
+Data: 2026-11-30
+Alteração: transferência da identificação completa da viatura para o simulador e resumo de financiamento.
+Apenas TestFlight; não substituir versões em App Review.

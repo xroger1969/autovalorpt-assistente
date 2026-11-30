@@ -46,3 +46,28 @@ test('open full credit simulator with selected PVP, zero entry, term and car yea
   assert.equal(url.searchParams.get('ano'), '2020');
   assert.equal(url.searchParams.get('tipo'), 'used');
 });
+
+test('catalogue finance link identifies the selected vehicle without including private data', () => {
+  const vehicle = {
+    id: 'ID8Q1pLS', title: 'ZOE Intens 50 + pack & extras', brand: 'Renault',
+    mileage: 150870, fuel: 'Elétrico',
+    url: 'https://www.standvirtual.com/carros/anuncio/renault-zoe-ID8Q1pLS.html',
+    image: 'unused-private-test-value', contact: 'never-forward-this',
+  };
+  const url = new URL(fullSimulatorUrl(12990, 84, 2020, vehicle));
+  assert.equal(url.searchParams.get('viatura_ref'), vehicle.id);
+  assert.equal(url.searchParams.get('viatura'), vehicle.title);
+  assert.equal(url.searchParams.get('marca'), vehicle.brand);
+  assert.equal(url.searchParams.get('km'), '150870');
+  assert.equal(url.searchParams.get('combustivel'), 'Elétrico');
+  assert.equal(url.searchParams.get('anuncio'), vehicle.url);
+  assert.equal(url.searchParams.get('pvp'), '12990');
+  assert.equal(url.searchParams.get('ano'), '2020');
+  assert.equal(url.searchParams.get('prazo'), '84');
+  assert.equal(url.searchParams.get('entrada'), '0');
+  assert.equal(url.searchParams.has('image'), false);
+  assert.equal(url.searchParams.has('contact'), false);
+  assert.equal(new URL(fullSimulatorUrl(12990, 84, 2020, {...vehicle, mileage: 0})).searchParams.get('km'), '0');
+  assert.equal(new URL(fullSimulatorUrl(12990, 84, 2020, {...vehicle, mileage: null})).searchParams.has('km'), false);
+  assert.equal(new URL(fullSimulatorUrl(5000, 60, null)).searchParams.has('viatura_ref'), false);
+});
