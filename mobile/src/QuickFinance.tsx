@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Vehicle } from './catalogue';
 import { Button, colors, Icon } from './ui';
+import { PRICE_NOTE_FINANCE } from './price-notes';
 import {
   eligibleTerm, fullSimulatorUrl, QUICK_TERMS, referenceAmount,
   type CreditLimits, type QuickTerm,
@@ -90,7 +91,8 @@ async function quoteFor(price: number, months: number, signal: AbortSignal): Pro
   };
 }
 
-export function QuickFinance({ vehicle, months, onChangeTerm, onOpenFull }: {
+export function QuickFinance({ vehicle, hasPriceNote, months, onChangeTerm, onOpenFull }: {
+  hasPriceNote: boolean;
   vehicle: Vehicle; months: QuickTerm; onChangeTerm: (months: QuickTerm) => void; onOpenFull: (url: string) => void;
 }) {
   const index = QUICK_TERMS.indexOf(months);
@@ -180,6 +182,7 @@ export function QuickFinance({ vehicle, months, onChangeTerm, onOpenFull }: {
       {result.differentAmount && <Text style={s.disclaimer}>Preço da viatura: {euro.format(vehicle.price)} € · Entrada: 0 €. Preço e entrada mantidos. A prestação exata depende da proposta final.</Text>}
       <Text style={s.disclaimer}>TAN {percent.format(result.tan ?? 0)}% · MTIC {euro.format(result.mtic ?? 0)} € · Fonte: Banco Credibom (CREDICARROS).</Text>
     </View>}
+    {hasPriceNote && <Text style={s.disclaimer}>{PRICE_NOTE_FINANCE}</Text>}
     <Text style={s.termLabel}>Escolhe o prazo: <Text style={s.termSelected}>{months} meses</Text></Text>
     <View style={s.slider}
       onLayout={event => { trackWidth.current = event.nativeEvent.layout.width; }}
