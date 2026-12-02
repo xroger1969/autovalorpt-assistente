@@ -28,6 +28,8 @@ import { technicalSheet } from './src/technical';
 import guides from './assets/guias.json';
 import { fullSimulatorUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
+import { PRICE_NOTE_FALLBACK } from './src/price-notes';
+import { useCataloguePriceNotes } from './src/useCataloguePriceNotes';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 const ORIGIN = 'https://autovalorpt-assistente.vercel.app';
@@ -77,6 +79,7 @@ export default function App() {
 
 function CatalogueApp() {
   const catalogue = useCatalogue();
+  const priceNotes = useCataloguePriceNotes(Boolean(catalogue.snapshot?.items.length), catalogue.lastChecked);
   const preferences = usePreferences();
   const savedSearches = useSavedSearches();
   const { width, fontScale } = useWindowDimensions();
@@ -103,6 +106,7 @@ function CatalogueApp() {
   const contentWidth = Math.min(availableWidth, 1180);
   const cardWidth = (contentWidth - 40 - (columns - 1) * 16) / columns;
   const selected = items.find(item => item.id === selectedId);
+  const selectedPriceNote = selected ? priceNotes?.get(selected.id) : undefined;
   useEffect(() => { setMonths(84); }, [selectedId]);
   const favorites = useMemo(() => items.filter(item => preferences.favorites.includes(item.id)), [items, preferences.favorites]);
   const comparison = preferences.comparisonIds.map(id => items.find(item => item.id === id)).filter((item): item is Vehicle => Boolean(item));
@@ -227,7 +231,7 @@ function CatalogueApp() {
               {maxPrice !== null && <Chip title={`Até ${formatPrice(maxPrice)} ×`} selected onPress={() => setMaxPrice(null)} />}
             </View>}
           </View>}
-          renderItem={({ item }) => <VehicleCard vehicle={item} width={cardWidth} favorite={preferences.favorites.includes(item.id)}
+          renderItem={({ item }) => <VehicleCard vehicle={item} priceNote={priceNotes?.get(item.id)} width={cardWidth} favorite={preferences.favorites.includes(item.id)}
             comparing={preferences.comparisonIds.includes(item.id)} preferencesReady={preferences.isReady}
             onOpen={() => openVehicle(item)} onFavorite={() => preferences.toggleFavorite(item.id)} onCompare={() => compareVehicle(item)} />}
           ListEmptyComponent={<EmptyState loading={catalogue.isLoading}
@@ -254,6 +258,7 @@ function CatalogueApp() {
                 <IconButton name="close" label={`Retirar ${item.title} da comparação`} onPress={() => preferences.toggleComparison(item.id)} /></View>
                 <Text style={s.compareTitle} numberOfLines={3}>{item.title}</Text>
                 <CompareRow label="Preço" value={formatPrice(item.price)} strong />
+                {priceNotes?.get(item.id) && <Text style={s.priceNote}>{priceNotes.get(item.id)}</Text>}
                 <CompareRow label="Ano" value={item.year?.toString() ?? 'Por confirmar'} />
                 <CompareRow label="Quilómetros" value={formatMileage(item.mileage)} />
                 <CompareRow label="Combustível" value={item.fuel || 'Por confirmar'} />
@@ -386,6 +391,7 @@ function CatalogueApp() {
             <View style={s.detailBody}>
               <View style={s.detailBrandRow}><Text style={s.eyebrow}>{selected.brand.toUpperCase()}</Text><Text style={s.fuelText}>{selected.fuel || 'Combustível por confirmar'}</Text></View>
               <Text accessibilityRole="header" style={s.detailTitle}>{selected.title}</Text><Text style={s.detailPrice}>{formatPrice(selected.price)}</Text>
+              {selectedPriceNote !== null && <Text style={s.priceNote}>{selectedPriceNote ?? PRICE_NOTE_FALLBACK}</Text>}
               {catalogue.isStale && <Notice warning message="Estes dados estão guardados no dispositivo. Confirma o preço e a disponibilidade connosco." />}
               <View style={s.specsGrid}>
                 <Spec icon="calendar-outline" label="Ano" value={selected.year?.toString() ?? 'Por confirmar'} />
@@ -393,7 +399,7 @@ function CatalogueApp() {
                 <Spec icon="flash-outline" label="Combustível" value={selected.fuel || 'Por confirmar'} />
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
               </View>
-              <QuickFinance key={selected.id} vehicle={selected} months={months} onChangeTerm={setMonths} onOpenFull={url => void openExternal(url)} />
+              <QuickFinance key={selected.id} vehicle={selected} hasPriceNote={Boolean(selectedPriceNote)} months={months} onChangeTerm={setMonths} onOpenFull={url => void openExternal(url)} />
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
                 <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
@@ -423,8 +429,8 @@ function ExternalLink({ title, description, icon, onPress }: { title: string; de
   </Pressable>;
 }
 
-function VehicleCard({ vehicle, width, favorite, comparing, preferencesReady, onOpen, onFavorite, onCompare }: {
-  vehicle: Vehicle; width: number; favorite: boolean; comparing: boolean; preferencesReady: boolean; onOpen: () => void; onFavorite: () => void; onCompare: () => void;
+function VehicleCard({ vehicle, priceNote, width, favorite, comparing, preferencesReady, onOpen, onFavorite, onCompare }: {
+  vehicle: Vehicle; priceNote?: string | null; width: number; favorite: boolean; comparing: boolean; preferencesReady: boolean; onOpen: () => void; onFavorite: () => void; onCompare: () => void;
 }) {
   const category = fuelCategory(vehicle.fuel);
   return <View style={[s.card, { width }]}>
@@ -433,9 +439,10 @@ function VehicleCard({ vehicle, width, favorite, comparing, preferencesReady, on
       <View style={s.cardFavorite}><IconButton name={favorite ? 'heart' : 'heart-outline'} selected={favorite} disabled={!preferencesReady}
         label={`${favorite ? 'Retirar' : 'Guardar'} ${vehicle.title} ${favorite ? 'dos' : 'nos'} favoritos`} onPress={onFavorite} /></View>
     </View>
-    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${vehicle.title}, ${formatPrice(vehicle.price)}, ver detalhes`} style={s.cardMain}>
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={[vehicle.title, formatPrice(vehicle.price), priceNote, 'ver detalhes'].filter(Boolean).join(', ')} style={s.cardMain}>
       <Text style={s.cardBrand}>{vehicle.brand.toUpperCase()}</Text><Text style={s.cardTitle} numberOfLines={2}>{vehicle.title}</Text>
       <Text style={s.cardPrice}>{formatPrice(vehicle.price)}</Text>
+      {priceNote && <Text style={s.priceNote}>{priceNote}</Text>}
       <View style={s.cardSpecs}><View style={s.smallSpec}><Icon name="calendar-outline" size={15} color={colors.muted} /><Text style={s.cardSpecText}>{vehicle.year ?? 'Ano a confirmar'}</Text></View>
         <View style={s.smallSpec}><Icon name="speedometer-outline" size={15} color={colors.muted} /><Text style={s.cardSpecText}>{formatMileage(vehicle.mileage)}</Text></View></View>
       <View style={s.cardBottom}><Text style={s.cardDetails}>Ver detalhes</Text><Icon name="arrow-forward" size={20} color={colors.tealInk} /></View>
@@ -532,6 +539,7 @@ const s = StyleSheet.create({
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: colors.navy, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, maxWidth: '90%', zIndex: 5 }, toastText: { color: colors.white, fontSize: 13, textAlign: 'center' },
   modalRoot: { flex: 1, backgroundColor: colors.paper }, modalHeader: { paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.white }, modalTitle: { flex: 1, fontSize: 17, lineHeight: 23, fontWeight: '700', color: colors.ink }, inlineActions: { flexDirection: 'row', gap: 5 }, modalFooter: { padding: 18, gap: 7, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.line },
   filterContent: { padding: 22, gap: 15 }, sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 5 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 }, sortOptions: { backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', marginBottom: 12 }, sortOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 12 }, sortLabel: { fontSize: 15, color: colors.ink, flex: 1 },
+  priceNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   detailContent: { width: '100%', maxWidth: 850, alignSelf: 'center', paddingBottom: 14 }, detailBody: { padding: 22, gap: 17 }, detailBrandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, fuelText: { color: colors.green, fontSize: 12, fontWeight: '600' }, detailTitle: { fontSize: 28, lineHeight: 35, fontWeight: '800', color: colors.ink, letterSpacing: -0.7 }, detailPrice: { fontSize: 36, lineHeight: 44, fontWeight: '800', color: colors.accentInk, letterSpacing: -1 },
   specsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, spec: { flexGrow: 1, flexBasis: '44%', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 15, gap: 7 }, specLabel: { color: colors.muted, fontSize: 12 }, specValue: { color: colors.ink, fontSize: 16, lineHeight: 23, fontWeight: '700' }, detailNote: { color: colors.muted, fontSize: 12, lineHeight: 19 }, whatsappHint: { color: colors.muted, fontSize: 11, textAlign: 'center' },
 });
