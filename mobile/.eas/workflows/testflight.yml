@@ -1,10 +1,9 @@
 name: AutoValorPT - Enviar para TestFlight
-# Explicit release requests only. Never build on ordinary stock/web changes.
+# Branch for this internal TestFlight release only. Never submits to App Review.
 on:
   workflow_dispatch: {}
   push:
-    branches: ['main']
-    paths: ['mobile/.eas/release-testflight.txt']
+    branches: ['release/testflight-eletrigo-1.1.2']
 
 concurrency:
   group: autovalorpt-ios-testflight
