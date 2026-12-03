@@ -167,21 +167,30 @@
     if (success && version === generation && !verifying && (fromShortcut || followRequest) &&
         manualAction === 'resume' && Date.now() - lastResume > 90000) await submitManual();
   }
-  function standvirtualSummary(data) {
-    const stands = ['Samucar', 'AutoValorPT'];
+  function catalogueStockSummary(data) {
+    // This endpoint returns the committed catalogue, including the Samucar site,
+    // rather than the raw Standvirtual inventories before the user's selection.
+    const sources = [
+      ['Samucar', 'Standvirtual Samucar'], ['AutoValorPT', 'Standvirtual AutoValorPT'],
+      ['Samucar · site', 'Site Samucar'], ['Standvirtual', 'Standvirtual (conta por confirmar)']
+    ];
+    const allowed = new Set(sources.map(([name]) => name));
     if (data?.ok !== true || !Array.isArray(data.items) || !data.items.every(item =>
-      Array.isArray(item?.sources) && item.sources.length && item.sources.every(name => stands.includes(name)))) {
+      Array.isArray(item?.sources) && item.sources.length && item.sources.every(name => allowed.has(name)))) {
       throw new Error('stock_unavailable');
     }
-    const counts = stands.map(name => name + ' · ' + data.items.filter(item => item.sources.includes(name)).length);
+    const counts = sources.map(([name, label]) => ({ name, label, count: data.items.filter(item => item.sources.includes(name)).length }))
+      .filter(source => source.name !== 'Standvirtual' || source.count > 0)
+      .map(source => source.label + ' · ' + source.count);
     const total = data.items.length;
-    return 'Antes da seleção no Standvirtual: ' + total + (total === 1 ? ' anúncio' : ' anúncios') + ' (' + counts.join(', ') + ').';
+    return 'Catálogo sincronizado das três origens: ' + total + (total === 1 ? ' viatura' : ' viaturas') +
+      '. Por origem: ' + counts.join('; ') + '.';
   }
   function showCheckOverview() {
     if (!authenticated || verifying || !channelCheck) return;
     const current = stockCheck?.day === today() ? stockCheck : null;
     const alerts = [...channelCheck.alerts];
-    if (current?.unavailable) alerts.unshift('Montras do Standvirtual por consultar');
+    if (current?.unavailable) alerts.unshift('Catálogo das três origens por consultar');
     if (current?.manualMissing) alerts.push('Atualização manual por consultar');
     if (pendingManualStories > 0) alerts.unshift(pendingManualStories === 1 ? 'Story manual por confirmar' : 'Stories manuais por confirmar');
     const inventory = channelCheck.inventory;
@@ -252,9 +261,9 @@
     const version = generation;
     verifying = true; showManualButton(); text('checkDetails', '');
     $('checkStatus').className = 'status';
-    text('checkStatus', checkStock ? 'A consultar o stock das três origens e os registos dos canais…' : 'A consultar o progresso da atualização…');
+    text('checkStatus', checkStock ? 'A consultar o catálogo sincronizado das três origens e os registos dos canais…' : 'A consultar o progresso da atualização…');
     try {
-      const stock = checkStock ? api(url('instagram-sync', 'stories-manual-stock')).then(standvirtualSummary) : null;
+      const stock = checkStock ? api(url('instagram-sync', 'stories-manual-stock')).then(catalogueStockSummary) : null;
       const [manual, channels, inventory] = await Promise.allSettled([readManualStatus(), refresh(), stock, globalThis.AutoValorStockSelection.refresh()]);
       if (version !== generation) return;
       if (inventory.status === 'rejected' && inventory.reason?.status === 401) {
