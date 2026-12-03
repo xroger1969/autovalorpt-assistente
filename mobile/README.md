@@ -74,6 +74,10 @@ Funcionalidades implementadas no código, com validação final em dispositivo a
 
 O primeiro carregamento do catálogo requer internet. A cópia local conserva dados comerciais e preferências; não garante que todas as fotografias estejam disponíveis sem ligação. Preços e disponibilidade devem ser confirmados com a AutoValorPT. Os contactos externos dependem dos serviços correspondentes.
 
+## Aviso de atualização da app (iOS)
+
+A consulta à App Store portuguesa arranca sem atrasar o catálogo. Compara a versão nativa instalada com a versão já pública do mesmo identificador, e só mostra o aviso se a atualização for compatível com o iOS instalado. Se a consulta falhar ou estiver incompleta, a app continua normalmente. «Atualizar» abre a ficha oficial, sem instalar automaticamente. «Agora não» guarda a dispensa no dispositivo; uma versão posterior pode voltar a aparecer. As compilações anteriores a esta alteração não recebem o aviso remotamente.
+
 ## Galeria completa — próxima build
 
 A galeria usa `images` (até 100 fotografias originais, com a capa na primeira posição); `image` continua a ser a capa usada nos cartões. As respostas e cópias antigas que só tenham `image` continuam válidas como galerias de uma fotografia. O cliente valida todas as ligações da galeria e rejeita uma resposta incoerente sem substituir a última cópia válida. O visualizador carrega poucas páginas de cada vez e conserva a fotografia escolhida quando o stock é atualizado. No iOS, o ecrã inteiro suporta zoom com dois dedos e o botão de ampliação; no Android, o botão permite ampliar e deslocar a fotografia. A navegação por botões continua disponível durante o zoom.

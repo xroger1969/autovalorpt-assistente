@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
+import { nativeApplicationVersion } from 'expo-application';
 import { useCatalogue } from './src/useCatalogue';
 import { usePreferences } from './src/storage';
 import { useSavedSearches } from './src/useSavedSearches';
@@ -30,6 +31,8 @@ import { fullSimulatorUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
 import { PRICE_NOTE_FALLBACK } from './src/price-notes';
 import { useCataloguePriceNotes } from './src/useCataloguePriceNotes';
+import { useAppStoreUpdate } from './src/useAppStoreUpdate';
+import { AppUpdateNotice } from './src/AppUpdateNotice';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 const ORIGIN = 'https://autovalorpt-assistente.vercel.app';
@@ -80,6 +83,7 @@ export default function App() {
 function CatalogueApp() {
   const catalogue = useCatalogue();
   const priceNotes = useCataloguePriceNotes(Boolean(catalogue.snapshot?.items.length), catalogue.lastChecked);
+  const update = useAppStoreUpdate(!catalogue.isLoading, nativeApplicationVersion);
   const preferences = usePreferences();
   const savedSearches = useSavedSearches();
   const { width, fontScale } = useWindowDimensions();
@@ -221,6 +225,7 @@ function CatalogueApp() {
           style={s.list} contentContainerStyle={[s.listContent, { maxWidth: 1180, width: '100%', alignSelf: 'center' }]}
           columnWrapperStyle={columns > 1 ? s.cardRow : undefined}
           ListHeaderComponent={<View style={s.notices}>
+            {tab === 'stock' && update.version && <AppUpdateNotice version={update.version} onDismiss={update.dismiss} />}
             {catalogueHeader}
             {catalogue.error && <Notice warning message={catalogue.snapshot ? `${catalogue.error} A mostrar o último stock guardado.` : catalogue.error} />}
             {!catalogue.error && catalogue.isStale && <Notice warning message="O stock precisa de confirmação. Atualiza a lista e confirma a disponibilidade connosco." />}
