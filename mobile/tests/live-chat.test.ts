@@ -13,6 +13,13 @@ test('accepts HTTPS on the Tawk.to domain and its subdomains', () => {
   }
 });
 
+test('allows the inline document used for the chat widget on iOS', () => {
+  assert.equal(isLiveChatNavigationAllowed('about:srcdoc'), true);
+  for (const url of ['about:srcdoc.example', 'about:config', 'about:srcdoc/https://example.org']) {
+    assert.equal(isLiveChatNavigationAllowed(url), false, url);
+  }
+});
+
 test('blocks untrusted hosts, credentials, nonstandard ports and external schemes', () => {
   for (const url of ['http://tawk.to/chat', 'https://tawk.to.evil.example/', 'https://eviltawk.to/',
     'https://tawk.to@evil.example/', 'https://user@tawk.to/', 'https://tawk.to:8443/',

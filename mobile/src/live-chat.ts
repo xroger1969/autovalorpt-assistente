@@ -1,10 +1,10 @@
 // Public widget identifiers supplied for the EletriGO website. No agent credentials.
 export const LIVE_CHAT_URL = 'https://tawk.to/chat/6b114de886d7913d02fe1d27/1k8tpgl6a';
 
-// Restrict main-frame navigation to HTTPS pages belonging to Tawk.to.
-// Never delegate unknown URL schemes to the device.
 export function isLiveChatNavigationAllowed(value: string): boolean {
-  if (value === 'about:blank') return true;
+  // Tawk renders the conversation in an iframe with inline HTML. WebKit
+  // exposes that local document as about:srcdoc when it asks to navigate.
+  if (value === 'about:blank' || value === 'about:srcdoc') return true;
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && !url.username && !url.password &&

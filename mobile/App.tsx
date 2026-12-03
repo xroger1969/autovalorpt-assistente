@@ -34,6 +34,7 @@ import { useCataloguePriceNotes } from './src/useCataloguePriceNotes';
 import { useAppStoreUpdate } from './src/useAppStoreUpdate';
 import { AppUpdateNotice } from './src/AppUpdateNotice';
 import { LiveChatSheet } from './src/LiveChatSheet';
+import { LIVE_CHAT_URL } from './src/live-chat';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 const ORIGIN = 'https://autovalorpt-assistente.vercel.app';
@@ -217,7 +218,7 @@ function CatalogueApp() {
       <View style={s.header}>
         <View style={s.headerText}><Text style={s.brandName}>Eletri<Text style={{ color: colors.accent }}>GO</Text></Text>
           <Text style={s.brandSubtitle}>by AutoValorPT</Text></View>
-        <IconButton name="chatbubbles-outline" label="Abrir chat em direto EletriGO" light onPress={() => setChatVisible(true)} />
+        <Button title="Chat" icon="chatbubbles-outline" style={s.headerChat} onPress={() => setChatVisible(true)} />
         <IconButton name="call-outline" label="Telefonar para a AutoValorPT" light onPress={() => void openExternal(`tel:+${WHATSAPP_NUMBER}`)} />
       </View>
     </SafeAreaView></View>
@@ -347,7 +348,7 @@ function CatalogueApp() {
         </Pressable>; })}
     </View>
 
-    {chatVisible && <LiveChatSheet onClose={() => setChatVisible(false)} />}
+    {chatVisible && <LiveChatSheet onClose={() => setChatVisible(false)} onOpenBrowser={() => void openExternal(LIVE_CHAT_URL)} />}
     <Modal visible={savedVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSavedVisible(false)}>
       <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style="dark" />
@@ -509,6 +510,7 @@ const s = StyleSheet.create({
   technicalLabel: { flex: 1, color: colors.ink, fontSize: 13, lineHeight: 18 },
   root: { flex: 1, backgroundColor: colors.paper }, flex: { flex: 1 }, main: { flex: 1 },
   header: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerChat: { minHeight: 44, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 7 },
   headerText: { flex: 1 }, brandName: { color: colors.white, fontSize: 23, fontWeight: '900', letterSpacing: -0.8 },
   brandSubtitle: { fontSize: 11, marginTop: 3, color: '#B8C8D1' },
   catalogueHeader: { paddingHorizontal: 0, paddingTop: 18, alignSelf: 'center', width: '100%' },
