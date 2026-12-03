@@ -1,0 +1,124 @@
+name: Testar EletriGO num emulador Android
+on:
+  workflow_call:
+    inputs:
+      artifact_run:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      artifact_run:
+        type: string
+        required: true
+        description: Execução que gerou o Android App Bundle
+  push:
+    branches: [prepare/google-play-eletrigo-20261203]
+    paths: ['.github/workflows/eletrigo-android-emulador.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  testar-emulador:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Selecionar o pacote validado deste projeto
+        id: pacote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_RUN: ${{ inputs.artifact_run }}
+        run: |
+          if [ -n "$INPUT_RUN" ]; then
+            run_id="$INPUT_RUN"
+          else
+            run_id=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name=EletriGO-Android-AAB-validacao-sem-assinatura --jq ".artifacts | map(select(.expired == false and .workflow_run.head_branch == \"$GITHUB_REF_NAME\")) | first.workflow_run.id")
+          fi
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .head_sha)
+          git diff --exit-code "$sha" HEAD -- mobile lib/mobile-editorial.js
+          echo "run=$run_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: EletriGO-Android-AAB-validacao-sem-assinatura
+          path: pacote
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.pacote.outputs.run }}
+      - name: Obter ferramentas de teste e validar SHA-256
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o bundletool.jar
+          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip -o maestro.zip
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar" | sha256sum -c
+          echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  maestro.zip" | sha256sum -c
+          unzip -q maestro.zip
+          chmod +x maestro/bin/maestro
+      - name: Validar estrutura e criar APK apenas para o emulador
+        run: |
+          cd "$RUNNER_TEMP"
+          bundle="$GITHUB_WORKSPACE/pacote/app-release.aab"
+          java -jar bundletool.jar validate --bundle="$bundle"
+          java -jar bundletool.jar dump manifest --bundle="$bundle" --module=base > manifest-final.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("manifest-final.xml").getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          assert root.get("package") == "pt.autovalor.catalogo"
+          assert root.get(android + "versionName") == "1.1.3"
+          sdk = root.find("uses-sdk")
+          print("API mínima:", sdk.get(android + "minSdkVersion"), "API alvo:", sdk.get(android + "targetSdkVersion"))
+          print("Permissões:", [p.get(android + "name") for p in root.findall("uses-permission")])
+          PY
+          keytool -genkeypair -keystore emulator.jks -alias teste -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Teste de emulador"
+          java -jar bundletool.jar build-apks --bundle="$bundle" --output=teste.apks --mode=universal --ks=emulator.jks --ks-key-alias=teste --ks-pass=pass:android --key-pass=pass:android
+          unzip -q teste.apks universal.apk
+          mv universal.apk EletriGO-1.1.3-teste.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EletriGO-1.1.3-APK-teste
+          path: ${{ runner.temp }}/EletriGO-1.1.3-teste.apk
+          retention-days: 7
+          if-no-files-found: error
+      - name: Iniciar emulador Android
+        run: |
+          test -s "$ANDROID_HOME/licenses/android-sdk-license"
+          image='system-images;android-35;default;x86_64'
+          sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path "*/bin/sdkmanager" | sort -V | tail -1)
+          test -x "$sdkmanager"
+          "$sdkmanager" "$image" emulator </dev/null
+          test -f "$ANDROID_HOME/system-images/android-35/default/x86_64/system.img"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          echo no | "${sdkmanager%/*}/avdmanager" create avd --name EletriGO --package "$image" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd EletriGO -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install "$RUNNER_TEMP/EletriGO-1.1.3-teste.apk"
+      - name: Testar catálogo, ficha de viatura e guias
+        run: |
+          mkdir -p "$RUNNER_TEMP/capturas"
+          "$RUNNER_TEMP/maestro/bin/maestro" test --test-output-dir "$RUNNER_TEMP/capturas" mobile/maestro/catalogo.yml
+          mkdir -p "$RUNNER_TEMP/imagens"
+          for name in 01-catalogo 02-viatura 03-guias; do
+            img=$(find "$RUNNER_TEMP/capturas" "$GITHUB_WORKSPACE" -name "$name.png" -print -quit)
+            test -n "$img"
+            cp "$img" "$RUNNER_TEMP/imagens/$name.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EletriGO-1.1.3-capturas-Android
+          path: ${{ runner.temp }}/imagens/*.png
+          retention-days: 7
+          if-no-files-found: error
