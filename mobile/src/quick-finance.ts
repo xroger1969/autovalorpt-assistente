@@ -64,5 +64,5 @@ export function fullSimulatorUrl(price: number, term: QuickTerm, year: number | 
     fields.push(['km', String(vehicle.mileage)]);
   }
   const catalogue = fields.map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join('');
-  return `https://xroger1969.github.io/CREDICARROS/?pvp=${cleanPrice}&entrada=0&prazo=${term}&tipo=used${cleanYear}&utm_source=autovalorpt-app${catalogue}`;
+  return `https://xroger1969.github.io/CREDICARROS/?tema=eletrigo&pvp=${cleanPrice}&entrada=0&prazo=${term}&tipo=used${cleanYear}&utm_source=autovalorpt-app${catalogue}`;
 }
