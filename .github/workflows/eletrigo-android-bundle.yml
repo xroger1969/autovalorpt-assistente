@@ -1,0 +1,68 @@
+name: Validar o Android App Bundle da EletriGO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [prepare/google-play-eletrigo-20261203]
+    paths: ['.github/workflows/eletrigo-android-bundle.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validar a aplicação original
+        run: |
+          npm ci --include=dev --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - name: Gerar projeto Android sem assinatura
+        run: |
+          test -s "$ANDROID_HOME/licenses/android-sdk-license"
+          npx --no-install expo prebuild --no-install --platform android
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          original = path.read_text()
+          prefix, release = original.split("        release {", 1)
+          assert "signingConfig signingConfigs.debug" in release
+          path.write_text(prefix + "        release {" + release.replace(
+              "signingConfig signingConfigs.debug", "signingConfig null", 1))
+          PY
+      - name: Compilar e verificar o AAB
+        run: |
+          cd android
+          ./gradlew --no-daemon --max-workers=2 :app:bundleRelease
+          cd app/build/outputs/bundle/release
+          unzip -tq app-release.aab
+          if zipinfo -1 app-release.aab | grep -Ei '^META-INF/[^/]+\.(RSA|DSA|EC|SF)$'; then
+            echo "O pacote contém uma assinatura inesperada."
+            exit 1
+          fi
+          sha256sum app-release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EletriGO-Android-AAB-validacao-sem-assinatura
+          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7
+          if-no-files-found: error
