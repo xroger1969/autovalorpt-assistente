@@ -4,10 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [prepare/google-play-eletrigo-20261203]
-    paths: ['.github/workflows/eletrigo-android-bundle.yml']
+    paths: ['mobile/**', 'lib/mobile-editorial.js']
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   validar:
@@ -75,65 +76,6 @@ jobs:
 
   testar-emulador:
     needs: validar
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      MAESTRO_CLI_NO_ANALYTICS: '1'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: actions/download-artifact@v4
-        with:
-          name: EletriGO-Android-AAB-validacao-sem-assinatura
-          path: pacote
-      - name: Obter ferramentas de teste e validar SHA-256
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o bundletool.jar
-          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip -o maestro.zip
-          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar" | sha256sum -c
-          echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  maestro.zip" | sha256sum -c
-          unzip -q maestro.zip
-          chmod +x maestro/bin/maestro
-      - name: Validar estrutura e criar APK apenas para o emulador
-        run: |
-          cd "$RUNNER_TEMP"
-          bundle="$GITHUB_WORKSPACE/pacote/app-release.aab"
-          java -jar bundletool.jar validate --bundle="$bundle"
-          java -jar bundletool.jar dump manifest --bundle="$bundle" --module=base > manifest-final.xml
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          root = ET.parse("manifest-final.xml").getroot()
-          android = "{http://schemas.android.com/apk/res/android}"
-          assert root.get("package") == "pt.autovalor.catalogo"
-          assert root.get(android + "versionName") == "1.1.3"
-          sdk = root.find("uses-sdk")
-          print("API mínima:", sdk.get(android + "minSdkVersion"), "API alvo:", sdk.get(android + "targetSdkVersion"))
-          print("Permissões:", [p.get(android + "name") for p in root.findall("uses-permission")])
-          PY
-          keytool -genkeypair -keystore emulator.jks -alias teste -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Teste de emulador"
-          java -jar bundletool.jar build-apks --bundle="$bundle" --output=teste.apks --mode=universal --ks=emulator.jks --ks-key-alias=teste --ks-pass=pass:android --key-pass=pass:android
-          unzip -q teste.apks universal.apk
-      - name: Iniciar emulador Android
-        run: |
-          test -s "$ANDROID_HOME/licenses/android-sdk-license"
-          image='system-images;android-35;default;x86_64'
-          sdkmanager "$image" 'emulator' </dev/null
-          test -f "$ANDROID_HOME/system-images/android-35/default/x86_64/system.img"
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          echo no | avdmanager create avd --name EletriGO --package "$image" --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd EletriGO -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          adb install "$RUNNER_TEMP/universal.apk"
-      - name: Testar catálogo, ficha de viatura e guias
-        run: "$RUNNER_TEMP/maestro/bin/maestro test mobile/maestro/catalogo.yml"
+    uses: ./.github/workflows/eletrigo-android-emulador.yml
+    with:
+      artifact_run: ${{ format('{0}', github.run_id) }}
