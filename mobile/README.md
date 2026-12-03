@@ -109,6 +109,10 @@ A avaliação e os simuladores são serviços externos, abertos pelo `Linking` d
 
 A descrição PT-PT completa com estas ferramentas foi **guardada na ficha pública da Apple em 26/11/2026**, e as notas de revisão foram atualizadas com conteúdo equivalente, incluindo o endpoint do catálogo e a origem OLX das fotografias. `store/pt-PT.md` conserva a descrição e uma referência editorial das notas. A ficha permanece em rascunho; guardar os textos não publica a app nem substitui a validação nativa.
 
+## Pré-visualizações web
+
+A configuração do projeto Vercel pode saltar pré-visualizações quando todas as alterações desde a última pré-visualização bem-sucedida estão em `mobile/`. Se o histórico não estiver disponível ou houver também alterações web/API, a compilação web segue normalmente. Isto não substitui a validação nativa ou o TestFlight.
+
 ## Preparação local
 
 Usar Node compatível com `engines` em `package.json`. A partir da raiz deste repositório:
