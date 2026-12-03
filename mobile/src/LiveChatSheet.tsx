@@ -67,7 +67,7 @@ const s = StyleSheet.create({
   notice: { backgroundColor: colors.paper, color: colors.ink, fontSize: 13, paddingHorizontal: 16, paddingVertical: 12 },
   web: { flex: 1, backgroundColor: colors.white },
   center: { flex: 1, justifyContent: 'center', padding: 24, gap: 14, backgroundColor: colors.white },
-  loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.white },
+  loading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.white },
   error: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   help: { fontSize: 14, color: colors.muted, textAlign: 'center' },
 });
