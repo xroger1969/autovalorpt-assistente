@@ -486,7 +486,7 @@ const dualInventory = { ok: true, items: [
 const readOnly = calls => calls.every(({ init }) => !init.method || init.method === 'GET');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-test('full check shows progress, deduplicates clicks and waits for the live inventory before reporting results', async () => {
+test('full check shows progress, deduplicates clicks and waits for the synchronized catalogue before reporting results', async () => {
   const stock = Promise.withResolvers();
   const app = await dashboard({ cycle: finishedCycle(), fetch: path => path.includes(manualStockAction) ? stock.promise : null });
   assert.equal(app.calls.some(c => c.endpoint.includes(manualStockAction)), false);
@@ -510,10 +510,38 @@ test('full check shows progress, deduplicates clicks and waits for the live inve
   assert.equal(app.get('manualStatus').textContent, '');
   assert.match(app.get('manualHint').textContent, /terminou/);
   const result = app.get('checkDetails').textContent;
-  assert.match(result, /antes da seleção no Standvirtual: 3 anúncios/i);
+  assert.match(result, /Catálogo sincronizado das três origens: 3 viaturas/);
   assert.match(result, /Samucar\D{0,8}3|3\D{0,8}Samucar/i);
   assert.match(result, /AutoValorPT\D{0,8}1|1\D{0,8}AutoValorPT/i);
   assert.equal(button.disabled, false);
+});
+
+test('full check accepts the combined catalogue and a Standvirtual account fallback without claiming a raw inventory check', async () => {
+  const catalogue = { ok: true, items: [
+    { id: 'IDstock01', sources: ['Samucar', 'AutoValorPT'] },
+    { id: 'SAM' + 'a'.repeat(32), sources: ['Samucar · site'] },
+    { id: 'IDstock03', sources: ['Standvirtual'] }
+  ] };
+  const app = await dashboard({ cycle: finishedCycle(),
+    fetch: path => path.includes(manualStockAction) ? response(catalogue) : null });
+  await app.get('runNow').handlers.click();
+  assert.equal(app.get('checkDetails').textContent,
+    'Catálogo sincronizado das três origens: 3 viaturas. Por origem: Standvirtual Samucar · 1; Standvirtual AutoValorPT · 1; Site Samucar · 1; Standvirtual (conta por confirmar) · 1.');
+  assert.doesNotMatch(app.get('checkDetails').textContent, /Antes da seleção|inventário bruto|consulta direta/i);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Catálogo das três origens por consultar|Montras do Standvirtual/);
+  assert.match(app.get('checkStatus').textContent, /^36 viaturas · 7 elétricos · 29 híbridos/);
+  assert.equal(app.get('runNow').disabled, false);
+  assert.ok(readOnly(app.calls));
+});
+
+test('full check keeps an unknown catalogue source unconfirmed without reporting an empty stock', async () => {
+  const app = await dashboard({ cycle: finishedCycle(), fetch: path => path.includes(manualStockAction)
+    ? response({ ok: true, items: [{ id: 'IDstock01', sources: ['Samucar', 'Origem desconhecida'] }] }) : null });
+  await app.get('runNow').handlers.click();
+  assert.match(app.get('checkStatus').textContent, /Catálogo das três origens por consultar/);
+  assert.equal(app.get('checkDetails').textContent, '');
+  assert.doesNotMatch(app.get('checkStatus').textContent, /0 viaturas/);
+  assert.ok(readOnly(app.calls));
 });
 
 test('full check joins the initial channel reads and waits for the last slow channel without a duplicate GET', async () => {
@@ -536,7 +564,7 @@ test('full check joins the initial channel reads and waits for the last slow cha
   assert.ok(readOnly(app.calls));
 });
 
-test('full check exposes a failed catalog lookup and a failed live inventory lookup beside the button', async () => {
+test('full check exposes a failed Meta lookup and a failed synchronized catalogue lookup beside the button', async () => {
   let rejectReads = false;
   const app = await dashboard({ cycle: finishedCycle(), fetch: path => {
     if (rejectReads && path.includes('integration=meta-catalog&action=status')) return response({ error: 'unavailable' }, 503);
@@ -547,7 +575,7 @@ test('full check exposes a failed catalog lookup and a failed live inventory loo
   await app.get('runNow').handlers.click();
   const result = app.get('checkStatus').textContent;
   assert.match(result, /catálogo/i);
-  assert.match(result, /stock|inventári|Standvirtual/i);
+  assert.match(result, /Catálogo das três origens por consultar/);
   assert.match(result, /incomplet|por consultar|parcial|indisponíve|sem resposta|não foi possível|por confirmar|falh/i);
   assert.doesNotMatch(result, /0 viaturas/);
   assert.ok(readOnly(app.calls));
@@ -697,7 +725,7 @@ test('an explicit empty decision is supported and a stale list reloads before an
   assert.equal(app.get('stockPickRows').children.length,0);
 });
 
-test('raw counts for the two Standvirtual accounts never replace the combined app and WhatsApp stock', async () => {
+test('catalogue source details never replace the current combined app and WhatsApp stock count', async () => {
   const review = { revision: 'counts', pending: [], defaultIds: [], sourceCount: 9, approvedCount: 7 };
   const app = await selectionDashboard(review, null, { cycle: finishedCycle(), whatsapp: { device: { valid: true } },
     catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 36, actualCount: 36 } },
@@ -706,5 +734,5 @@ test('raw counts for the two Standvirtual accounts never replace the combined ap
   await app.get('runNow').handlers.click();
   assert.match(app.get('checkStatus').textContent, /^36 viaturas · 7 elétricos · 29 híbridos/);
   assert.doesNotMatch(app.get('checkStatus').textContent, /Contagem do catálogo WhatsApp por atualizar/);
-  assert.match(app.get('checkDetails').textContent, /Antes da seleção no Standvirtual: 3 anúncios/);
+  assert.match(app.get('checkDetails').textContent, /Catálogo sincronizado das três origens: 3 viaturas/);
 });
