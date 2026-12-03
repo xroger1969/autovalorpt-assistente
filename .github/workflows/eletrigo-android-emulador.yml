@@ -62,7 +62,10 @@ jobs:
           echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  maestro.zip" | sha256sum -c
           unzip -q maestro.zip
           chmod +x maestro/bin/maestro
-      - name: Validar estrutura e criar APK apenas para o emulador
+      - name: Validar estrutura e obter o APK de teste
+        id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
           bundle="$GITHUB_WORKSPACE/pacote/app-release.aab"
@@ -78,11 +81,32 @@ jobs:
           print("API mínima:", sdk.get(android + "minSdkVersion"), "API alvo:", sdk.get(android + "targetSdkVersion"))
           print("Permissões:", [p.get(android + "name") for p in root.findall("uses-permission")])
           PY
+          # Um novo ensaio do mesmo AAB pode instalar exatamente o APK entregue.
+          prior=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name=EletriGO-1.1.3-APK-teste --jq ".artifacts | map(select(.expired == false and .workflow_run.head_branch == \"$GITHUB_REF_NAME\")) | first.workflow_run.id // empty")
+          if [ -n "$prior" ]; then
+            gh run download "$prior" --repo "$GITHUB_REPOSITORY" --name EletriGO-1.1.3-APK-teste --dir previous
+            if python3 - "$bundle" previous/EletriGO-1.1.3-teste.apk <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as bundle, zipfile.ZipFile(sys.argv[2]) as apk:
+              files = [p for p in bundle.namelist() if p.startswith(("base/assets/", "base/lib/", "base/dex/")) and not p.endswith("/")]
+              assert files
+              for path in files:
+                  key = path.removeprefix("base/").removeprefix("dex/")
+                  assert bundle.read(path) == apk.read(key), path
+          PY
+            then
+              cp previous/EletriGO-1.1.3-teste.apk EletriGO-1.1.3-teste.apk
+              sha256sum EletriGO-1.1.3-teste.apk
+              echo 'reutilizado=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           keytool -genkeypair -keystore emulator.jks -alias teste -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Teste de emulador"
           java -jar bundletool.jar build-apks --bundle="$bundle" --output=teste.apks --mode=universal --ks=emulator.jks --ks-key-alias=teste --ks-pass=pass:android --key-pass=pass:android
           unzip -q teste.apks universal.apk
           mv universal.apk EletriGO-1.1.3-teste.apk
       - uses: actions/upload-artifact@v4
+        if: steps.apk.outputs.reutilizado != 'true'
         with:
           name: EletriGO-1.1.3-APK-teste
           path: ${{ runner.temp }}/EletriGO-1.1.3-teste.apk
@@ -94,11 +118,15 @@ jobs:
           image='system-images;android-35;default;x86_64'
           sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path "*/bin/sdkmanager" | sort -V | tail -1)
           test -x "$sdkmanager"
-          "$sdkmanager" "$image" emulator </dev/null
+          export PATH="${sdkmanager%/*}:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          printf '%s\n' "${sdkmanager%/*}" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          "$sdkmanager" "$image" emulator platform-tools </dev/null
+          for tool in sdkmanager avdmanager adb emulator; do command -v "$tool"; done
           test -f "$ANDROID_HOME/system-images/android-35/default/x86_64/system.img"
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           echo no | "${sdkmanager%/*}/avdmanager" create avd --name EletriGO --package "$image" --device pixel_6
           "$ANDROID_HOME/emulator/emulator" -avd EletriGO -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -60 "$RUNNER_TEMP/emulator.log"' ERR
           timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
@@ -106,6 +134,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb install "$RUNNER_TEMP/EletriGO-1.1.3-teste.apk"
+          adb shell pm path pt.autovalor.catalogo
       - name: Testar catálogo, ficha de viatura e guias
         run: |
           mkdir -p "$RUNNER_TEMP/capturas"
@@ -122,3 +151,10 @@ jobs:
           path: ${{ runner.temp }}/imagens/*.png
           retention-days: 7
           if-no-files-found: error
+      - name: Diagnóstico de navegação
+        if: failure()
+        run: |
+          if command -v adb >/dev/null && adb get-state 2>/dev/null | grep -q device; then
+            adb shell dumpsys activity activities | grep mResumedActivity || true
+            adb shell uiautomator dump /sdcard/eletrigo-ui.xml >/dev/null && adb shell cat /sdcard/eletrigo-ui.xml | head -c 7000 || true
+          fi
