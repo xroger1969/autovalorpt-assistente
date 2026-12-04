@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createCatalogueAppFeed } from '../lib/catalogue-app-feed.js';
+import { createCatalogueAppFeed as createFeed } from '../lib/catalogue-app-feed.js';
 import { createStockSource, stockFeedCsv, stockFeedRow } from '../lib/stock-source.js';
 import { META_CATALOG_SOURCE_URLS } from '../lib/meta-catalog-source.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 import stockHandler from '../api/stock.js';
+
+// Vercel builds expose the production environment. An injected source must
+// not leave its newly added private override reader connected to live Blob.
+const createCatalogueAppFeed = options => createFeed({
+  env: { VERCEL_ENV: 'production' }, storage: memoryBlob().storage, ...options,
+});
 
 const checkedAt = '2026-11-26T08:12:03.000Z';
 const fingerprint = csv => createHash('sha256').update(csv).digest('hex');

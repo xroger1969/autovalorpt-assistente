@@ -5,6 +5,7 @@ import { catalogueVehicles } from '../lib/catalogue-app-feed.js';
 import { stockFeedRow, stockFeedCsv } from '../lib/stock-source.js';
 import { instagramVideoDetails } from '../lib/instagram-video.js';
 import { validInstagramImageSource } from '../lib/instagram-image.js';
+import { memoryBlob } from './helpers/memory-blob.mjs';
 
 const electric = { id: 'ID8Qelectric', title: 'Renault ZOE', brand: 'Renault', fuel: 'Elétrico', price: '16990.00 EUR',
   year: 2020, mileage: 60000, link: 'https://www.standvirtual.com/carros/anuncio/renault-ID8Qelectric.html',
@@ -20,10 +21,11 @@ test('manual video catalogue shares iOS/WhatsApp selection and electric-first or
   const other = { ...hybrid, id: 'SAM' + 'c'.repeat(32), title: 'Toyota Yaris', url: 'https://www.samucar.pt/viaturas/toyota-yaris-cccccc' };
   const hybrids = [hybrid, other];
   const source = { feed: async key => { assert.equal(key, 'latest'); return { csv: stockFeedCsv(rows), count: rows.length }; } };
-  const load = createManualStoryCatalogue({ source, samucar: { latest: async () => ({ items: hybrids }) } });
+  const options = { env: { VERCEL_ENV: 'production' }, storage: memoryBlob().storage, source };
+  const load = createManualStoryCatalogue({ ...options, samucar: { latest: async () => ({ items: hybrids }) } });
   assert.deepEqual(await load(), catalogueVehicles(rows, hybrids));
   assert.deepEqual((await load()).map(item => item.id), [electric.id, duplicate.id, other.id]);
-  const missing = createManualStoryCatalogue({ source, samucar: { latest: async () => null } });
+  const missing = createManualStoryCatalogue({ ...options, samucar: { latest: async () => null } });
   await assert.rejects(missing(), { code: 'stock_not_synchronized' });
 });
 

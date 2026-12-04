@@ -487,7 +487,7 @@ test('corrupt immutable snapshot and corrupt state fail closed', async () => {
 async function publicCatalogue(source) {
   const res = { headers: {}, setHeader(key, value) { this.headers[key] = value; },
     status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  await createCatalogueAppFeed({ source })({ method: 'GET' }, res);
+  await createCatalogueAppFeed({ source, env, storage: memoryBlob().storage })({ method: 'GET' }, res);
   assert.equal(res.code, 200);
   return res.body;
 }
