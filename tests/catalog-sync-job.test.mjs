@@ -53,6 +53,38 @@ test('every completed manual request refreshes live inventory again, so a same-d
   assert.equal([...f.memory.records.keys()].some(path => /morning|instagram/.test(path)), false);
 });
 
+test('a withdrawn Zoe and the real Samucar gallery format synchronize together without treating Samucar photos as Standvirtual photos', async () => {
+  const f = fixture();
+  const image = 'https://www.samucar.pt/api/images/migrated/421045219/1.jpg';
+  const side = 'https://www.samucar.pt/api/images/migrated/421045219/2.jpg';
+  const hybrid = { id: 'SAM00000000000000000000000421045219', title: 'Porsche Cayenne S E-Hybrid', brand: 'Porsche',
+    year: 2017, mileage: 170000, price: 35990, fuel: 'Híbrido-Gasolina', image, images: [image, side],
+    url: 'https://www.samucar.pt/viaturas/porsche-cayenne-s-e-hybrid-045219' };
+  const samucarRow = stockFeedRow({ ...hybrid, price: '35990.00 EUR', link: hybrid.url, photos: hybrid.images });
+  f.stock.committed = rows.slice(0, 2);
+  f.stock.live = rows.slice(1, 2);
+  const seen = [];
+  f.services.readApp = async () => {
+    const items = catalogueVehicles(f.stock.committed, [hybrid]); seen.push(items);
+    return { ok: true, updatedAt: new Date(baseline).toISOString(), total: items.length, items,
+      revision: createHash('sha256').update(JSON.stringify(items)).digest('hex') };
+  };
+  f.services.syncSource = async () => {
+    f.stock.committed = [...f.stock.live];
+    const items = [...f.stock.committed, samucarRow];
+    return { valid: true, sourceCount: items.length, items,
+      expectedImages: Object.fromEntries(items.map(item => [item.id, item.image_link])),
+      expectedAdditionalImages: Object.fromEntries(items.map(item => [item.id, item.id === hybrid.id ? [side] : []])) };
+  };
+  f.services.runCatalog = async () => ({ status: 'catalog_matches', catalogConfirmed: true, expectedCount: 2, actualCount: 2 });
+  const state = await f.run();
+  assert.equal(state.status, 'finished');
+  assert.deepEqual(state.source.removed, [{ id: 'ID8Q1pLS', title: 'Renault Zoe' }]);
+  assert.equal(state.source.beforeCount, 3); assert.equal(state.source.afterCount, 2);
+  assert.equal(state.app.electric, 1); assert.equal(state.app.hybrid, 1);
+  assert.deepEqual(seen.at(-1).find(item => item.id === hybrid.id).images, [image, side]);
+});
+
 test('simultaneous taps and duplicate background deliveries perform one source read and one import', async () => {
   const f = fixture();
   const starts = await Promise.all([f.job.start(), f.job.start(), f.job.start()]);
