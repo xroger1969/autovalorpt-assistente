@@ -22,7 +22,7 @@ async function call(method = 'GET', integration = 'electric-stock') {
 test('public electric stock serves only available verified BEVs, sharing complete source reads without stale sales', async t => {
   let clock = Date.now(); t.mock.method(Date, 'now', () => clock);
   const first = advert('ID8Qalpha'); const second = advert('ID8Qbravo', 'electric', ' ELÉCTRICO ');
-  let lots = [[first, advert('ID8Qplug1', 'plugin-hybrid', 'Híbrido Plug-In'), advert('ID8Qplug2', 'plugin-hybrid', 'Elétrico')],
+  let lots = [[first, advert('ID8Q000hybrid', 'plugin-hybrid', 'Híbrido Plug-In'), advert('ID8Qplug2', 'plugin-hybrid', 'Elétrico')],
     [first, second, advert('ID8Qplug3', 'electric', 'Elétrico / Gasolina'), advert('ID8Qpetro', 'gasoline', 'Gasolina')]];
   const seen = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -36,6 +36,8 @@ test('public electric stock serves only available verified BEVs, sharing complet
 
   const [a, b, all] = await Promise.all([call(), call(), call('GET', '')]);
   assert.deepEqual(seen.sort(), [0, 1]); assert.equal(all.body.results.length, 6);
+  assert.deepEqual(all.body.results.map(item => /-(ID\w+)\.html$/.exec(item.url)[1]),
+    ['ID8Qalpha', 'ID8Qbravo', 'ID8Q000hybrid', 'ID8Qplug3', 'ID8Qpetro', 'ID8Qplug2']);
   assert.equal(a.code, 200); assert.equal(a.body.checkedAt, new Date(clock).toISOString());
   assert.match(a.headers['Cache-Control'], /s-maxage=60/); assert.deepEqual(a.body, b.body);
   assert.deepEqual(a.body.items.map(x => x.id), ['ID8Qalpha', 'ID8Qbravo']);

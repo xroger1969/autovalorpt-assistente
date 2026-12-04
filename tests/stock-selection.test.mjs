@@ -92,3 +92,26 @@ test('stale or malformed decisions cannot accept a changed, hidden, or unrelated
   }
   assert.throws(() => apply(seen, 'all', [first]), { code: 'stock_selection_invalid' });
 });
+
+test('selection lists put verified fuel groups before source accounts without changing duplicate choices or approvals', () => {
+  const rows = inventory(
+    car(first, 'autovalorpt', { fuel: 'Híbrido Plug-In', vin: vinA }),
+    car(second, 'samucar', { fuel: 'Elétrico', vin: vinA }),
+    car(third, 'autovalorpt', { fuel: '100% elétrico', title: 'Renault Zoe', mileage: 10000 }),
+  );
+  const review = stockSelectionReview(rows, []);
+  assert.deepEqual(review.pending.map(row => row.id), [second, third, first]);
+  assert.deepEqual(review.pending.map(row => row.fuelPriority), [0, 0, 1]);
+  assert.equal(review.pending[0].fuel, 'Elétrico');
+  assert.deepEqual(review.defaultIds, [first, third], 'display priority does not select another duplicate advert');
+  assert.deepEqual(new Set(apply(review, 'all').selectedIds), new Set([first, third]));
+  assert.equal(review.revision, stockSelectionReview({ ...rows, items: rows.items.toReversed() }, []).revision);
+
+  const approved = stockSelectionReview(rows, [first], [third]);
+  assert.deepEqual(approved.pending.map(row => row.id), [second]);
+  assert.equal(approved.pending[0].alreadyRepresented, true);
+  assert.deepEqual(approved.related.map(row => row.id), [first]);
+  assert.deepEqual(apply(approved, 'all'), { selectedIds: [], ignoredIds: [second] });
+  const changedFuel = stockSelectionReview({ ...rows, items: rows.items.map(row => row.id === third ? { ...row, fuel: 'Gasolina / Elétrico' } : row) }, []);
+  assert.throws(() => applyStockSelection(changedFuel, { revision: review.revision, mode: 'all' }), { code: 'stock_selection_stale' });
+});

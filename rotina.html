@@ -142,8 +142,8 @@
   <script src="/routine-calendar.js?v=20261125-6" defer></script>
   <script src="/extra-editorial.js?v=20261127-correcao2" defer></script>
   <script src="/whatsapp-editorial.js?v=20261126-4" defer></script>
-  <script src="/stock-selection-panel.js?v=1" defer></script>
-  <script src="/rotina.js?v=20261204-site-app-sync" defer></script>
+  <script src="/stock-selection-panel.js?v=20261204-electric-first" defer></script>
+  <script src="/rotina.js?v=20261204-electric-first" defer></script>
 </head>
 <body>
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
@@ -218,16 +218,18 @@
         </div>
       </details>
       <div class="section-head"><h2>Resultados</h2><button id="refreshButton" class="secondary" type="button" hidden>Consultar estado</button></div>
+      <p class="hint"><strong>Regra permanente: 100% elétricos primeiro, híbridos depois.</strong> Aplica-se a todas as origens e às atualizações automáticas e manuais.</p>
       <p id="readAt" class="time"></p><p id="dashboardStatus" class="status notice" role="status"></p>
       <div class="rows">
-        <details><summary><strong>Catálogo WhatsApp</strong><span class="catalog-badges"><span id="catalogBadge" class="badge">Por consultar</span><span id="catalogApprovalBadge" class="badge" hidden></span></span></summary>
+        <details><summary><strong>Catálogo WhatsApp</strong><span class="catalog-badges"><span id="catalogBadge" class="badge">Por consultar</span><span id="catalogApprovalBadge" class="badge" hidden></span><span class="badge pending">Ordem no WhatsApp por confirmar</span></span></summary>
           <div class="details-body">
             <div class="stats"><div class="stat"><span>Stock das três origens</span><strong id="sourceCount">—</strong></div><div class="stat"><span>Para a Meta</span><strong id="feedCount">—</strong></div><div class="stat"><span>Na Meta</span><strong id="metaCount">—</strong></div></div>
             <p id="catalogSummary" class="status"></p><p id="catalogTime" class="time"></p><p id="catalogAccess" class="status"></p>
+            <p class="hint">O ficheiro de sincronização coloca os 100% elétricos antes dos híbridos. A ordem apresentada dentro do WhatsApp pode ser diferente e ainda não está confirmada.</p>
             <div class="links"><a class="link" href="/catalogo.html">Gerir só o catálogo</a></div>
           </div>
         </details>
-        <details id="siteSyncPanel"><summary><strong>Site EletriGO</strong><span id="siteSyncBadge" class="badge">Por consultar</span><span class="channel-note">eletrigo.pt</span></summary>
+        <details id="siteSyncPanel"><summary><strong>Site EletriGO</strong><span class="catalog-badges"><span id="siteSyncBadge" class="badge">Por consultar</span><span id="siteOrderBadge" class="badge">Ordem por consultar</span></span><span class="channel-note">eletrigo.pt</span></summary>
           <div class="details-body">
             <div class="stats"><div class="stat"><span>No catálogo</span><strong id="siteSourceCount">—</strong></div><div class="stat"><span>No site</span><strong id="siteActualCount">—</strong></div><div class="stat"><span>Conferidas</span><strong id="siteMatchedCount">—</strong></div></div>
             <p id="siteSyncSummary" class="status"></p><p id="siteSyncTime" class="time"></p>
@@ -235,7 +237,7 @@
             <div class="links"><a class="link" href="https://eletrigo.pt/" target="_blank" rel="noopener noreferrer">Abrir o site EletriGO</a></div>
           </div>
         </details>
-        <details id="appSyncPanel"><summary><strong>App iPhone · App Store</strong><span id="appSyncBadge" class="badge">Por consultar</span><span class="channel-note">EletriGO · anteriormente AutoValorPT</span></summary>
+        <details id="appSyncPanel"><summary><strong>App iPhone · App Store</strong><span class="catalog-badges"><span id="appSyncBadge" class="badge">Por consultar</span><span id="appOrderBadge" class="badge">Ordem por consultar</span></span><span class="channel-note">EletriGO · anteriormente AutoValorPT</span></summary>
           <div class="details-body">
             <div class="stats"><div class="stat"><span>Viaturas</span><strong id="appSyncCount">—</strong></div><div class="stat"><span>100% elétricos</span><strong id="appElectricCount">—</strong></div><div class="stat"><span>Híbridos</span><strong id="appHybridCount">—</strong></div></div>
             <p id="appSyncSummary" class="status"></p><p id="appSyncTime" class="time"></p>

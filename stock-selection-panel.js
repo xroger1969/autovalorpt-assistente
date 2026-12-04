@@ -3,6 +3,8 @@
   const endpoint = '/api/stock?integration=stock-selection';
   const $ = id => document.getElementById(id);
   const names = { samucar: 'Samucar', autovalorpt: 'AutoValorPT' };
+  const fuelGroups = ['100% elétricos', 'Híbridos', 'Outras viaturas'];
+  const priority = row => row.fuelPriority === 0 ? 0 : row.fuelPriority === 1 ? 1 : 2;
   const numbers = new Intl.NumberFormat('pt-PT');
   let request, expire, refreshDashboard, version = 0, review = null, mode = '', submitting = false, read = null;
   const selected = new Set(), inputs = new Map();
@@ -23,7 +25,7 @@
   function source(row) { return row.sources.map(key => names[key]).filter(Boolean).join(' e ') || 'Standvirtual'; }
   function description(row) {
     const price = /^(\d+(?:\.\d+)?) EUR$/.exec(row.price);
-    return [row.year, Number.isFinite(row.mileage) && numbers.format(row.mileage) + ' km',
+    return [row.fuel, row.year, Number.isFinite(row.mileage) && numbers.format(row.mileage) + ' km',
       price && numbers.format(Number(price[1])) + ' €', row.id].filter(Boolean).join(' · ');
   }
   function listingLink(row, text) {
@@ -59,11 +61,11 @@
     const related = review.related || [], inCatalog = new Set(related.map(row => row.id));
     const allRows = new Map([...related, ...review.pending].map(row => [row.id, row]));
     const groups = new Map();
-    for (const row of review.pending) {
-      const account = source(row);
-      if (!groups.has(account)) {
+    for (const row of [...review.pending].sort((a, b) => priority(a) - priority(b))) {
+      const group = priority(row);
+      if (!groups.has(group)) {
         const box = element('fieldset', '', 'stock-pick-group');
-        box.appendChild(element('legend', account)); groups.set(account, box); list.appendChild(box);
+        box.appendChild(element('legend', fuelGroups[group])); groups.set(group, box); list.appendChild(box);
       }
       const entry = element('div', '', 'stock-pick-row'), label = element('label'), box = element('input');
       box.type = 'checkbox'; label.appendChild(box);
@@ -74,7 +76,7 @@
       }
       const info = element('span');
       info.appendChild(element('strong', row.title));
-      info.appendChild(element('small', description(row)));
+      info.appendChild(element('small', [source(row), description(row)].filter(Boolean).join(' · ')));
       label.appendChild(info); entry.appendChild(label);
       if (url(row.link)) entry.appendChild(listingLink(row, 'Ver anúncio'));
       if (row.alreadyRepresented) entry.appendChild(element('p','Esta viatura já está no catálogo.','hint'));
@@ -87,7 +89,7 @@
           entry.appendChild(note);
         }
       }
-      groups.get(account).appendChild(entry);
+      groups.get(group).appendChild(entry);
       inputs.set(row.id, { box, row });
       box.addEventListener('change', () => {
         if (mode !== 'choose' || submitting || row.alreadyRepresented) return;

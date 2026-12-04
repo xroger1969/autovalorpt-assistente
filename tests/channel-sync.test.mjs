@@ -43,13 +43,33 @@ test('real public catalogue contracts compare identities and fields without clai
   assert.equal(result.app.updatedAt, updatedAt);
   assert.equal(result.app.checkedAt, checkedAt);
   assert.equal(result.app.deviceConfirmed, false);
+  assert.equal(result.app.electricFirst, true);
   assert.equal(result.site.status, 'synced');
   assert.equal(result.site.matchedCount, 1);
   assert.equal(result.site.updatedAt, '2026-12-03T10:40:00.000Z');
   assert.equal(result.site.photosCompared, false);
+  assert.equal(result.site.electricFirst, true);
   assert.equal(options.calls.length, 2);
   assert.ok(options.calls.every(({ options }) => options.method === 'GET' && options.redirect === 'error' && !options.headers.Cookie && !options.headers.Authorization));
   assert.doesNotMatch(JSON.stringify(result), /ireland\.apollo|sourceImage|contact|Renault/);
+});
+
+test('ordering is checked on the actual sequence independently of matching stock and source account', async () => {
+  const electric = car();
+  const hybrid = car('ID8Qhybr1', { fuel: 'Híbrido Plug-in Gasolina', price: 9990 });
+  const publishedElectric = siteCar(electric);
+  const publishedHybrid = siteCar(hybrid, { fuelGroup: 'hybrid' });
+  for (const [source, published, appOrder, siteOrder] of [
+    [[electric, hybrid], [publishedHybrid, publishedElectric], true, false],
+    [[hybrid, electric], [publishedElectric, publishedHybrid], false, true],
+  ]) {
+    const result = await inspectChannelSync(fixture(appPayload(source), sitePayload(published)));
+    assert.equal(result.site.status, 'synced', 'stock equality and order are separate evidence');
+    assert.equal(result.site.matchedCount, 2);
+    assert.equal(result.app.electricFirst, appOrder);
+    assert.equal(result.site.electricFirst, siteOrder);
+    assert.equal(result.app.deviceConfirmed, false);
+  }
 });
 
 test('equal totals cannot hide a missing car, an extra car or a changed price', async () => {
@@ -75,17 +95,31 @@ test('independent marketplace ads and authorised photo exclusions do not create 
   assert.equal(result.site.actualCount, 1);
   assert.equal(result.site.extraCount, 0);
   assert.equal(result.site.photosCompared, false);
+  assert.equal(result.site.electricFirst, null, 'an independent advert without reliable fuel cannot imply a globally ordered portal');
+});
+
+test('the site ordering check includes independent sellers even though stock matching is AutoValor-only', async () => {
+  const independent = { id: 'ad_12345678-1234-1234-1234-123456789012', fuelGroup: 'hybrid', fuelLabel: 'Híbrido Plug-in' };
+  const result = await inspectChannelSync(fixture(appPayload(), sitePayload([independent, siteCar()])));
+  assert.equal(result.site.status, 'synced');
+  assert.equal(result.site.actualCount, 1);
+  assert.equal(result.site.matchedCount, 1);
+  assert.equal(result.site.electricFirst, false);
+  const sorted = await inspectChannelSync(fixture(appPayload(), sitePayload([siteCar(), independent])));
+  assert.equal(sorted.site.electricFirst, true);
 });
 
 test('partial, malformed and duplicate site responses never count as a verified sync', async () => {
   const partial = await inspectChannelSync(fixture(appPayload(), sitePayload(undefined, { partial: true })));
   assert.equal(partial.site.status, 'unverified');
   assert.equal(partial.site.reason, 'partial_catalogue');
+  assert.equal(partial.site.electricFirst, null);
   for (const payload of [sitePayload(undefined, { partial: 'true' }), sitePayload([siteCar(), siteCar()]),
     sitePayload([siteCar(car(), { price: '12990' })]), { vehicles: [] }]) {
     const result = await inspectChannelSync(fixture(appPayload(), payload));
     assert.equal(result.site.status, 'unavailable');
     assert.equal(result.site.actualCount, null);
+    assert.equal(result.site.electricFirst, null);
     assert.equal(result.app.status, 'available');
   }
 });
@@ -95,6 +129,7 @@ test('each failed destination remains independent and upstream errors stay priva
   const appDown = await inspectChannelSync(fixture(down));
   assert.equal(appDown.app.status, 'unavailable');
   assert.equal(appDown.app.total, null);
+  assert.equal(appDown.app.electricFirst, null);
   assert.equal(appDown.site.status, 'unverified');
   assert.equal(appDown.site.actualCount, 1);
   assert.equal(appDown.site.missingCount, null);
@@ -103,6 +138,7 @@ test('each failed destination remains independent and upstream errors stay priva
   assert.equal(siteDown.site.status, 'unavailable');
   assert.equal(siteDown.site.sourceCount, 1);
   assert.equal(siteDown.site.actualCount, null);
+  assert.equal(siteDown.site.electricFirst, null);
   assert.doesNotMatch(JSON.stringify([appDown, siteDown]), /PRIVATE_ACCESS_TOKEN/);
 });
 

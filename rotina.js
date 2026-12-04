@@ -226,6 +226,8 @@
     alerts.push(publicationAttention('Story', stories), publicationAttention('Fotografia', photos));
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
     if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
+    if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
+    if (destinations?.app === 'available' && destinations.appOrder !== 'verified') alerts.push('App iPhone · ' + (destinations.appOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (!catalog || catalog.ok === false) alerts.push('Catálogo WhatsApp por consultar');
     else if (!catalog.active && diagnostic?.status === 'images_pending') alerts.push('Catálogo WhatsApp · fotografias por confirmar');
     else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true)
@@ -539,6 +541,7 @@
   }
   function clearChannelSync() {
     for (const id of ['siteSyncBadge', 'appSyncBadge']) badge(id, 'Por consultar');
+    for (const id of ['siteOrderBadge', 'appOrderBadge']) badge(id, 'Ordem por consultar');
     for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) text(id, '—');
     for (const id of ['siteSyncSummary', 'siteSyncTime', 'appSyncSummary', 'appSyncTime']) text(id, '');
     $('siteSyncPanel').open = false; $('appSyncPanel').open = false;
@@ -561,7 +564,7 @@
     badge('appSyncBadge', appStatus === 'available' ? 'Catálogo disponível para a app' : appStatus === 'stale' ? 'Stock por atualizar' : 'Catálogo por confirmar',
       appStatus === 'available' ? 'good' : appStatus === 'stale' ? 'pending' : 'error');
     text('appSyncCount', appCounts ? count(app.total) : '—'); text('appElectricCount', appCounts ? count(app.electric) : '—'); text('appHybridCount', appCounts ? count(app.hybrid) : '—');
-    text('appSyncSummary', appStatus === 'available' ? 'O catálogo atualizado está disponível para a app da App Store, com os 100% elétricos em primeiro lugar.'
+    text('appSyncSummary', appStatus === 'available' ? 'O catálogo atualizado está disponível para a app da App Store.'
       : appStatus === 'stale' ? 'O catálogo está disponível, mas a última atualização do stock precisa de ser confirmada.'
       : 'Não foi possível confirmar o catálogo disponível para a app. Volta a verificar o estado.');
     const times = (result, reference = 'Stock atualizado em ') => [validTime(result?.updatedAt) ? reference + date(result.updatedAt) + '.' : '',
@@ -576,7 +579,15 @@
       : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
       : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.');
     text('siteSyncTime', times(site, 'Dados do site atualizados em '));
-    return { app: appStatus, site: siteStatus };
+    const showOrder = (id, value, evidence) => {
+      const state = evidence && value === true ? 'verified' : evidence && value === false ? 'mismatch' : 'unverified';
+      badge(id, state === 'verified' ? '100% elétricos primeiro' : state === 'mismatch' ? 'Ordem a corrigir' : 'Ordem por confirmar',
+        state === 'verified' ? 'good' : state === 'mismatch' ? 'error' : 'pending');
+      return state;
+    };
+    const appOrder = showOrder('appOrderBadge', app?.electricFirst, appEvidence && appStatus === 'available');
+    const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && ['synced', 'mismatch'].includes(siteStatus));
+    return { app: appStatus, site: siteStatus, appOrder, siteOrder };
   }
   function refresh() {
     if (!authenticated) return;

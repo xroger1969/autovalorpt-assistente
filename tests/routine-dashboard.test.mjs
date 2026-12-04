@@ -8,9 +8,9 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon'
 const startedAt = `${today()}T08:00:00Z`;
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const synchronizedDestinations = () => ({ ok: true, checkedAt: startedAt,
-  app: { status: 'available', checkedAt: startedAt, updatedAt: startedAt, total: 36, electric: 7, hybrid: 29, revision: 'a'.repeat(64), deviceConfirmed: false },
+  app: { status: 'available', checkedAt: startedAt, updatedAt: startedAt, total: 36, electric: 7, hybrid: 29, revision: 'a'.repeat(64), deviceConfirmed: false, electricFirst: true },
   site: { status: 'synced', url: 'https://eletrigo.pt', checkedAt: startedAt, updatedAt: startedAt,
-    sourceCount: 36, actualCount: 36, matchedCount: 36, missingCount: 0, extraCount: 0, changedCount: 0 }
+    sourceCount: 36, actualCount: 36, matchedCount: 36, missingCount: 0, extraCount: 0, changedCount: 0, electricFirst: true }
 });
 
 async function dashboard(options = {}) {
@@ -677,7 +677,7 @@ function selectionDashboard(review, submit, options = {}) {
   return make.then(app => ({ ...app, posts }));
 }
 function candidate(id, source, fields = {}) {
-  return { id, title: 'Renault ZOE', sources: [source], price: '12990.00 EUR', year: 2021, mileage: 48200,
+  return { id, title: 'Renault ZOE', sources: [source], fuel: 'Elétrico', fuelPriority: 0, price: '12990.00 EUR', year: 2021, mileage: 48200,
     link: 'https://www.standvirtual.com/carros/anuncio/' + id, duplicateIds: [], possibleDuplicateIds: [], ...fields };
 }
 test('stock decision shows both accounts, prevents choosing confirmed duplicates twice and posts only on confirmation', async () => {
@@ -687,10 +687,12 @@ test('stock decision shows both accounts, prevents choosing confirmed duplicates
   assert.match(app.get('stockPickStatus').textContent,/2 anúncios.*inclui 1 viatura/);
   assert.equal(app.get('stockPickActions').hidden,false);
   app.get('stockPickChoose').handlers.click();
-  const [first, second] = app.get('stockPickRows').children;
-  assert.equal(first.children[0].textContent,'Samucar');
-  assert.equal(second.children[0].textContent,'AutoValorPT');
-  const a = first.children[1].children[0].children[0], b = second.children[1].children[0].children[0];
+  const [group] = app.get('stockPickRows').children;
+  assert.equal(group.children[0].textContent,'100% elétricos');
+  const [, first, second] = group.children;
+  assert.match(first.children[0].children[1].children[1].textContent,/Samucar/);
+  assert.match(second.children[0].children[1].children[1].textContent,/AutoValorPT/);
+  const a = first.children[0].children[0], b = second.children[0].children[0];
   assert.equal(a.checked,false); assert.equal(b.checked,false);
   a.checked=true; a.handlers.change();
   b.checked=true; b.handlers.change();
@@ -699,6 +701,22 @@ test('stock decision shows both accounts, prevents choosing confirmed duplicates
   await Promise.all([app.get('stockPickSave').handlers.click(),app.get('stockPickSave').handlers.click()]);
   assert.deepEqual(app.posts,[{revision:'revision-a',mode:'choose',selectedIds:['B']}]);
   assert.match(app.get('stockPickResult').textContent,/Meta está a processar/);
+});
+
+test('stock selection keeps all electrics above hybrids even when both accounts contain both fuels', async () => {
+  const review = { revision: 'fuel-groups', defaultIds: ['A', 'B', 'C', 'D'], pending: [
+    candidate('A', 'samucar', { fuel: 'Híbrido-Gasolina', fuelPriority: 1 }),
+    candidate('B', 'samucar'),
+    candidate('C', 'autovalorpt', { fuel: 'Gasolina / Elétrico', fuelPriority: 1 }),
+    candidate('D', 'autovalorpt'),
+  ] };
+  const app = await selectionDashboard(review);
+  app.get('stockPickChoose').handlers.click();
+  const groups = app.get('stockPickRows').children;
+  assert.deepEqual(groups.map(group => group.children[0].textContent), ['100% elétricos', 'Híbridos']);
+  assert.deepEqual(groups.map(group => group.children.slice(1).map(row => row.children[1].href.split('/').at(-1))),
+    [['B', 'D'], ['A', 'C']]);
+  assert.equal(app.posts.length, 0);
 });
 
 test('sync all requires seeing a possible cross-account match, and matches an already-approved listing by name', async () => {
@@ -757,6 +775,10 @@ test('site and App Store results expose verified stock separately from installed
   assert.equal(app.get('appSyncCount').textContent, '36');
   assert.equal(app.get('appElectricCount').textContent, '7');
   assert.equal(app.get('appHybridCount').textContent, '29');
+  for (const id of ['siteOrderBadge', 'appOrderBadge']) {
+    assert.equal(app.get(id).textContent, '100% elétricos primeiro');
+    assert.equal(app.get(id).className, 'badge good');
+  }
   assert.doesNotMatch(app.get('appSyncSummary').textContent, /iPhones? sincronizado|instalações? atualizada/i);
   assert.match(app.get('appSyncTime').textContent, /Stock atualizado em.*Verificação de/);
   assert.equal(app.calls.filter(call => call.endpoint.includes('integration=channel-sync')).length, 1);
@@ -765,6 +787,29 @@ test('site and App Store results expose verified stock separately from installed
   assert.match(html, /id="siteSyncPanel"/);
   assert.match(html, /id="appSyncPanel"/);
   assert.match(html, /cada iPhone faz a sua própria atualização/);
+  assert.match(html, /badge pending">Ordem no WhatsApp por confirmar/);
+  assert.match(html, /atualizações automáticas e manuais/);
+});
+
+test('matching counts cannot imply electric-first ordering and malformed order evidence stays unconfirmed', async () => {
+  const destinations = synchronizedDestinations();
+  destinations.app.electricFirst = false;
+  destinations.site.electricFirst = false;
+  const app = await dashboard({ destinations });
+  for (const id of ['siteOrderBadge', 'appOrderBadge']) {
+    assert.equal(app.get(id).textContent, 'Ordem a corrigir');
+    assert.equal(app.get(id).className, 'badge error');
+  }
+  assert.match(app.get('checkStatus').textContent, /Site EletriGO · ordem a corrigir/);
+  assert.match(app.get('checkStatus').textContent, /App iPhone · ordem a corrigir/);
+  assert.doesNotMatch(app.get('appSyncSummary').textContent, /elétricos em primeiro/);
+  destinations.app.electricFirst = 'true';
+  delete destinations.site.electricFirst;
+  await app.get('refreshButton').handlers.click();
+  for (const id of ['siteOrderBadge', 'appOrderBadge']) {
+    assert.equal(app.get(id).textContent, 'Ordem por confirmar');
+    assert.equal(app.get(id).className, 'badge pending');
+  }
 });
 
 test('site discrepancies remain visible alongside a healthy app and are included in verify-all', async () => {
@@ -812,6 +857,7 @@ test('destination read failures replace prior success while other channel result
   for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) assert.equal(app.get(id).textContent, '—');
   assert.equal(app.get('appSyncTime').textContent, '');
   assert.equal(app.get('siteSyncTime').textContent, '');
+  for (const id of ['siteOrderBadge', 'appOrderBadge']) assert.equal(app.get(id).textContent, 'Ordem por confirmar');
   assert.match(app.get('dashboardStatus').textContent, /Alguns registos/);
   assert.equal(app.get('dashboardView').hidden, false);
   assert.notEqual(app.get('catalogBadge').textContent, 'Por consultar');
@@ -826,6 +872,7 @@ test('destination authorization loss clears app and site status and closes priva
   await app.get('refreshButton').handlers.click();
   assert.equal(app.get('dashboardView').hidden, true);
   for (const id of ['siteSyncBadge', 'appSyncBadge']) assert.equal(app.get(id).textContent, 'Por consultar');
+  for (const id of ['siteOrderBadge', 'appOrderBadge']) assert.equal(app.get(id).textContent, 'Ordem por consultar');
   for (const id of ['siteSyncPanel', 'appSyncPanel']) assert.equal(app.get(id).open, false);
   for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) assert.equal(app.get(id).textContent, '—');
   for (const id of ['siteSyncSummary', 'siteSyncTime', 'appSyncSummary', 'appSyncTime']) assert.equal(app.get(id).textContent, '');

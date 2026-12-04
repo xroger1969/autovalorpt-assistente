@@ -136,6 +136,17 @@ export function fuelCategory(fuel) {
   return 'other';
 }
 
+export function fuelPriority(fuel) {
+  const category = fuelCategory(fuel);
+  return category === 'electric' ? 0 : category === 'hybrid' ? 1 : 2;
+}
+
+// Presentation order only: keep every row and preserve its previous order
+// within each fuel group unless the caller supplies a secondary comparison.
+export function sortElectricFirst(items, compare = () => 0) {
+  return [...items].sort((a, b) => fuelPriority(a.fuel) - fuelPriority(b.fuel) || compare(a, b));
+}
+
 export function isElectrifiedVehicle({ fuel }) {
   const category = fuelCategory(fuel);
   return category === 'electric' || category === 'hybrid';
@@ -166,8 +177,7 @@ export function filterVehicles(items, {
     'mileage-asc': (a, b) => (a.mileage ?? Infinity) - (b.mileage ?? Infinity),
     title: compareTitle,
   }[sort] || ((a, b) => a.price - b.price);
-  return filtered.sort((a, b) => Number(fuelCategory(b.fuel) === 'electric') - Number(fuelCategory(a.fuel) === 'electric')
-    || by(a, b) || compareTitle(a, b));
+  return sortElectricFirst(filtered, (a, b) => by(a, b) || compareTitle(a, b));
 }
 
 function cleanFavoriteIds(ids) {

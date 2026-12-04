@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FAVORITES_KEY, normalizeInventory, fuelCategory, filterVehicles,
+  FAVORITES_KEY, normalizeInventory, fuelCategory, fuelPriority, sortElectricFirst, filterVehicles,
   readFavoriteIds, saveFavoriteIds, formatPrice, formatMileage, vehicleShareUrl, whatsappUrl,
 } from '../app/catalogue-core.js';
 
@@ -142,6 +142,24 @@ test('saved mixed stock cannot reintroduce combustion-only cars through search o
   assert.deepEqual(saved.items.map(v => v.id), [vehicle().id, hybrid.id]);
   assert.deepEqual(filterVehicles(saved.items, { favoritesOnly: true, favoriteIds: [diesel.id, petrol.id] }), []);
   assert.deepEqual(filterVehicles(saved.items, { query: petrol.id }), []);
+});
+
+test('shared stock priority keeps all rows, uses fuel alone and preserves order within each group', () => {
+  const rows = [
+    { id: 'hybrid-first', fuel: 'Gasolina / Elétrico', title: 'Modelo Electric', source: 'Standvirtual' },
+    { id: 'unknown', fuel: '', title: 'Tesla', source: 'Standvirtual' },
+    { id: 'electric-first', fuel: '100% elétrico', source: 'Samucar' },
+    { id: 'diesel', fuel: 'Gasóleo' },
+    { id: 'hybrid-second', fuel: 'PHEV' },
+    { id: 'electric-second', fuel: 'BEV', source: 'Standvirtual' },
+  ];
+  const original = rows.slice();
+  assert.deepEqual(sortElectricFirst(rows).map(row => row.id),
+    ['electric-first', 'electric-second', 'hybrid-first', 'hybrid-second', 'unknown', 'diesel']);
+  assert.deepEqual(rows, original);
+  for (const fuel of ['Elétrico', '100% eléctrico', 'BEV']) assert.equal(fuelPriority(fuel), 0);
+  for (const fuel of ['PHEV', 'MHEV', 'Elétrico / Gasolina']) assert.equal(fuelPriority(fuel), 1);
+  for (const fuel of ['', null, 'Gasolina', 'Gasóleo']) assert.equal(fuelPriority(fuel), 2);
 });
 
 test('search, price, brand, fuel and favourites combine without modifying the source order', () => {
