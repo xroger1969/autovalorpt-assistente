@@ -89,6 +89,8 @@ test('catalogue worker never intercepts private routes, API calls, external phot
   const worker = runtime();
   for (const url of [
     '/api/stock?integration=catalogue-app', '/api/stock?integration=catalogue-app&version=2',
+    '/api/stock?integration=catalogue-app&version=3', '/api/admin-session', '/stock-editar.html?id=ID8Q1n7N',
+    '/api/stock?integration=stock-edit-image&id=ID8Q1n7N&photo=' + 'a'.repeat(64),
     '/api/stock?integration=morning-flow&action=start',
     '/stock-rapido.html', '/catalogo.html', '/OneSignalSDKWorker.js', '/app/private.json',
     'https://ireland.apollo.olxcdn.com/v1/files/photo/image',
@@ -105,7 +107,7 @@ test('catalogue worker never intercepts private routes, API calls, external phot
 test('offline navigation keeps a vehicle link while serving one complete version of the shell', async () => {
   const worker = runtime();
   await worker.lifecycle('install');
-  assert.equal(worker.cacheStores.get(CACHE).size, 8);
+  assert.equal(worker.cacheStores.get(CACHE).size, 9);
   assert.ok(worker.requests.every(request => request.credentials === 'omit' && request.redirect === 'error'));
   worker.fetchWith(() => { throw new Error('offline'); });
   for (const id of ['ID8Q1pLS', 'SAM6243a1e3ab754fd58d97ef5e9d5adc79']) {

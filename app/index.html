@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0B2030">
   <meta name="description" content="Descubra as viaturas AutoValorPT. Consulte preços, guarde os seus favoritos e fale connosco por WhatsApp.">
-  <meta name="autovalor-app-build" content="20261129-3">
+  <meta name="autovalor-app-build" content="20261204-1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="AutoValorPT">
@@ -15,9 +15,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/app/icons/app-192.png">
   <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
   <link rel="canonical" href="https://autovalorpt-assistente.vercel.app/app/index.html">
-  <link rel="stylesheet" href="/app/styles.css?v=20261129-3">
+  <link rel="stylesheet" href="/app/styles.css?v=20261204-1">
   <title>AutoValorPT · O seu próximo carro</title>
-  <script type="module" src="/app/catalogue.js?v=20261129-3"></script>
+  <script type="module" src="/app/catalogue.js?v=20261204-1"></script>
 </head>
 <body>
   <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -43,7 +43,7 @@
       <nav class="bottom-nav" aria-label="Navegação principal">
         <button type="button" class="nav-item active" data-view="stock" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span>Viaturas</span></button>
         <button type="button" class="nav-item" data-view="favorites"><span class="nav-icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span id="favorite-count" class="favorite-count" hidden>0</span></span><span>Favoritos</span></button>
-        <button type="button" class="nav-item" data-view="contact"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Contacto</span></button>
+        <button type="button" class="nav-item" data-view="contact"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Mais</span></button>
       </nav>
       <button class="header-install install-trigger" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Instalar app</span></button>
     </div>
@@ -71,10 +71,11 @@
         <div class="results-meta"><p id="results-count" role="status" aria-live="polite">A carregar as viaturas…</p><p id="updated-at"></p></div>
         <div id="vehicle-grid" class="vehicle-grid" aria-busy="true"></div>
         <section id="empty-state" class="empty-state" hidden aria-labelledby="empty-title"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><h3 id="empty-title">Ainda não há resultados</h3><p id="empty-description"></p><button id="empty-action" class="button button-dark" type="button">Limpar filtros</button></section>
-        <p class="availability-note" id="availability-note" hidden>Preços e disponibilidade sujeitos a confirmação. As fotografias são as dos anúncios originais.</p>
+        <p class="availability-note" id="availability-note" hidden>Preços e disponibilidade sujeitos a confirmação. Consulte as fotografias na ficha da viatura.</p>
         <aside class="install-card" id="install-card"><div class="mini-app-icon" aria-hidden="true">AV</div><div><h3>O seu catálogo, sempre à mão.</h3><p>Adicione a AutoValorPT ao ecrã do telemóvel.</p></div><button class="install-trigger text-button" type="button">Instalar <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></aside>
       </section>
       <section id="contact" class="contact-section" hidden aria-labelledby="contact-title">
+        <div class="management-card"><p class="eyebrow">ÁREA DE GESTÃO</p><h2>Gerir o meu stock</h2><p>Edite preços, quilómetros, descrição, fotografias e disponibilidade com o seu acesso privado.</p><a class="button button-dark" href="/stock-editar.html">Abrir área de gestão <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
         <p class="eyebrow">ESTAMOS POR PERTO</p><h1 id="contact-title">Encontrou uma viatura<br>de que gosta?</h1><p class="contact-intro">Peça mais informações ou combine uma visita. Falamos consigo pelo WhatsApp.</p>
         <a id="contact-whatsapp" class="button button-whatsapp" href="https://wa.me/351965637736" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Falar com a AutoValorPT</a>
         <p class="contact-number">+351 965 637 736</p>
@@ -105,7 +106,10 @@
         </div>
         <div id="detail-thumbnails" class="photo-thumbnails" role="group" aria-label="Escolher fotografia" hidden></div>
       </section>
-      <div class="detail-content"><div class="detail-title-row"><div><p id="detail-brand" class="eyebrow"></p><h2 id="vehicle-title"></h2></div><button type="button" id="detail-favorite" class="icon-button favorite-button" aria-label="Guardar nos favoritos" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg></button></div><p id="detail-price" class="detail-price"></p><dl id="detail-specs" class="detail-specs"></dl><p id="detail-note" class="detail-note">Fotografias originais do anúncio.</p><a id="detail-source" class="text-button source-link" target="_blank" rel="noopener noreferrer">Ver anúncio original <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><label id="share-fallback" class="share-fallback" hidden>Copie esta ligação<input id="share-url" type="text" readonly></label><p class="detail-disclaimer">Confirme o preço e a disponibilidade connosco antes de se deslocar.</p></div>
+      <div class="detail-content"><div class="detail-title-row"><div><p id="detail-brand" class="eyebrow"></p><h2 id="vehicle-title"></h2></div><button type="button" id="detail-favorite" class="icon-button favorite-button" aria-label="Guardar nos favoritos" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg></button></div><p id="detail-price" class="detail-price"></p><dl id="detail-specs" class="detail-specs"></dl>
+        <section id="detail-description-section" class="detail-description-section" hidden><h3>Descrição</h3><p id="detail-description" class="detail-description"></p></section>
+        <a id="detail-edit" class="button button-light detail-edit" hidden>Editar viatura</a>
+        <p id="detail-note" class="detail-note">Fotografias da viatura.</p><a id="detail-source" class="text-button source-link" target="_blank" rel="noopener noreferrer">Ver anúncio original <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><label id="share-fallback" class="share-fallback" hidden>Copie esta ligação<input id="share-url" type="text" readonly></label><p class="detail-disclaimer">Confirme o preço e a disponibilidade connosco antes de se deslocar.</p></div>
     </div>
     <div id="unavailable-vehicle" class="empty-state" hidden><h2>Esta viatura já não está no catálogo.</h2><p>Consulte o stock atual para descobrir outras opções.</p><button type="button" class="button button-dark" data-close="vehicle-dialog">Ver outras viaturas</button></div>
     <div id="detail-actions" class="detail-actions"><a id="detail-whatsapp" class="button button-whatsapp" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Pedir informações por WhatsApp</a></div>

@@ -39,6 +39,49 @@ function galleryAudit(galleries = [[originalImages[0].replace('/image', '-interi
 }
 const galleryProducts = audit => imageProducts(audit).map(item => ({ ...item, additional_image_urls: [...audit.expectedAdditionalImages[item.retailer_id]] }));
 
+function textAudit() {
+  const audit = galleryAudit();
+  audit.items = audit.items.map((item, index) => ({ ...item, title: `Modelo ${index} | 2022 | 40 000 km`, description: `Descrição manual ${index}.` }));
+  audit.expectedText = Object.fromEntries(audit.items.map(item => [item.id, { name: item.title, description: item.description }]));
+  audit.textRevision = createHash('sha256').update(JSON.stringify(Object.entries(audit.expectedText).sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
+  return audit;
+}
+
+test('description-only and mileage-title changes request an immediate import and require text readback', async () => {
+  for (const field of ['name', 'description']) {
+    const audit = textAudit();
+    const products = galleryProducts(audit).map(item => ({ ...item, ...audit.expectedText[item.retailer_id] }));
+    products[0][field] = 'Texto antigo';
+    const f = fixture({ auditSource: async () => structuredClone(audit), remote: { products } });
+    const check = await f.service.check();
+    assert.equal(check.status, 'catalog_mismatch'); assert.equal(check.catalogConfirmed, false);
+    assert.deepEqual(check.priceMismatchIds, []); assert.deepEqual(check.imageMismatchIds, []);
+    assert.deepEqual(check.textMismatchIds, [items[0].id]);
+    assert.equal((await f.service.run()).status, 'import_requested'); assert.equal(f.posts().length, 1);
+    assert.equal((await f.service.run()).status, 'import_pending'); assert.equal(f.posts().length, 1);
+    Object.assign(f.remote.uploads[0], { end_time: new Date(TIME + 1000).toISOString(), error_count: 0, num_invalid_items: 0 });
+    Object.assign(products[0], audit.expectedText[items[0].id]);
+    const confirmed = await f.service.check();
+    assert.equal(confirmed.status, 'catalog_matches'); assert.equal(confirmed.textVerified, true);
+    assert.equal(confirmed.catalogConfirmed, true); assert.equal(confirmed.catalogDataConfirmed, true);
+  }
+});
+
+test('unreadable text is not a successful sync and a changed text revision prevents a stale import', async () => {
+  const audit = textAudit();
+  const products = galleryProducts(audit).map(item => ({ ...item, ...audit.expectedText[item.retailer_id] }));
+  delete products[0].description;
+  const missing = fixture({ auditSource: async () => structuredClone(audit), remote: { products } });
+  assert.equal((await missing.service.run()).reason, 'product_text_unverified');
+  assert.equal(missing.posts().length, 0);
+  const changed = textAudit(); changed.items[0].description = 'Outra edição'; changed.expectedText[items[0].id].description = 'Outra edição';
+  delete changed.textRevision;
+  products[0].description = 'Descrição antiga';
+  let reads = 0;
+  const f = fixture({ auditSource: async () => structuredClone(reads++ ? changed : audit), remote: { products } });
+  assert.equal((await f.service.run()).status, 'source_changed'); assert.equal(f.posts().length, 0);
+});
+
 test('Meta checks Samucar IDs, the pinned XML and every original photo before confirming WhatsApp approval', async () => {
   const id = 'SAM00000000000000000000000000123456';
   const image = 'https://www.samucar.pt/api/images/migrated/123456/0.jpg';

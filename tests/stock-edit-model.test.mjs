@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId } from '../stock-edit-model.js';
+
+const id = 'ID8Q1n7N';
+const first = 'https://ireland.apollo.olxcdn.com/v1/files/original-one/image';
+const second = 'https://ireland.apollo.olxcdn.com/v1/files/original-two/image';
+const revision = 'a'.repeat(64);
+function item(overrides = {}) {
+  const source = { id, title: 'Peugeot e-2008 50 kWh Active Pack', brand: 'Peugeot', year: 2021,
+    price: 17490, mileage: 119980, fuel: 'Elétrico', image: first, images: [first, second], description: 'Texto recebido da origem.' };
+  return { id, source, effective: { ...source, availability: 'available', ...overrides }, overrides: { ...overrides } };
+}
+
+test('editing one field preserves existing owner choices without resubmitting stale values', () => {
+  let draft = createEditDraft(item({ description: 'Descrição já revista.', images: [second, first] }));
+  draft = changeDraft(draft, 'price', 16990);
+  assert.deepEqual(stockEditPayload(draft, revision), { action: 'save', id, revision, changes: { price: 16990 } });
+  assert.equal(draft.values.description, 'Descrição já revista.');
+  assert.deepEqual(draft.values.images, [second, first]);
+  assert.equal(draft.item.source.price, 17490);
+});
+
+test('resetting a field sends explicit null and returns the current source rather than an old manual value', () => {
+  let draft = createEditDraft(item({ price: 16500, mileage: 120000 }));
+  draft = changeDraft(draft, 'price', null);
+  assert.equal(draft.values.price, 17490);
+  assert.equal(draftFieldIsManual(draft, 'price'), false);
+  assert.equal(draftFieldIsManual(draft, 'mileage'), true);
+  assert.deepEqual(stockEditPayload(draft, revision).changes, { price: null });
+});
+
+test('intentionally empty description and reset to the source remain different operations', () => {
+  const empty = changeDraft(createEditDraft(item()), 'description', '');
+  assert.equal(stockEditPayload(empty, revision).changes.description, '');
+  assert.equal(draftFieldIsManual(empty, 'description'), true);
+  const reset = changeDraft(empty, 'description', null);
+  assert.equal(reset.values.description, 'Texto recebido da origem.');
+  assert.equal(stockEditPayload(reset, revision).changes.description, null);
+});
+
+test('a manually hidden car can be restored without changing its identity or photos', () => {
+  const value = item({ availability: 'hidden' });
+  let draft = createEditDraft(value);
+  draft = changeDraft(draft, 'availability', null);
+  assert.equal(draft.values.availability, 'available');
+  assert.equal(stockEditPayload(draft, revision).id, id);
+  assert.deepEqual(draft.values.images, value.source.images);
+  assert.equal(value.effective.availability, 'hidden');
+});
+
+test('reordering and restoring photographs does not mutate the source gallery', () => {
+  const value = item();
+  let draft = moveDraftPhoto(createEditDraft(value), 1, -1);
+  assert.deepEqual(draft.values.images, [second, first]);
+  assert.deepEqual(value.source.images, [first, second]);
+  assert.deepEqual(stockEditPayload(draft, revision).changes.images, [second, first]);
+  draft = changeDraft(draft, 'images', null);
+  assert.deepEqual(draft.values.images, [first, second]);
+  assert.equal(stockEditPayload(draft, revision).changes.images, null);
+});
+
+test('invalid input cannot be converted into a save request', () => {
+  const invalid = [['price', 0], ['price', 10000000], ['price', 1.111], ['price', NaN], ['mileage', -1],
+    ['mileage', 100.5], ['description', '<script>wrong</script>'], ['description', 'a'.repeat(4001)],
+    ['availability', 'arbitrary'], ['images', []], ['images', [first, first]]];
+  for (const [field, value] of invalid) {
+    const draft = changeDraft(createEditDraft(item()), field, value);
+    assert.ok(validateEditDraft(draft), `${field} should fail`);
+    assert.throws(() => stockEditPayload(draft, revision));
+  }
+});
+
+test('zero kilometres and a deliberate same-price override are preserved', () => {
+  let draft = createEditDraft(item());
+  draft = changeDraft(draft, 'mileage', 0);
+  draft = changeDraft(draft, 'price', 17490);
+  assert.deepEqual(stockEditPayload(draft, revision).changes, { mileage: 0, price: 17490 });
+  assert.equal(draftFieldIsManual(draft, 'price'), true);
+});
+
+test('both source IDs are accepted and identity/source fields cannot be changed through the draft', () => {
+  assert.equal(validStockId(id), true);
+  assert.equal(validStockId('SAM00000000000000000000001181397705'), true);
+  assert.equal(validStockId('../ID8Q1n7N'), false);
+  assert.throws(() => changeDraft(createEditDraft(item()), 'id', 'ID8Q1qR4'));
+  assert.throws(() => changeDraft(createEditDraft(item()), 'url', 'https://example.com'));
+  assert.throws(() => stockEditPayload(createEditDraft(item()), 'stale-or-invalid'));
+});
+
+test('a vehicle without source mileage can receive a description without inventing kilometres', () => {
+  const value = item(); value.source.mileage = null; value.effective.mileage = null;
+  let draft = changeDraft(createEditDraft(value), 'description', 'Equipamento revisto.');
+  assert.deepEqual(stockEditPayload(draft, revision).changes, { description: 'Equipamento revisto.' });
+  assert.equal(draft.values.mileage, null);
+  draft = changeDraft(draft, 'mileage', 100);
+  draft = changeDraft(draft, 'mileage', null);
+  assert.equal(stockEditPayload(draft, revision).changes.mileage, null);
+  assert.equal(draft.values.mileage, null);
+});
+
+test('description normalization and rejected control characters match the server contract', () => {
+  const draft = changeDraft(createEditDraft(item()), 'description', '  Primeira linha.\r\nSegunda linha.  ');
+  assert.equal(stockEditPayload(draft, revision).changes.description, 'Primeira linha.\nSegunda linha.');
+  for (const control of ['\t', '\r', '\u007f']) assert.throws(() => stockEditPayload(changeDraft(createEditDraft(item()), 'description', `Texto${control}seguinte`), revision));
+});

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createSamucarStockCache } from '../lib/samucar-stock-cache.js';
 import { createMorningFlowHandler } from '../lib/morning-flow-handler.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
+import { createStockOwnerEdits, STOCK_OWNER_EDITS_PATH } from '../lib/stock-owner-edits.js';
 
 const ORIGIN = 'https://autovalorpt-assistente.vercel.app';
 const image = 'https://www.samucar.pt/api/images/migrated/421045219/1.jpg';
@@ -11,6 +12,26 @@ const vehicle = {
   year: 2017, mileage: 170000, price: 35990, fuel: 'Híbrido-Gasolina',
   image, images: [image], url: 'https://www.samucar.pt/viaturas/porsche-cayenne-s-e-hybrid-045219',
 };
+
+test('manual and cached Samucar refreshes retain edits until a confirmed source withdrawal', async () => {
+  const blob = memoryBlob(); const options = { env: { VERCEL_ENV: 'production' }, storage: blob.storage };
+  let live = [vehicle];
+  const cache = createSamucarStockCache({ ...options, readSource: async () => live });
+  const edits = createStockOwnerEdits(options);
+  await cache.refresh();
+  const review = await edits.review([vehicle]);
+  await edits.save([vehicle], { action: 'save', id: vehicle.id, revision: review.revision, changes: { price: 34900, availability: 'hidden' } });
+  await cache.refresh();
+  live = [{ ...vehicle, price: 35700 }];
+  await cache.refresh({ force: true });
+  assert.equal((await edits.review((await cache.latest()).items)).items[0].effective.price, 34900);
+  live = [];
+  await cache.refresh({ force: true });
+  assert.equal(JSON.parse(blob.records.get(STOCK_OWNER_EDITS_PATH).text).entries[vehicle.id], undefined);
+  live = [vehicle];
+  await cache.refresh({ force: true });
+  assert.equal((await edits.project((await cache.latest()).items)).items[0].price, vehicle.price);
+});
 
 test('a valid refresh writes a private snapshot, with a single bounded refresh per minute', async () => {
   const blob = memoryBlob();

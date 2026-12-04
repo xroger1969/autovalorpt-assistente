@@ -12,6 +12,14 @@ dialog{color:var(--navy);background:var(--paper);border:0;padding:0;box-shadow:0
 @media(max-width:360px){.brand{font-size:20px}.header-inner{padding-inline:16px}.hero-inner{padding-inline:18px}.hero h1{font-size:32px}.hero-origin{margin-left:0;flex-basis:100%;margin-top:6px}.content-wrap{padding-inline:16px}.fuel-filters{margin-right:-16px;padding-right:16px}.filter-button{padding-inline:10px}.filter-button>span:not(.filter-count){display:none}.card-title{font-size:19px}.card-price{font-size:23px}.install-card .text-button{margin-left:49px}.detail-specs dd{font-size:11px}.detail-title-row h2{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+.management-card{padding:24px;margin:0 0 32px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left}
+.management-card h2{margin:8px 0;font-size:23px}
+.management-card p:not(.eyebrow){margin:0 0 18px;font-size:14px;line-height:1.6;color:var(--muted)}
+.detail-description-section{margin:20px 0}
+.detail-description-section h3{margin:0 0 8px;font-size:17px}
+.detail-description{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7;color:var(--navy)}
+.detail-edit{margin:8px 0 16px}
+
 /* Original-photo gallery. Both photo surfaces keep a fixed frame while an
    image loads, fails, or has a different aspect ratio. */
 .detail-gallery{min-width:0}

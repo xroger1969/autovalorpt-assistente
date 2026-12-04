@@ -10,7 +10,7 @@ O painel continua acessível em `/stock-rapido.html`, através da rewrite para `
 
 ## Atualização do catálogo
 
-O modo público `GET /api/stock?integration=catalogue-app` lê a última cópia válida das contas Standvirtual Samucar e AutoValorPT, também usada pelo WhatsApp/Meta. As versões atualizadas da app pedem `&version=2` e incluem os híbridos disponíveis no site da Samucar. O XML do catálogo do WhatsApp reúne a mesma seleção pela mesma ordem. A aplicação abre as fotografias originais diretamente nos respetivos sites.
+O modo público `GET /api/stock?integration=catalogue-app` lê a última cópia válida das contas Standvirtual Samucar e AutoValorPT, também usada pelo WhatsApp/Meta. A PWA atualizada pede `&version=3`: inclui os híbridos disponíveis no site da Samucar, a descrição opcional e as fotografias escolhidas pelo proprietário. O XML do catálogo do WhatsApp reúne a mesma seleção pela mesma ordem. A aplicação abre as fotografias originais diretamente nos respetivos sites e as fotografias adicionadas no editor através do endpoint público controlado pelo servidor AutoValorPT.
 
 A rotina das 08h00 e o botão **Atualizar tudo** consultam a lista pública da Samucar. A integração guarda os dados e os endereços das fotografias. Se a leitura falhar, conserva a última lista válida. Uma atualização administrativa isolada pode usar `POST /api/stock?integration=morning-flow&action=refresh-samucar`.
 
@@ -25,6 +25,16 @@ A consulta pública não inicia uma sincronização, não publica em redes socia
 A app consulta a fonte ao abrir, ao regressar ao primeiro plano, de 60 em 60 segundos enquanto está visível e através da atualização manual. Se a ligação falhar, a última cópia local pode continuar visível, claramente identificada como informação guardada. Essa cópia não constitui confirmação atual de disponibilidade ou preço. A recuperação da ligação volta a consultar o stock.
 
 Os filtros são **Todos**, **Elétricos** e **Híbridos**. Em **Todos**, os elétricos aparecem primeiro. Cada capa preenche uma moldura horizontal de proporção 3:2, e a ficha permite ver a fotografia completa. Os favoritos são guardados apenas no navegador/dispositivo; não criam uma conta de cliente nem sincronizam entre dispositivos. O contacto atual da AutoValorPT nesta app é `+351 965 637 736`. Abrir uma ligação WhatsApp prepara a mensagem; o visitante confirma o envio no WhatsApp.
+
+## Edição pelo proprietário
+
+**Mais → Gerir o meu stock** abre `/stock-editar.html`. Este editor exige a sessão administrativa existente e permite gerir preço, quilómetros, descrição, fotografias e disponibilidade. A ligação não contém códigos de acesso ou tokens. Uma sessão válida não é criada por abrir a ligação. O botão **Guardar e sincronizar com a app** do editor publica os dados no catálogo; a app consulta essa informação na atualização seguinte.
+
+A PWA consulta `GET /api/admin-session` com os cookies da mesma origem e sem cache. Só uma resposta atual com `ok: true` e `authenticated: true` mostra **Editar viatura** na ficha, com o ID exato. Ao perder a ligação, ocultar a página ou receber um erro, o atalho é ocultado. A consulta é repetida ao regressar à página e de minuto a minuto; uma resposta antiga não pode voltar a ativar o atalho. O editor e a API mantêm a autorização efetiva no servidor. Nenhuma sessão administrativa é guardada no snapshot público.
+
+O cliente v3 aceita descrição em texto simples até 4000 caracteres, conservando os parágrafos. As fotografias do editor têm a forma canónica `https://autovalorpt-assistente.vercel.app/api/stock?integration=stock-edit-image&id=<ID>&photo=<sha256>`, com o ID da própria viatura e um digest hexadecimal minúsculo de 64 caracteres. Outros parâmetros, credenciais, origens, fragmentos ou IDs são rejeitados. A descrição usa `textContent`, sem interpretação de HTML. Os campos privados de auditoria são excluídos da cópia local.
+
+As apps nativas já instaladas que pedem `version=2` recebem preço, quilómetros e disponibilidade atualizados, conservando as fotografias originais compatíveis. O código nativo 1.1.3 instalado não conhece a descrição nem permite URLs das novas fotografias manuais. O suporte v3 e o atalho **Gerir o meu stock** estão preparados numa atualização nativa separada, baseada no commit `a651a312a75fb6bcbd5d9a914348306b6326e87c` de `feat/eletrigo-chat-tawk-20261203`. A publicação web não modifica o binário do iPhone; esta preparação não representa uma build, submissão ou publicação na App Store.
 
 ## Estado no painel
 
@@ -46,4 +56,4 @@ A instalação só conclui quando os ficheiros da versão atual estão disponív
 
 O worker não força a substituição de uma versão em utilização. Uma atualização preparada entra em vigor quando a versão anterior deixa de ter janelas abertas. Na ativação são eliminadas apenas caches com o prefixo `autovalor-catalogue-v1-`; caches de outros componentes permanecem intactas. O HTML de uma versão futura nunca substitui o HTML offline da versão atual, e as URLs com versões diferentes de CSS/JS passam diretamente para a rede.
 
-Ao publicar alterações ao shell, incrementar em conjunto `BUILD` em `sw.js`, a meta `autovalor-app-build`, as referências CSS/JS no HTML e o import de `catalogue-core.js`. A chave de dados do catálogo e os favoritos têm ciclos de vida independentes da cache do shell.
+Ao publicar alterações ao shell, incrementar em conjunto `BUILD` em `sw.js`, a meta `autovalor-app-build`, as referências CSS/JS no HTML e os imports de `catalogue-core.js` e `management-access.js`. O shell desta alteração usa `20261204-1`. O catálogo v3 usa uma nova chave de dados com leitura das cópias v2 e v1; os favoritos mantêm a chave existente. As respostas administrativas e as fotografias do editor nunca entram na cache do service worker.

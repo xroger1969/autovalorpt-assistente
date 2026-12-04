@@ -7,6 +7,8 @@ import { BlobNotFoundError } from '@vercel/blob';
 import { createManualStoryVideos } from '../lib/manual-story-videos.js';
 import { verifyInstagramVideoQuery } from '../lib/instagram-video-access.js';
 import { STOCK_INVENTORIES } from '../lib/stock-inventories.js';
+import { stockOwnerIdentity } from '../lib/stock-owner-edits.js';
+import { stockEditPhotoUrl } from '../lib/stock-edit-photo-url.js';
 
 const env = { VERCEL_ENV: 'production', ADMIN_SESSION_SECRET: 'local-test-only-key-with-32-characters', INSTAGRAM_PUBLIC_BASE_URL: 'https://autovalorpt-assistente.vercel.app' };
 const photo = key => `https://ireland.apollo.olxcdn.com/v1/files/${key}/image`;
@@ -52,6 +54,28 @@ function fixture(options = {}) {
   };
   return { inventories, files, calls, setup, videos: createManualStoryVideos(setup) };
 }
+
+test('manual videos verify the live source then retain owner price, mileage, description and selected photos', async () => {
+  const f = fixture();
+  const original = { id: idA, title: 'Renault ZOE', brand: 'Renault', year: 2020, mileage: 60000, price: 16990,
+    fuel: 'Elétrico', image: photo(idA), images: [photo(idA), photo(idA + '-rear')],
+    url: `https://www.standvirtual.com/carros/anuncio/anuncio-${idA}.html` };
+  const uploaded = stockEditPhotoUrl(idA, 'a'.repeat(64));
+  let current = [{ ...original, price: 15990, mileage: 55000, description: 'Descrição editada para a apresentação.',
+    image: uploaded, images: [uploaded, photo(idA + '-rear')], ownerEdits: { version: 1, identityDigest: stockOwnerIdentity(original),
+      revision: 'b'.repeat(64), fields: ['price', 'mileage', 'description', 'images'] } }];
+  const videos = createManualStoryVideos({ ...f.setup, catalogue: async () => current });
+  assert.equal((await videos.list()).items[0].image, uploaded, 'an upload URL never receives OLX resize suffixes');
+  const preview = await videos.preview(idA);
+  const row = f.calls.render.at(-1);
+  assert.equal(row.price, '15990.00 EUR'); assert.match(row.title, /55 000 km/);
+  assert.equal(row.description, current[0].description);
+  assert.deepEqual(row.image_links, [uploaded, photo(idA + '-rear') + ';s=1440x0']);
+  current[0].price = 15490;
+  await assert.rejects(videos.validate(idA, preview.fingerprint), { code: 'stock_changed_before_publication' });
+  current = [];
+  await assert.rejects(videos.preview(idA), { code: 'story_vehicle_unavailable' });
+});
 
 test('manual selector reads both validated live inventories, exact original facts, no publication or Blob access', async () => {
   const { videos, inventories, calls } = fixture();

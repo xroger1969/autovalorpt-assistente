@@ -1,12 +1,13 @@
 import {
   normalizeInventory, isVehicleId, fuelCategory, filterVehicles, readFavoriteIds,
-  saveFavoriteIds, FAVORITES_KEY, formatPrice, formatMileage, vehicleShareUrl, whatsappUrl,
-} from './catalogue-core.js?v=20261129-3';
+  saveFavoriteIds, FAVORITES_KEY, formatPrice, formatMileage, vehicleShareUrl, whatsappUrl, stockManagementPath,
+} from './catalogue-core.js?v=20261204-1';
+import { createManagementAccess } from './management-access.js?v=20261204-1';
 
 const $ = id => document.getElementById(id);
-const SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v2';
-const LEGACY_SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v1';
-const API = '/api/stock?integration=catalogue-app&version=2';
+const SNAPSHOT_KEY = 'autovalor.catalogue.snapshot.v3';
+const LEGACY_SNAPSHOT_KEYS = ['autovalor.catalogue.snapshot.v2', 'autovalor.catalogue.snapshot.v1'];
+const API = '/api/stock?integration=catalogue-app&version=3';
 const REFRESH_MS = 60_000;
 const DATE = new Intl.DateTimeFormat('pt-PT', {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon',
@@ -14,16 +15,32 @@ const DATE = new Intl.DateTimeFormat('pt-PT', {
 const state = {
   inventory: null, view: 'stock', favorites: new Set(readFavoriteIds()),
   query: '', fuel: 'all', brand: 'all', maxPrice: null, sort: 'price-asc',
-  loading: false, settled: false, confirmed: false, activeId: null, lastAttempt: 0,
+  loading: false, settled: false, confirmed: false, activeId: null, lastAttempt: 0, canManage: false,
 };
 let installPrompt = null;
 let toastTimer;
 const gallery = { id: null, images: [], index: 0, zoomed: false, suppressClickUntil: 0 };
+const management = createManagementAccess({ onChange(authenticated) {
+  state.canManage = authenticated;
+  renderManagementLink();
+} });
+
+function renderManagementLink() {
+  const item = currentVehicle();
+  const link = $('detail-edit');
+  link.hidden = !state.canManage || !navigator.onLine || !item;
+  if (!link.hidden) link.href = stockManagementPath(item.id);
+  else link.removeAttribute('href');
+}
+function refreshManagement() {
+  if (document.hidden || !navigator.onLine) { management.clear(); return; }
+  void management.refresh();
+}
 
 function safeStorage() { try { return window.localStorage; } catch { return null; } }
 function storedInventory() {
   const storage = safeStorage();
-  for (const key of [SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY]) {
+  for (const key of [SNAPSHOT_KEY, ...LEGACY_SNAPSHOT_KEYS]) {
     try {
       const raw = storage?.getItem(key);
       if (raw) return normalizeInventory(JSON.parse(raw));
@@ -158,7 +175,7 @@ function renderVehicles() {
   if (!$('empty-state').hidden) {
     if (!state.inventory) {
       $('empty-title').textContent = 'Não foi possível carregar o catálogo.';
-      $('empty-description').textContent = 'Verifique a ligação e tente novamente. Também pode falar connosco no separador Contacto.';
+      $('empty-description').textContent = 'Verifique a ligação e tente novamente. Também pode falar connosco no separador Mais.';
       $('empty-action').textContent = 'Tentar novamente';
     } else if (state.view === 'favorites' && !state.inventory.items.some(item => state.favorites.has(item.id))) {
       $('empty-title').textContent = 'Os seus favoritos começam aqui.';
@@ -324,6 +341,9 @@ function enablePhotoSwipe(surface) {
   }, { passive: true });
 }
 function fillVehicle(item) {
+  renderManagementLink();
+  $('detail-description-section').hidden = !item?.description;
+  $('detail-description').textContent = item?.description || '';
   $('vehicle-details').hidden = !item;
   $('unavailable-vehicle').hidden = Boolean(item);
   $('detail-actions').hidden = !item;
@@ -351,7 +371,7 @@ function fillVehicle(item) {
   $('detail-source').href = item.url;
   $('detail-whatsapp').href = whatsappUrl(item, window.location.origin);
   $('detail-note').textContent = state.confirmed && navigator.onLine
-    ? 'Fotografias originais do anúncio.'
+    ? 'Fotografias da viatura.'
     : 'Está a ver uma versão guardada. Confirme o preço e a disponibilidade quando tiver ligação.';
 }
 function openVehicle(id, changeUrl = true) {
@@ -502,15 +522,21 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/app/sw.js', { scope: '/app/', updateViaCache: 'none' }).catch(() => {});
   });
 }
-window.addEventListener('online', () => { void refreshInventory(); });
-window.addEventListener('offline', () => { state.confirmed = false; setNotice(); if (state.activeId) fillVehicle(currentVehicle()); });
+window.addEventListener('online', () => { void refreshInventory(); refreshManagement(); });
+window.addEventListener('offline', () => { management.clear(); state.confirmed = false; setNotice(); if (state.activeId) fillVehicle(currentVehicle()); });
 document.addEventListener('visibilitychange', () => {
+  refreshManagement();
   if (!document.hidden && Date.now() - state.lastAttempt > 15_000) void refreshInventory();
 });
+window.addEventListener('focus', refreshManagement);
 window.addEventListener('storage', event => {
   if (event.key === FAVORITES_KEY) { state.favorites = new Set(readFavoriteIds()); renderVehicles(); if (state.activeId) fillVehicle(currentVehicle()); }
 });
-setInterval(() => { if (!document.hidden && navigator.onLine && state.view !== 'contact') void refreshInventory(); }, REFRESH_MS);
+setInterval(() => {
+  if (!document.hidden && navigator.onLine && state.view !== 'contact') void refreshInventory();
+  refreshManagement();
+}, REFRESH_MS);
 state.inventory = storedInventory();
 updateBrands(); renderVehicles(); openRequestedVehicle();
 void refreshInventory();
+refreshManagement();

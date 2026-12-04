@@ -48,13 +48,29 @@ export function isVehicleId(value) {
   return typeof value === 'string' && (STANDVIRTUAL_ID.test(value) || SAMUCAR_ID.test(value));
 }
 
+export function stockManagementPath(id = null) {
+  if (id === null) return '/stock-editar.html';
+  if (!isVehicleId(id)) throw new Error('Viatura inválida.');
+  return `/stock-editar.html?id=${encodeURIComponent(id)}`;
+}
+
+function vehicleDescription(value) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.length > 4000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw invalidInventory();
+  return value.normalize('NFC').replace(/\r\n?/g, '\n').trim();
+}
+
 function publicUrl(value, kind, id) {
   if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) throw invalidInventory();
   let url;
   try { url = new URL(value); } catch { throw invalidInventory(); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) {
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) {
     throw invalidInventory();
   }
+  const photo = url.searchParams.get('photo');
+  if (kind === 'image' && REVISION.test(photo || '') &&
+      value === `${PRODUCTION_ORIGIN}/api/stock?integration=stock-edit-image&id=${id}&photo=${photo}`) return value;
+  if (url.search) throw invalidInventory();
   if (SAMUCAR_ID.test(id)) {
     const matchesPath = kind === 'advert'
       ? SAMUCAR_ADVERT_PATH.exec(url.pathname)?.[1] === id.slice(-6)
@@ -105,6 +121,7 @@ export function normalizeInventory(payload) {
     }
     ids.add(item.id);
     const image = publicUrl(item.image, 'image', item.id);
+    const description = vehicleDescription(item.description);
     // Explicit projection keeps unrelated/private fields out of browser storage.
     return {
       id: item.id,
@@ -114,6 +131,7 @@ export function normalizeInventory(payload) {
       mileage: item.mileage,
       price: item.price,
       fuel: text(item.fuel, 100, true),
+      ...(description !== undefined ? { description } : {}),
       image,
       images: originalImages(image, item.images, item.id),
       url: publicUrl(item.url, 'advert', item.id),

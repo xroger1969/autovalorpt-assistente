@@ -5,6 +5,8 @@ import { BlobNotFoundError } from '@vercel/blob';
 import { createInstagramStories, storyFingerprint } from '../lib/instagram-stories.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 import { instagramVideoPath } from '../lib/instagram-video-access.js';
+import { stockFeedCsv } from '../lib/stock-source.js';
+import { stockEditPhotoUrl } from '../lib/stock-edit-photo-url.js';
 
 const ledgerPath = 'instagram/v1/production/stories.json';
 const publicationPath = 'instagram/v1/production/state.json';
@@ -143,6 +145,20 @@ test('Stories default disabled never reads feed, storage or Meta', async () => {
   const f = fixture({ env: { INSTAGRAM_STORIES_ENABLED: undefined } });
   assert.deepEqual(await f.stories.run(), { ok: true, status: 'disabled', published: 0 });
   assert.equal(f.calls.length, 0); assert.equal(f.memory.calls.length, 0); assert.equal(f.renders.length, 0);
+});
+
+test('automatic story previews retain the committed manual gallery without re-reading supplier photos', async () => {
+  const f = fixture();
+  const upload = stockEditPhotoUrl('ID8live01', 'a'.repeat(64));
+  const second = 'https://ireland.apollo.olxcdn.com/v1/files/manually-selected-side/image';
+  const item = car('ID8live01', { price: '32990.00 EUR', image_link: upload, additional_image_link: second });
+  f.setRawFeed(stockFeedCsv([item, car('ID8old001')]));
+  const result = await f.stories.preview(item.id);
+  assert.equal(result.status, 'preview_ready');
+  assert.deepEqual(f.renders.at(-1).image_links, [upload, second + ';s=1440x0']);
+  assert.equal(f.renders.at(-1).price, '32990.00 EUR');
+  assert.equal(f.calls.some(call => call.url.includes('standvirtual.com')), false);
+  assert.equal(f.posts().length, 0); assert.equal(f.containers().length, 0);
 });
 
 test('processing beyond the first ten polls publishes once without waiting for another cron', async () => {

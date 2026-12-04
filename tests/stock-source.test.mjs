@@ -6,7 +6,8 @@ import { createStockSource, stockFeedCsv, stockSnapshotUrl } from '../lib/stock-
 import { META_CATALOG_SOURCE_URLS as URLS } from '../lib/meta-catalog-source.js';
 import { STOCK_INVENTORIES } from '../lib/stock-inventories.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
-import { createCatalogueAppFeed } from '../lib/catalogue-app-feed.js';
+import { createCatalogueAppFeed, catalogueVehicles } from '../lib/catalogue-app-feed.js';
+import { createStockOwnerEdits, STOCK_OWNER_EDITS_PATH } from '../lib/stock-owner-edits.js';
 import { stockFeedXml } from '../lib/stock-feed-handler.js';
 import { stockPhotoIdentity, originalPhotoGallery } from '../lib/stock-photos.js';
 import { STOCK_SOURCE_POLICY_VERSION } from '../lib/stock-source-policy.js';
@@ -69,6 +70,39 @@ function legacyState(blob, items) {
   blob.records.set(`stock-source/v1/production/snapshots/${feedHash}.csv`, { text: csv, etag: 'legacy-snapshot' });
   return state;
 }
+
+test('real source sync preserves owner corrections and social projection but prunes a withdrawn identity', async () => {
+  const f = fixture();
+  let synced = await f.source.sync();
+  const edits = createStockOwnerEdits({ env, storage: f.blob.storage, now });
+  let vehicles = catalogueVehicles(synced.items, [], synced.galleries);
+  let context = { sourceOrigins: synced.sourceOrigins };
+  let review = await edits.review(vehicles, context);
+  await edits.save(vehicles, { action: 'save', id: 'ID8stock1', revision: review.revision,
+    changes: { price: 29900, mileage: 130000, description: 'Descrição corrigida pelo proprietário.' } }, context);
+  f.data.items[0].price = '31000.00 EUR';
+  f.data.items[0].sourceMileage = 138100;
+  synced = await f.source.sync();
+  assert.equal(synced.valid, true);
+  const raw = await f.source.feed('latest');
+  assert.match(raw.csv, /31000.00 EUR/); assert.match(raw.csv, /138 100 km/);
+  assert.doesNotMatch(raw.csv, /Descrição corrigida|29900.00 EUR|130 000 km/);
+  const social = (await f.source.loadFeed()).find(item => item.id === 'ID8stock1');
+  assert.equal(social.price, '29900.00 EUR'); assert.match(social.title, /130 000 km/);
+  assert.equal(social.description, 'Descrição corrigida pelo proprietário.');
+  vehicles = catalogueVehicles(synced.items, [], synced.galleries); context = { sourceOrigins: synced.sourceOrigins };
+  review = await edits.review(vehicles, context);
+  await edits.save(vehicles, { action: 'save', id: 'ID8stock1', revision: review.revision, changes: { availability: 'hidden' } }, context);
+  assert.equal((await f.source.loadFeed()).find(item => item.id === 'ID8stock1').availability, 'out of stock');
+  const removed = f.data.items.shift();
+  assert.equal((await f.source.sync()).valid, true);
+  assert.equal(JSON.parse(f.blob.records.get(STOCK_OWNER_EDITS_PATH).text).entries.ID8stock1, undefined);
+  f.data.items.push(removed);
+  synced = await acceptReviewed(f.source);
+  vehicles = catalogueVehicles(synced.items, [], synced.galleries);
+  const restored = await edits.project(vehicles, { sourceOrigins: synced.sourceOrigins });
+  assert.equal(restored.items.find(item => item.id === 'ID8stock1').price, 31000);
+});
 
 async function acceptReviewed(source) {
   const review = await source.review();
@@ -354,7 +388,8 @@ test('latest resolves only the committed immutable snapshot and never fetches in
   const writes = f.blob.calls.filter(call => call.method === 'put').length; const requests = f.calls.length;
   f.data.items[0].price = '30000.00 EUR'; // Public reads must not observe an uncommitted inventory change.
   assert.deepEqual(await f.source.feed('latest'), { ...expected, checkedAt: first.checkedAt,
-    galleries: committed.galleries, galleryRevision: committed.galleryRevision });
+    galleries: committed.galleries, galleryRevision: committed.galleryRevision,
+    sourceOrigins: { ID8stock1: ['samucar', 'autovalorpt'], ID8stock2: ['samucar', 'autovalorpt'] } });
   assert.equal(f.blob.calls.filter(call => call.method === 'put').length, writes); assert.equal(f.calls.length, requests);
   const second = await f.source.sync();
   assert.notEqual(second.feedHash, first.feedHash);

@@ -1,6 +1,6 @@
 /* This worker belongs only to /app/. It must never cache the shared API,
    the private manager, WhatsApp links, or vehicle photographs. */
-const BUILD = '20261129-3';
+const BUILD = '20261204-1';
 const PREFIX = 'autovalor-catalogue-v1-';
 const CACHE = `${PREFIX}${BUILD}`;
 const INDEX = '/app/index.html';
@@ -10,6 +10,7 @@ const SHELL = new Map([
   [`/app/styles.css?v=${BUILD}`, 'css'],
   [`/app/catalogue.js?v=${BUILD}`, 'script'],
   [`/app/catalogue-core.js?v=${BUILD}`, 'script'],
+  [`/app/management-access.js?v=${BUILD}`, 'script'],
   ['/app/manifest.webmanifest', 'manifest'],
   ['/app/icons/app-192.png', 'image'],
   ['/app/icons/app-512.png', 'image'],
