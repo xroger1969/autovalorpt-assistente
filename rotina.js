@@ -85,6 +85,7 @@
       manualInProgress = false; manualPollingUntil = 0; lastDashboardRead = 0;
       $('runNow').disabled = true; text('runNow', 'Atualizar tudo'); text('manualStatus', ''); text('manualOutcome', '');
       badge('instagramBrief', 'Por consultar'); $('historyPanel').open = false;
+      clearChannelSync();
       clearEditorial(); badge('editorialBadge', 'Por consultar'); $('editorialPanel').open = false; $('editorialHistoryPanel').open = false;
       for (const id of ['readAt', 'dashboardStatus', 'cycleSummary', 'cycleTime', 'latestCycle', 'catalogSummary', 'catalogTime', 'catalogAccess', 'photoSummary', 'storySummary', 'whatsappSummary', 'whatsappAccess', 'whatsappLast', 'whatsappTime', 'whatsappWithdrawal']) text(id, '');
       for (const id of ['sourceCount', 'feedCount', 'metaCount']) text(id, '—');
@@ -217,12 +218,14 @@
     if (result?.ok !== false && ['published', 'mapped', 'no_new_stock', 'expired', 'daily_limit_reached'].includes(result?.status)) return '';
     return name + ' por confirmar';
   }
-  function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, cycle, cycleError }) {
+  function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, cycle, cycleError, destinations }) {
     const alerts = [];
     const diagnostic = catalog?.lastResult;
     const stamp = Date.parse(diagnostic?.checkedAt || diagnostic?.at);
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
     alerts.push(publicationAttention('Story', stories), publicationAttention('Fotografia', photos));
+    if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
+    if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
     if (!catalog || catalog.ok === false) alerts.push('Catálogo WhatsApp por consultar');
     else if (!catalog.active && diagnostic?.status === 'images_pending') alerts.push('Catálogo WhatsApp · fotografias por confirmar');
     else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true)
@@ -534,6 +537,47 @@
       history.appendChild(item);
     }
   }
+  function clearChannelSync() {
+    for (const id of ['siteSyncBadge', 'appSyncBadge']) badge(id, 'Por consultar');
+    for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) text(id, '—');
+    for (const id of ['siteSyncSummary', 'siteSyncTime', 'appSyncSummary', 'appSyncTime']) text(id, '');
+    $('siteSyncPanel').open = false; $('appSyncPanel').open = false;
+  }
+  function showChannelSync(data, error) {
+    const validCount = value => Number.isSafeInteger(value) && value >= 0 && value <= 5000;
+    const validTime = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+    const available = !error && data?.ok === true;
+    const app = available ? data.app : null;
+    const site = available ? data.site : null;
+    const appCounts = app && [app.total, app.electric, app.hybrid].every(validCount) && app.electric + app.hybrid === app.total;
+    const appEvidence = appCounts && validTime(app.checkedAt) && validTime(app.updatedAt) && /^[a-f0-9]{64}$/.test(app.revision || '');
+    const appStatus = appEvidence && ['available', 'stale'].includes(app.status) ? app.status : 'unavailable';
+    const siteCounts = site && [site.sourceCount, site.actualCount, site.matchedCount, site.missingCount, site.extraCount, site.changedCount].every(validCount);
+    const siteEvidence = siteCounts && validTime(site.checkedAt);
+    const siteMatches = siteEvidence && site.sourceCount === site.actualCount && site.matchedCount === site.sourceCount &&
+      site.missingCount === 0 && site.extraCount === 0 && site.changedCount === 0;
+    let siteStatus = site?.status === 'partial' ? 'unverified' : site && ['synced', 'mismatch', 'stale', 'unverified', 'unavailable'].includes(site.status) ? site.status : 'unavailable';
+    if ((siteStatus === 'synced' && !siteMatches) || (siteStatus === 'mismatch' && !siteEvidence)) siteStatus = 'unverified';
+    badge('appSyncBadge', appStatus === 'available' ? 'Catálogo disponível para a app' : appStatus === 'stale' ? 'Stock por atualizar' : 'Catálogo por confirmar',
+      appStatus === 'available' ? 'good' : appStatus === 'stale' ? 'pending' : 'error');
+    text('appSyncCount', appCounts ? count(app.total) : '—'); text('appElectricCount', appCounts ? count(app.electric) : '—'); text('appHybridCount', appCounts ? count(app.hybrid) : '—');
+    text('appSyncSummary', appStatus === 'available' ? 'O catálogo atualizado está disponível para a app da App Store, com os 100% elétricos em primeiro lugar.'
+      : appStatus === 'stale' ? 'O catálogo está disponível, mas a última atualização do stock precisa de ser confirmada.'
+      : 'Não foi possível confirmar o catálogo disponível para a app. Volta a verificar o estado.');
+    const times = (result, reference = 'Stock atualizado em ') => [validTime(result?.updatedAt) ? reference + date(result.updatedAt) + '.' : '',
+      validTime(result?.checkedAt) ? 'Verificação de ' + date(result.checkedAt) + '.' : ''].filter(Boolean).join(' ');
+    text('appSyncTime', times(app));
+    const siteLabels = { synced: 'Stock conferido no site', mismatch: 'Diferenças no stock', stale: 'Stock por atualizar', unverified: 'Sincronização por confirmar', unavailable: 'Leitura indisponível' };
+    badge('siteSyncBadge', siteLabels[siteStatus], siteStatus === 'synced' ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
+    text('siteSourceCount', count(site?.sourceCount)); text('siteActualCount', count(site?.actualCount)); text('siteMatchedCount', count(site?.matchedCount));
+    text('siteSyncSummary', siteStatus === 'synced' ? 'Viaturas, preços e dados principais comparados com o catálogo da app. O stock coincide.'
+      : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.'
+      : siteStatus === 'stale' ? 'A última atualização do stock precisa de ser confirmada antes de dar a sincronização como concluída.'
+      : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
+      : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.');
+    text('siteSyncTime', times(site, 'Dados do site atualizados em '));
+    return { app: appStatus, site: siteStatus };
+  }
   function refresh() {
     if (!authenticated) return;
     if (dashboardRequest) return dashboardRequest;
@@ -552,16 +596,17 @@
         if (data.ok !== true || [data.total, data.electric, data.hybrid].some(n => !Number.isSafeInteger(n) || n < 0) ||
             data.electric + data.hybrid !== data.total) throw new Error('stock_unavailable');
         return data;
-      })]);
+      }), api(url('channel-sync', 'status'))]);
     if (version !== generation) return;
     if (results.some(r => r.status === 'rejected' && r.reason.status === 401)) { sessionView(false, 'A sessão terminou. Volte a entrar para consultar os resultados.'); return; }
     const value = index => results[index].status === 'fulfilled' ? results[index].value : null;
     const error = index => results[index].status === 'rejected' ? results[index].reason : null;
     showCycle(value(0), error(0)); showCatalog(value(1), error(1)); showPublication('photoSummary', 'Fotografias', value(2), error(2)); showPublication('storySummary', 'Stories', value(3), error(3)); showWhatsapp(value(4), error(4));
     showInstagram(value(2), value(3), error(2), error(3)); showEditorial(value(5), error(5));
+    const destinations = showChannelSync(value(7), error(7));
     const currentDay = today();
     if (day === currentDay) currentCycle = { day, value: value(0), error: error(0) };
-    updateCheckOverview({ inventory: value(6), catalog: value(1), photos: value(2), stories: value(3), whatsapp: value(4), editorial: value(5),
+    updateCheckOverview({ inventory: value(6), catalog: value(1), photos: value(2), stories: value(3), whatsapp: value(4), editorial: value(5), destinations,
       cycle: currentCycle?.day === currentDay ? currentCycle.value : null,
       cycleError: currentCycle?.day !== currentDay || currentCycle.error });
     text('readAt', 'Consulta de ' + date(new Date().toISOString()) + '.');
@@ -571,7 +616,7 @@
     }
     viewedCycle = { day, current: value(0) };
     void loadHistory();
-    const sections = ['rotina das 08h00', 'catálogo WhatsApp', 'fotografias do Instagram', 'Stories do Instagram', 'Estado WhatsApp', 'publicações criativas', 'stock do catálogo'];
+    const sections = ['rotina das 08h00', 'catálogo WhatsApp', 'fotografias do Instagram', 'Stories do Instagram', 'Estado WhatsApp', 'publicações criativas', 'stock do catálogo', 'sincronização do site e da app'];
     return sections.filter((_, index) => error(index));
   }
   function refreshAll() { return Promise.all([refreshManual(), refresh(), globalThis.AutoValorStockSelection.refresh()]); }

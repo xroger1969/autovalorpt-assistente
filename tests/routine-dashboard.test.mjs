@@ -7,6 +7,11 @@ const script = (await Promise.all(['editorial-preview.js', 'extra-editorial.js',
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const startedAt = `${today()}T08:00:00Z`;
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
+const synchronizedDestinations = () => ({ ok: true, checkedAt: startedAt,
+  app: { status: 'available', checkedAt: startedAt, updatedAt: startedAt, total: 36, electric: 7, hybrid: 29, revision: 'a'.repeat(64), deviceConfirmed: false },
+  site: { status: 'synced', url: 'https://eletrigo.pt', checkedAt: startedAt, updatedAt: startedAt,
+    sourceCount: 36, actualCount: 36, matchedCount: 36, missingCount: 0, extraCount: 0, changedCount: 0 }
+});
 
 async function dashboard(options = {}) {
   const elements = new Map(); const calls = []; let interval;
@@ -22,6 +27,7 @@ async function dashboard(options = {}) {
     if (integration === 'catalogue-app' && u.searchParams.get('version') === '2' && u.searchParams.get('view') === 'summary')
       return response(options.inventory || { ok: true, total: 36, electric: 7, hybrid: 29 });
     if (integration === 'stock-selection') return response({ ok: true, review: { revision: 'empty', pending: [], defaultIds: [] } });
+    if (integration === 'channel-sync') return response(options.destinations || synchronizedDestinations());
     if (integration === 'meta-catalog') return response(options.catalog || { configuration: { enabled: false }, lastResult: { status: 'authorization_required', sourceCount: 9, expectedCount: 9, actualCount: null, checkedAt: startedAt, authorization: { ready: false } } });
     if (integration === 'editorial') return response(options.editorial || {ok:true,enabled:true,configuration:{production:true,tokenConfigured:true,accountConfigured:true,validApi:true,imagesConfigured:true},schedule:{nextRunAt:today()+'T19:00:00Z'},history:[]});
     if (integration === 'whatsapp-status') return response(options.whatsapp || { ok: true, role: 'admin', automation: 'pending_end_to_end_test', device: null, active: null, blocked: false, lastResult: null });
@@ -369,7 +375,7 @@ test('active cycle polls only its own status and refreshes channels once after c
   assert.match(app.calls.at(-1).endpoint, /mode=manual/);
   state = { status: 'finished', results: {} };
   app.tick(); await new Promise(resolve => setImmediate(resolve));
-  assert.equal(app.calls.length, before + 9);
+  assert.equal(app.calls.length, before + 10);
   assert.equal(app.get('runNow').textContent, 'Verificar tudo');
   const completed = app.calls.length;
   app.tick(); await new Promise(resolve => setImmediate(resolve));
@@ -499,8 +505,8 @@ test('full check shows progress, deduplicates clicks and waits for the synchroni
     assert.equal(button.disabled, true);
     assert.match(app.get('checkStatus').textContent, /verific|consult/i);
     const calls = app.calls.slice(start);
-    assert.equal(calls.length, 10);
-    assert.equal(new Set(calls.map(c => c.endpoint)).size, 10);
+    assert.equal(calls.length, 11);
+    assert.equal(new Set(calls.map(c => c.endpoint)).size, 11);
     assert.ok(readOnly(calls));
   } finally { stock.resolve(response(dualInventory)); }
   await Promise.all([check, second]);
@@ -735,4 +741,92 @@ test('catalogue source details never replace the current combined app and WhatsA
   assert.match(app.get('checkStatus').textContent, /^36 viaturas · 7 elétricos · 29 híbridos/);
   assert.doesNotMatch(app.get('checkStatus').textContent, /Contagem do catálogo WhatsApp por atualizar/);
   assert.match(app.get('checkDetails').textContent, /Catálogo sincronizado das três origens: 3 viaturas/);
+});
+
+test('site and App Store results expose verified stock separately from installed iPhone state', async () => {
+  const app = await dashboard();
+  assert.equal(app.get('siteSyncBadge').textContent, 'Stock conferido no site');
+  assert.equal(app.get('siteSyncBadge').className, 'badge good');
+  assert.equal(app.get('siteSourceCount').textContent, '36');
+  assert.equal(app.get('siteActualCount').textContent, '36');
+  assert.equal(app.get('siteMatchedCount').textContent, '36');
+  assert.match(app.get('siteSyncSummary').textContent, /Viaturas, preços e dados principais/);
+  assert.match(app.get('siteSyncTime').textContent, /Dados do site atualizados em.*Verificação de/);
+  assert.equal(app.get('appSyncBadge').textContent, 'Catálogo disponível para a app');
+  assert.equal(app.get('appSyncBadge').className, 'badge good');
+  assert.equal(app.get('appSyncCount').textContent, '36');
+  assert.equal(app.get('appElectricCount').textContent, '7');
+  assert.equal(app.get('appHybridCount').textContent, '29');
+  assert.doesNotMatch(app.get('appSyncSummary').textContent, /iPhones? sincronizado|instalações? atualizada/i);
+  assert.match(app.get('appSyncTime').textContent, /Stock atualizado em.*Verificação de/);
+  assert.equal(app.calls.filter(call => call.endpoint.includes('integration=channel-sync')).length, 1);
+  assert.ok(readOnly(app.calls));
+  const html = await readFile(new URL('../rotina.html', import.meta.url), 'utf8');
+  assert.match(html, /id="siteSyncPanel"/);
+  assert.match(html, /id="appSyncPanel"/);
+  assert.match(html, /cada iPhone faz a sua própria atualização/);
+});
+
+test('site discrepancies remain visible alongside a healthy app and are included in verify-all', async () => {
+  const destinations = synchronizedDestinations();
+  destinations.site = { ...destinations.site, status: 'mismatch', sourceCount: 36, actualCount: 35, matchedCount: 33, missingCount: 2, extraCount: 1, changedCount: 1 };
+  const app = await dashboard({ cycle: finishedCycle(), destinations });
+  assert.equal(app.get('siteSyncBadge').className, 'badge error');
+  assert.match(app.get('siteSyncSummary').textContent, /Em falta no site: 2.*A mais no site: 1.*Com dados diferentes: 1/);
+  assert.equal(app.get('appSyncBadge').className, 'badge good');
+  assert.match(app.get('checkStatus').textContent, /Site EletriGO · diferenças no stock/);
+  const initialReads = app.calls.filter(call => call.endpoint.includes('integration=channel-sync')).length;
+  await app.get('runNow').handlers.click();
+  assert.equal(app.calls.filter(call => call.endpoint.includes('integration=channel-sync')).length, initialReads + 1);
+  assert.ok(readOnly(app.calls));
+});
+
+test('stale or malformed destination evidence never produces a green synchronization badge', async () => {
+  const destinations = synchronizedDestinations();
+  destinations.app.status = 'stale';
+  destinations.site.missingCount = 1;
+  const app = await dashboard({ destinations });
+  assert.equal(app.get('appSyncBadge').textContent, 'Stock por atualizar');
+  assert.equal(app.get('appSyncBadge').className, 'badge pending');
+  assert.equal(app.get('appSyncCount').textContent, '36');
+  assert.equal(app.get('siteSyncBadge').textContent, 'Sincronização por confirmar');
+  assert.equal(app.get('siteSyncBadge').className, 'badge pending');
+  assert.match(app.get('checkStatus').textContent, /App iPhone · stock por atualizar/);
+  destinations.app = { ...destinations.app, status: 'available', total: '36', revision: 'not-a-revision' };
+  destinations.site = { ...destinations.site, missingCount: 0, checkedAt: '' };
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('appSyncBadge').className, 'badge error');
+  assert.equal(app.get('appSyncCount').textContent, '—');
+  assert.notEqual(app.get('siteSyncBadge').className, 'badge good');
+  assert.match(app.get('checkStatus').textContent, /App iPhone · catálogo por confirmar/);
+});
+
+test('destination read failures replace prior success while other channel results remain available', async () => {
+  let fail = false;
+  const app = await dashboard({ fetch: endpoint => fail && endpoint.includes('integration=channel-sync') ? response({ error: 'channel_sync_unavailable' }, 503) : null });
+  assert.equal(app.get('appSyncBadge').className, 'badge good');
+  fail = true;
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('siteSyncBadge').textContent, 'Leitura indisponível');
+  assert.equal(app.get('appSyncBadge').textContent, 'Catálogo por confirmar');
+  for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) assert.equal(app.get(id).textContent, '—');
+  assert.equal(app.get('appSyncTime').textContent, '');
+  assert.equal(app.get('siteSyncTime').textContent, '');
+  assert.match(app.get('dashboardStatus').textContent, /Alguns registos/);
+  assert.equal(app.get('dashboardView').hidden, false);
+  assert.notEqual(app.get('catalogBadge').textContent, 'Por consultar');
+});
+
+test('destination authorization loss clears app and site status and closes private result panels', async () => {
+  let expired = false;
+  const app = await dashboard({ fetch: endpoint => expired && endpoint.includes('integration=channel-sync') ? response({ error: 'private_access_required' }, 401) : null });
+  app.get('siteSyncPanel').open = true;
+  app.get('appSyncPanel').open = true;
+  expired = true;
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('dashboardView').hidden, true);
+  for (const id of ['siteSyncBadge', 'appSyncBadge']) assert.equal(app.get(id).textContent, 'Por consultar');
+  for (const id of ['siteSyncPanel', 'appSyncPanel']) assert.equal(app.get(id).open, false);
+  for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) assert.equal(app.get(id).textContent, '—');
+  for (const id of ['siteSyncSummary', 'siteSyncTime', 'appSyncSummary', 'appSyncTime']) assert.equal(app.get(id).textContent, '');
 });

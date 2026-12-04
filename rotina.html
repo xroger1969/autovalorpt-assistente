@@ -143,7 +143,7 @@
   <script src="/extra-editorial.js?v=20261127-correcao2" defer></script>
   <script src="/whatsapp-editorial.js?v=20261126-4" defer></script>
   <script src="/stock-selection-panel.js?v=1" defer></script>
-  <script src="/rotina.js?v=20261203-verificacao-stock" defer></script>
+  <script src="/rotina.js?v=20261204-site-app-sync" defer></script>
 </head>
 <body>
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
@@ -225,6 +225,21 @@
             <div class="stats"><div class="stat"><span>Stock das três origens</span><strong id="sourceCount">—</strong></div><div class="stat"><span>Para a Meta</span><strong id="feedCount">—</strong></div><div class="stat"><span>Na Meta</span><strong id="metaCount">—</strong></div></div>
             <p id="catalogSummary" class="status"></p><p id="catalogTime" class="time"></p><p id="catalogAccess" class="status"></p>
             <div class="links"><a class="link" href="/catalogo.html">Gerir só o catálogo</a></div>
+          </div>
+        </details>
+        <details id="siteSyncPanel"><summary><strong>Site EletriGO</strong><span id="siteSyncBadge" class="badge">Por consultar</span><span class="channel-note">eletrigo.pt</span></summary>
+          <div class="details-body">
+            <div class="stats"><div class="stat"><span>No catálogo</span><strong id="siteSourceCount">—</strong></div><div class="stat"><span>No site</span><strong id="siteActualCount">—</strong></div><div class="stat"><span>Conferidas</span><strong id="siteMatchedCount">—</strong></div></div>
+            <p id="siteSyncSummary" class="status"></p><p id="siteSyncTime" class="time"></p>
+            <p class="hint">Esta comparação inclui as viaturas AutoValorPT. Os anúncios de outros stands e particulares são independentes.</p>
+            <div class="links"><a class="link" href="https://eletrigo.pt/" target="_blank" rel="noopener noreferrer">Abrir o site EletriGO</a></div>
+          </div>
+        </details>
+        <details id="appSyncPanel"><summary><strong>App iPhone · App Store</strong><span id="appSyncBadge" class="badge">Por consultar</span><span class="channel-note">EletriGO · anteriormente AutoValorPT</span></summary>
+          <div class="details-body">
+            <div class="stats"><div class="stat"><span>Viaturas</span><strong id="appSyncCount">—</strong></div><div class="stat"><span>100% elétricos</span><strong id="appElectricCount">—</strong></div><div class="stat"><span>Híbridos</span><strong id="appHybridCount">—</strong></div></div>
+            <p id="appSyncSummary" class="status"></p><p id="appSyncTime" class="time"></p>
+            <p class="hint">Com internet, a app consulta o catálogo ao abrir e ao regressar ao primeiro plano. Este estado confirma os dados disponíveis para a app; cada iPhone faz a sua própria atualização.</p>
           </div>
         </details>
         <details><summary><strong>Instagram</strong><span id="instagramBrief" class="badge">Por consultar</span></summary>

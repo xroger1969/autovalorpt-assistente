@@ -26,6 +26,14 @@ A app consulta a fonte ao abrir, ao regressar ao primeiro plano, de 60 em 60 seg
 
 Os filtros são **Todos**, **Elétricos** e **Híbridos**. Em **Todos**, os elétricos aparecem primeiro. Cada capa preenche uma moldura horizontal de proporção 3:2, e a ficha permite ver a fotografia completa. Os favoritos são guardados apenas no navegador/dispositivo; não criam uma conta de cliente nem sincronizam entre dispositivos. O contacto atual da AutoValorPT nesta app é `+351 965 637 736`. Abrir uma ligação WhatsApp prepara a mensagem; o visitante confirma o envio no WhatsApp.
 
+## Estado no painel
+
+Os resultados em `/rotina.html` (também acessíveis por `/stock-rapido.html`) incluem **Site EletriGO** e **App iPhone · App Store**. A consulta administrativa `GET /api/stock?integration=channel-sync&action=status` compara os dados públicos servidos em `https://eletrigo.pt/api/catalogo` com o endpoint v2 da app. Abertura do painel e **Verificar tudo** atualizam os indicadores; a consulta não importa viaturas nem publica conteúdo.
+
+A correspondência do site exige os mesmos identificadores, preços, títulos, marcas, anos, quilómetros e combustíveis. A comparação exclui os anúncios independentes de outros stands e particulares. Respostas parciais, inválidas ou indisponíveis permanecem por confirmar. A data dos dados do site é separada da hora da comparação. As fotografias locais do portal podem incluir exclusões editoriais autorizadas e não são conferidas por este indicador.
+
+O estado da app confirma a disponibilidade do catálogo e mostra total, elétricos, híbridos e a atualização da fonte. Uma fonte com mais de 36 horas fica assinalada como antiga. Não existe confirmação remota da atualização de cada iPhone. Esta alteração pertence ao painel web e não requer uma nova compilação ou submissão na App Store.
+
 ## PWA e cache
 
 O manifest é `/app/manifest.webmanifest`, com `id` e `start_url` em `/app/index.html`, `scope` em `/app/`, idioma `pt-PT` e modo `standalone`. Os ícones PNG de 192 e 512 pixels usam a identidade azul-marinho e dourado; existe também um ícone Apple de 180 pixels. O SVG de origem está em `app/icons/brand-icon.svg`.
