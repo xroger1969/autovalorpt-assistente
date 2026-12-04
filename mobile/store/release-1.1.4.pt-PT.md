@@ -1,8 +1,24 @@
-# EletriGO 1.1.4 — preparação da atualização iOS
+# EletriGO 1.1.4 — registo da atualização iOS
 
-**Estado em 04/12/2026: preparada, por compilar.** Ainda não há uma compilação 1.1.4, distribuição no TestFlight ou submissão desta versão à revisão da Apple confirmada por este documento.
+**Estado observado em 04/12/2026, às 19:44 de Lisboa: compilação iOS 1.1.4 (21) concluída e envio para o App Store Connect concluído com sucesso no Expo.** A submissão à revisão da App Store continua pendente: não foi efetuada nem verificada nesta entrega. O App Store Connect exige início de sessão para continuar.
 
 A preparação parte da EletriGO 1.1.3, commit `a651a312a75fb6bcbd5d9a914348306b6326e87c`, e das alterações nativas do commit `c4cb343003262813ecd866e50617695c9c6e73f1`, no [PR #92](https://github.com/xroger1969/autovalorpt-assistente/pull/92). O chat, o financiamento, os avisos, os guias e as pesquisas guardadas dessa base ficam preservados.
+
+## Entrega observada no Expo
+
+| Campo | Resultado observado |
+| --- | --- |
+| Versão e compilação | **1.1.4 (21)** |
+| Commit imutável compilado | `bdfcac684b023b6544553fb1d4f3d2954a891dcd` |
+| Plataforma e perfil | Apenas iOS, `production` |
+| Build | [`fa67bcfb-be24-480b-bda1-634f4dc2e461`](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/builds/fa67bcfb-be24-480b-bda1-634f4dc2e461) — sucesso |
+| Início da build | 04/12/2026, 19:40, Europe/Lisbon |
+| Duração total da build | 3 min 16 s |
+| Submissão automática | [`a283a6ab-7fee-4075-aaed-6ea256027fa4`](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/submissions/a283a6ab-7fee-4075-aaed-6ea256027fa4) — sucesso às 19:44, Europe/Lisbon |
+| Etapas confirmadas nos logs | `Upload to App Store Connect` e `Update TestFlight metadata` concluídas |
+| Revisão da App Store | **Ainda não submetida nem verificada** |
+
+Foi iniciada uma única build iOS para esta entrega, reutilizada na submissão automática. O estado de processamento e a disponibilidade para os testadores ainda não foram confirmados diretamente no App Store Connect. O envio do binário e a atualização dos metadados do TestFlight não confirmam revisão, aprovação ou publicação na App Store. A validação visual em dispositivo permanece pendente.
 
 ## Novidades — App Store, PT-PT
 
@@ -34,14 +50,14 @@ O chat existente usa Tawk.to numa janela interna. A partilha usa as opções do 
 
 ## Preparação técnica e estado de entrega
 
-- Versão preparada: `expo.version: 1.1.4`.
+- Versão compilada: `expo.version: 1.1.4`, compilação remota **21**.
 - Identidade da app: bundle `pt.autovalor.catalogo`, Apple app ID `6839660385`, projeto Expo `99e2814b-559a-42fe-899b-19b167c1c05c`.
-- O perfil `production` conserva `appVersionSource: remote`, `autoIncrement: true` e distribuição de loja. O `ios.buildNumber: 1` local permanece inalterado; o próximo número de compilação será atribuído pelo EAS e deve ser registado depois de a build existir.
+- O perfil `production` conserva distribuição de loja e `autoIncrement: true`, com `cli.appVersionSource: remote`. O `ios.buildNumber: 1` local permanece inalterado; o EAS atribuiu o número remoto **21** à build registada acima.
 - A aplicação usa o catálogo v3 para descrição e fotografias manuais validadas e mantém a leitura das cópias guardadas v2/v1. Os clientes 1.1.3 já instalados continuam a usar o contrato v2 compatível; esta atualização exige um novo binário.
 - Verificações da implementação já concluídas antes da alteração de versão: TypeScript, 48 testes nativos e exportação local iOS/Android. Uma exportação local não é uma IPA assinada. A verificação visual da nova build em dispositivo permanece pendente.
-- A preparação da versão altera apenas `mobile/app.json` e este documento. Não muda dependências, permissões, automatismos de build ou o ficheiro que desencadeia a publicação em `main`.
-- Compilar uma única build iOS de produção e reutilizar esse mesmo `build_id` na submissão. Evitar acionar simultaneamente o arranque manual e o ficheiro `mobile/.eas/release-testflight.txt`.
-- Após processamento no App Store Connect, confirmar a build no TestFlight, associá-la à versão 1.1.4 e submeter a versão à revisão Apple. Estas etapas não estão concluídas neste registo de preparação.
+- O commit de preparação `bdfcac684b023b6544553fb1d4f3d2954a891dcd` alterou apenas `mobile/app.json` e este documento. Este registo posterior altera apenas documentação e inclui `[skip eas]`. Código, versão, dependências, permissões, automatismos e o ficheiro que desencadeia a publicação em `main` permanecem inalterados.
+- A única build iOS de produção já foi compilada e enviada. Não iniciar uma segunda build nem repetir automaticamente a submissão para a mesma entrega.
+- Após recuperar o acesso ao App Store Connect, confirmar o processamento e a disponibilidade no TestFlight, associar a build 21 à versão 1.1.4 e submeter a versão à revisão Apple. Estas etapas ainda estão pendentes; não há aprovação ou publicação na App Store confirmada.
 - Usar os metadados atuais da Apple como ponto de partida. Os documentos antigos de 1.0.0 e 1.1.0 são históricos; não os aplicar integralmente sobre a ficha atual nem descrever a app atual como sem WebView.
 
 ## Referências
