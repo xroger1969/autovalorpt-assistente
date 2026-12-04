@@ -1,10 +1,10 @@
 # EletriGO 1.1.4 — registo da atualização iOS
 
-**Estado observado em 04/12/2026, às 19:44 de Lisboa: compilação iOS 1.1.4 (21) concluída e envio para o App Store Connect concluído com sucesso no Expo.** A submissão à revisão da App Store continua pendente: não foi efetuada nem verificada nesta entrega. O App Store Connect exige início de sessão para continuar.
+**Estado confirmado no App Store Connect em 04/12/2026, às 22:19 de Lisboa: EletriGO 1.1.4 (21) enviada à revisão, com estado «A aguardar revisão».** O acesso à Apple foi recuperado e a publicação automática após aprovação ficou selecionada. Ainda não há aprovação ou publicação na App Store confirmada.
 
 A preparação parte da EletriGO 1.1.3, commit `a651a312a75fb6bcbd5d9a914348306b6326e87c`, e das alterações nativas do commit `c4cb343003262813ecd866e50617695c9c6e73f1`, no [PR #92](https://github.com/xroger1969/autovalorpt-assistente/pull/92). O chat, o financiamento, os avisos, os guias e as pesquisas guardadas dessa base ficam preservados.
 
-## Entrega observada no Expo
+## Entrega observada no Expo e no App Store Connect
 
 | Campo | Resultado observado |
 | --- | --- |
@@ -16,9 +16,17 @@ A preparação parte da EletriGO 1.1.3, commit `a651a312a75fb6bcbd5d9a914348306b
 | Duração total da build | 3 min 16 s |
 | Submissão automática | [`a283a6ab-7fee-4075-aaed-6ea256027fa4`](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/submissions/a283a6ab-7fee-4075-aaed-6ea256027fa4) — sucesso às 19:44, Europe/Lisbon |
 | Etapas confirmadas nos logs | `Upload to App Store Connect` e `Update TestFlight metadata` concluídas |
-| Revisão da App Store | **Ainda não submetida nem verificada** |
+| Processamento no TestFlight | Build **1.1.4 (21)** processada, com estado «Pronta para enviar» na lista do App Store Connect |
+| Grupo interno TestFlight | Build associada ao grupo existente **Team (Expo)**, com **1 convite** |
+| Revisão da App Store | **Enviada em 04/12/2026, às 22:19 de Lisboa; «A aguardar revisão»** |
+| Registo de revisão | [`001b2bc4-ebdd-4741-ac32-cdf8fd87a68b`](https://appstoreconnect.apple.com/apps/6839660385/distribution/reviewsubmissions/details/001b2bc4-ebdd-4741-ac32-cdf8fd87a68b) — item **1.1.4 (21)** |
+| Lançamento | **Automático após aprovação da Apple** |
 
-Foi iniciada uma única build iOS para esta entrega, reutilizada na submissão automática. O estado de processamento e a disponibilidade para os testadores ainda não foram confirmados diretamente no App Store Connect. O envio do binário e a atualização dos metadados do TestFlight não confirmam revisão, aprovação ou publicação na App Store. A validação visual em dispositivo permanece pendente.
+Foi iniciada uma única build iOS para esta entrega, reutilizada na submissão automática e na revisão Apple. Na sessão autenticada do App Store Connect, o rascunho existente 1.1.3 foi atualizado para 1.1.4 e a build 21 foi associada à versão. Foram concluídas as ações de adicionar à revisão e de enviar para revisão: a interface confirmou «1 item enviado», e o detalhe da submissão confirmou o item **1.1.4 (21)** com estado **«A aguardar revisão»**.
+
+Os metadados descritivos e os contactos já existentes na Apple foram preservados. As novidades anteriores sobre chat, aviso de atualização e despesas administrativas foram mantidas, com o bloco de 304 caracteres da versão 1.1.4 abaixo acrescentado ao texto existente.
+
+O convite no grupo interno não confirma aceitação, instalação ou teste num dispositivo. A validação visual em dispositivo permanece pendente. O envio para revisão não constitui aprovação ou publicação na App Store.
 
 ## Novidades — App Store, PT-PT
 
@@ -57,8 +65,8 @@ O chat existente usa Tawk.to numa janela interna. A partilha usa as opções do 
 - Verificações da implementação já concluídas antes da alteração de versão: TypeScript, 48 testes nativos e exportação local iOS/Android. Uma exportação local não é uma IPA assinada. A verificação visual da nova build em dispositivo permanece pendente.
 - O commit de preparação `bdfcac684b023b6544553fb1d4f3d2954a891dcd` alterou apenas `mobile/app.json` e este documento. Este registo posterior altera apenas documentação e inclui `[skip eas]`. Código, versão, dependências, permissões, automatismos e o ficheiro que desencadeia a publicação em `main` permanecem inalterados.
 - A única build iOS de produção já foi compilada e enviada. Não iniciar uma segunda build nem repetir automaticamente a submissão para a mesma entrega.
-- Após recuperar o acesso ao App Store Connect, confirmar o processamento e a disponibilidade no TestFlight, associar a build 21 à versão 1.1.4 e submeter a versão à revisão Apple. Estas etapas ainda estão pendentes; não há aprovação ou publicação na App Store confirmada.
-- Usar os metadados atuais da Apple como ponto de partida. Os documentos antigos de 1.0.0 e 1.1.0 são históricos; não os aplicar integralmente sobre a ficha atual nem descrever a app atual como sem WebView.
+- O acesso ao App Store Connect foi recuperado. O processamento da build 21, a associação ao grupo interno e à versão 1.1.4 e o envio à revisão foram confirmados diretamente na Apple. A versão aguarda revisão, com lançamento automático após aprovação; ainda não há aprovação ou publicação confirmada.
+- Os metadados e contactos atuais da Apple foram preservados. Os documentos antigos de 1.0.0 e 1.1.0 são históricos e não foram repostos sobre a ficha atual. As notas editoriais acima não constituem uma transcrição de todos os campos atuais da Apple.
 
 ## Referências
 
