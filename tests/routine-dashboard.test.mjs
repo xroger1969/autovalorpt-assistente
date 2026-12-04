@@ -788,7 +788,7 @@ test('site and App Store results expose verified stock separately from installed
   assert.match(html, /id="siteSyncPanel"/);
   assert.match(html, /id="appSyncPanel"/);
   assert.match(html, /cada iPhone faz a sua própria atualização/);
-  assert.match(html, /badge pending">Ordem no WhatsApp por confirmar/);
+  assert.doesNotMatch(html, /Ordem no WhatsApp por confirmar/);
   assert.match(html, /atualizações automáticas e manuais/);
 });
 
