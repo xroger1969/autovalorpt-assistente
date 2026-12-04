@@ -5,8 +5,8 @@ import {
   type Snapshot,
 } from './catalogue';
 
-const SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v2';
-const LEGACY_SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v1';
+const SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v3';
+const LEGACY_SNAPSHOT_KEYS = ['autovalor.native.catalogue.snapshot.v2', 'autovalor.native.catalogue.snapshot.v1'];
 const PREFERENCES_KEY = 'autovalor.native.catalogue.preferences.v1';
 const MAX_CACHE_BYTES = 4 * 1024 * 1024;
 
@@ -27,7 +27,7 @@ let preferenceWrites: Promise<unknown> = Promise.resolve();
 
 export async function readCachedCatalogue(): Promise<CachedCatalogue | null> {
   await snapshotWrites;
-  for (const key of [SNAPSHOT_KEY, LEGACY_SNAPSHOT_KEY]) {
+  for (const key of [SNAPSHOT_KEY, ...LEGACY_SNAPSHOT_KEYS]) {
     try {
       const value = await AsyncStorage.getItem(key);
       if (!value || value.length > MAX_CACHE_BYTES) continue;
