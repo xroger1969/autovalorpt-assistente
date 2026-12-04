@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const script = (await Promise.all(['editorial-preview.js', 'extra-editorial.js', 'stock-selection-panel.js', 'rotina.js'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
+const script = (await Promise.all(['editorial-preview.js', 'extra-editorial.js', 'stock-selection-panel.js', 'catalog-sync-panel.js', 'rotina.js'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const startedAt = `${today()}T08:00:00Z`;
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
@@ -14,7 +14,7 @@ const synchronizedDestinations = () => ({ ok: true, checkedAt: startedAt,
 });
 
 async function dashboard(options = {}) {
-  const elements = new Map(); const calls = []; let interval;
+  const elements = new Map(); const calls = []; let interval, syncInterval;
   const element = () => ({ textContent: '', className: '', children: [], hidden: false, checked: true, value: '', handlers: {},
     addEventListener(name, callback) { this.handlers[name] = callback; }, replaceChildren() { this.children = []; }, appendChild(child) { this.children.push(child); }, removeAttribute(name) { delete this[name]; }, getAttribute(name) { return this[name] || null; } });
   const document = { hidden: false, getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }, createElement: element };
@@ -27,15 +27,16 @@ async function dashboard(options = {}) {
     if (integration === 'catalogue-app' && u.searchParams.get('version') === '2' && u.searchParams.get('view') === 'summary')
       return response(options.inventory || { ok: true, total: 36, electric: 7, hybrid: 29 });
     if (integration === 'stock-selection') return response({ ok: true, review: { revision: 'empty', pending: [], defaultIds: [] } });
+    if (integration === 'catalog-sync') return response({ ok: true, status: 'idle' });
     if (integration === 'channel-sync') return response(options.destinations || synchronizedDestinations());
     if (integration === 'meta-catalog') return response(options.catalog || { configuration: { enabled: false }, lastResult: { status: 'authorization_required', sourceCount: 9, expectedCount: 9, actualCount: null, checkedAt: startedAt, authorization: { ready: false } } });
     if (integration === 'editorial') return response(options.editorial || {ok:true,enabled:true,configuration:{production:true,tokenConfigured:true,accountConfigured:true,validApi:true,imagesConfigured:true},schedule:{nextRunAt:today()+'T19:00:00Z'},history:[]});
     if (integration === 'whatsapp-status') return response(options.whatsapp || { ok: true, role: 'admin', automation: 'pending_end_to_end_test', device: null, active: null, blocked: false, lastResult: null });
     return response({ configuration: { enabled: true }, lastResult: { status: 'no_new_stock', at: startedAt, published: 0 } });
   };
-  vm.runInNewContext(script, { document, fetch, location: { hash: options.hash || '', pathname: options.pathname || '/rotina.html' }, URL, URLSearchParams, Date, Intl, AbortController, setTimeout, clearTimeout, setInterval: callback => { interval = callback; } });
+  vm.runInNewContext(script, { document, fetch, location: { hash: options.hash || '', pathname: options.pathname || '/rotina.html' }, URL, URLSearchParams, Date, Intl, AbortController, setTimeout, clearTimeout, setInterval: (callback, ms) => { if (ms === 5000) syncInterval = callback; else interval = callback; } });
   await new Promise(resolve => setImmediate(resolve));
-  return { get: id => document.getElementById(id), calls, document, tick: () => interval() };
+  return { get: id => document.getElementById(id), calls, document, tick: () => interval(), tickSync: () => syncInterval() };
 }
 
 test('private monitor makes no status requests before authentication', async () => {
@@ -876,4 +877,128 @@ test('destination authorization loss clears app and site status and closes priva
   for (const id of ['siteSyncPanel', 'appSyncPanel']) assert.equal(app.get(id).open, false);
   for (const id of ['siteSourceCount', 'siteActualCount', 'siteMatchedCount', 'appSyncCount', 'appElectricCount', 'appHybridCount']) assert.equal(app.get(id).textContent, '—');
   for (const id of ['siteSyncSummary', 'siteSyncTime', 'appSyncSummary', 'appSyncTime']) assert.equal(app.get(id).textContent, '');
+});
+
+test('synchronize now runs again after a finished daily cycle and reports the removed Zoe without social posts', async () => {
+  let runs = 0;
+  const result = () => ({ ok: true, status: 'finished', jobId: 'sync-' + runs, updatedAt: new Date().toISOString(),
+    source: { beforeCount: runs === 1 ? 26 : 25, afterCount: 25, removed: runs === 1 ? [{ id: 'ID8Q1pLS', title: 'Renault Zoe' }] : [], added: [] },
+    site: { status: 'synced' }, catalog: { catalogConfirmed: true } });
+  const app = await dashboard({ cycle: finishedCycle(), fetch: (endpoint, init) => {
+    if (!endpoint.includes('integration=catalog-sync')) return null;
+    if (init.method === 'POST') { runs++; return response(result(), 202); }
+    return response(runs ? result() : { ok: true, status: 'idle' });
+  } });
+  assert.equal(app.get('syncNow').textContent, 'Sincronizar agora');
+  await app.get('syncNow').handlers.click();
+  assert.equal(runs, 1);
+  assert.match(app.get('syncChanges').textContent, /26 → 25.*Retiradas: Renault Zoe/);
+  assert.match(app.get('syncStatus').textContent, /Sincronização concluída/);
+  assert.equal(app.get('syncNow').disabled, false);
+  await app.get('syncNow').handlers.click();
+  assert.equal(runs, 2);
+  assert.equal(app.get('syncNow').textContent, 'Sincronizar agora');
+  assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 2);
+  assert.ok(app.calls.filter(call => call.init.method === 'POST').every(call => call.endpoint === '/api/stock?integration=catalog-sync&action=start'));
+});
+
+test('synchronize now deduplicates taps, polls only active work and refreshes counts after completion', async () => {
+  let accept; let active = false; let finished = false;
+  const app = await dashboard({ cycle: finishedCycle(), fetch: (endpoint, init) => {
+    if (endpoint.includes('integration=catalogue-app') && finished) return response({ ok: true, total: 25, electric: 4, hybrid: 21 });
+    if (!endpoint.includes('integration=catalog-sync')) return null;
+    if (init.method === 'POST') return new Promise(resolve => { accept = () => { active = true; resolve(response({ ok: true, status: 'running', jobId: 'one', step: 'source' }, 202)); }; });
+    return response(!active ? { ok: true, status: 'idle' } : finished
+      ? { ok: true, status: 'finished', jobId: 'one', updatedAt: new Date().toISOString(), source: { beforeCount: 26, afterCount: 25 }, site: { status: 'synced' }, catalog: { catalogConfirmed: true } }
+      : { ok: true, status: 'running', jobId: 'one', step: 'site' });
+  } });
+  const before = app.calls.length;
+  app.tickSync(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.calls.length, before);
+  const first = app.get('syncNow').handlers.click();
+  await app.get('syncNow').handlers.click();
+  assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 1);
+  accept(); await first;
+  assert.equal(app.get('syncNow').disabled, true);
+  assert.match(app.get('syncStatus').textContent, /site EletriGO agora/);
+  const runningReads = app.calls.length;
+  app.document.hidden = true; app.tickSync(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.calls.length, runningReads);
+  app.document.hidden = false; finished = true; app.tickSync(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.get('syncNow').disabled, false);
+  assert.match(app.get('checkStatus').textContent, /25 viaturas · 4 elétricos · 21 híbridos/);
+  const done = app.calls.length;
+  app.tickSync(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.calls.length, done);
+});
+
+test('completed synchronization reads fresh counts after an older dashboard request finally returns', async () => {
+  const oldCatalogRead = Promise.withResolvers();
+  let committed = false, catalogReads = 0, summaryReads = 0;
+  const completed = { ok: true, status: 'finished', jobId: 'fresh-after-old-read', updatedAt: new Date().toISOString(),
+    source: { confirmed: true, beforeCount: 26, afterCount: 25, removed: [{ title: 'Renault Zoe' }] },
+    app: { confirmed: true }, site: { status: 'synced', confirmed: true }, catalog: { catalogConfirmed: true } };
+  const app = await dashboard({ cycle: finishedCycle(), fetch: (endpoint, init) => {
+    if (endpoint.includes('integration=meta-catalog&action=status') && ++catalogReads === 1) return oldCatalogRead.promise;
+    if (endpoint.includes('integration=catalogue-app') && endpoint.includes('view=summary')) {
+      summaryReads++;
+      return response({ ok: true, total: committed ? 25 : 26, electric: committed ? 4 : 5, hybrid: 21 });
+    }
+    if (!endpoint.includes('integration=catalog-sync')) return null;
+    if (init.method === 'POST') committed = true;
+    return response(committed ? completed : { ok: true, status: 'idle' });
+  } });
+  try {
+    assert.equal(summaryReads, 1);
+    await app.get('syncNow').handlers.click();
+    assert.match(app.get('syncStatus').textContent, /Sincronização concluída/);
+    assert.equal(summaryReads, 1, 'completion waits for the old dashboard read before issuing its new read');
+  } finally { oldCatalogRead.resolve(response({ configuration: { enabled: true } })); }
+  await settle();
+  assert.equal(summaryReads, 2, 'the completed job must not reuse a response requested before the stock changed');
+  assert.equal(catalogReads, 2);
+  assert.match(app.get('checkStatus').textContent, /25 viaturas · 4 elétricos · 21 híbridos/);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /26 viaturas/);
+  assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 1);
+});
+
+test('partial synchronization does not claim destination success and expired sessions clear its private result', async () => {
+  let expired = false;
+  const app = await dashboard({ fetch: endpoint => {
+    if (!endpoint.includes('integration=catalog-sync')) return null;
+    return expired ? response({ error: 'private_access_required' }, 401)
+      : response({ ok: false, status: 'partial', jobId: 'partial', source: { confirmed: true, beforeCount: 26, afterCount: 25, removed: [{ title: 'Renault Zoe' }] },
+        site: { status: 'unverified' }, catalog: { status: 'import_pending', catalogConfirmed: false } });
+  } });
+  assert.match(app.get('syncStatus').textContent, /destinos por confirmar/);
+  assert.doesNotMatch(app.get('syncStatus').textContent, /Sincronização concluída/);
+  assert.match(app.get('syncChanges').textContent, /Site EletriGO: atualização por confirmar.*Meta \/ WhatsApp: atualização por confirmar/);
+  assert.equal(app.get('syncNow').disabled, false);
+  expired = true; await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('dashboardView').hidden, true);
+  assert.equal(app.get('syncNow').disabled, true);
+  assert.equal(app.get('syncStatus').textContent, '');
+  assert.equal(app.get('syncChanges').textContent, '');
+});
+
+test('a lost start response checks the active sync instead of submitting a second import', async () => {
+  let posted = false;
+  const app = await dashboard({ fetch: (endpoint, init) => {
+    if (!endpoint.includes('integration=catalog-sync')) return null;
+    if (init.method === 'POST') { posted = true; throw Error('connection_lost'); }
+    return response(posted ? { ok: true, status: 'running', jobId: 'accepted', step: 'catalog' } : { ok: true, status: 'idle' });
+  } });
+  await app.get('syncNow').handlers.click();
+  assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 1);
+  assert.equal(app.get('syncNow').disabled, true);
+  assert.match(app.get('syncStatus').textContent, /catálogo Meta/);
+});
+
+test('an expired sync before source confirmation never claims that the stock was updated', async () => {
+  const app = await dashboard({ fetch: endpoint => endpoint.includes('integration=catalog-sync')
+    ? response({ ok: false, status: 'partial', reason: 'sync_interrupted', jobId: 'interrupted',
+      source: { status: 'pending', confirmed: false }, site: { status: 'pending' }, catalog: { status: 'pending' } }) : null });
+  assert.match(app.get('syncStatus').textContent, /sincronização ficou por confirmar/);
+  assert.doesNotMatch(app.get('syncStatus').textContent, /stock foi atualizado|Sincronização concluída/);
+  assert.equal(app.get('syncNow').disabled, false);
 });

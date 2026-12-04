@@ -56,6 +56,21 @@ test('an unavailable or invalid source preserves the latest complete list', asyn
   assert.deepEqual((await verifiedEmpty.latest()).items, []);
 });
 
+test('explicit manual force refresh reads a changed source within the same minute and preserves the old snapshot on failure', async () => {
+  const blob = memoryBlob(); let requests = 0; let current = [vehicle];
+  let failed = false;
+  const cache = createSamucarStockCache({ env: { VERCEL_ENV: 'production' }, storage: blob.storage,
+    now: () => Date.parse('2026-12-04T10:15:00Z'),
+    readSource: async () => { requests++; if (failed) throw Error('unavailable'); return current; } });
+  await cache.refresh(); current = [];
+  assert.equal((await cache.refresh()).status, 'recently_checked'); assert.equal(requests, 1);
+  assert.equal((await cache.refresh({ force: true })).count, 0); assert.equal(requests, 2);
+  assert.deepEqual((await cache.latest()).items, []);
+  failed = true;
+  await assert.rejects(cache.refresh({ force: true }));
+  assert.deepEqual((await cache.latest()).items, []);
+});
+
 test('two simultaneous refreshes commit once and do not overwrite each other', async () => {
   const blob = memoryBlob();
   const cache = createSamucarStockCache({

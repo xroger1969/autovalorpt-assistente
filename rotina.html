@@ -80,7 +80,7 @@
     .time { margin: 3px 0 10px; }
     .status { white-space: pre-line; color: var(--muted); }
     .status:empty, .hint:empty { display: none; }
-    #checkStatus.attention { color: #77400b; }
+    #checkStatus.attention, #syncStatus.attention { color: #77400b; }
     .notice:not(:empty) { margin: 8px 0; padding: 10px 12px; background: #fff3df; color: #674113; border-radius: 10px; }
     .action-details { margin-top: 8px; }
     .action-details > summary, #manualStories > details.ms-preview > summary { min-height: 44px; padding: 9px 0; font-weight: 650; }
@@ -143,7 +143,8 @@
   <script src="/extra-editorial.js?v=20261127-correcao2" defer></script>
   <script src="/whatsapp-editorial.js?v=20261126-4" defer></script>
   <script src="/stock-selection-panel.js?v=20261204-electric-first" defer></script>
-  <script src="/rotina.js?v=20261204-electric-first" defer></script>
+  <script src="/catalog-sync-panel.js?v=20261204-sync-now" defer></script>
+  <script src="/rotina.js?v=20261204-sync-now" defer></script>
 </head>
 <body>
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
@@ -160,9 +161,11 @@
       <h1 id="pageTitle">O meu stock</h1>
       <p class="lead">Stock às <strong>08h00</strong> · Publicações criativas a partir das <strong>19h00</strong>.</p>
       <div class="links"><a class="link" href="/app/index.html" target="_blank" rel="noopener">Abrir app do catálogo</a></div>
-      <section class="card action" aria-label="Atualizar stock e publicações">
-        <button id="runNow" class="primary" type="button" aria-describedby="manualStatus checkStatus" disabled>Atualizar tudo</button>
-        <p id="manualStatus" class="hint" role="status">A verificar a disponibilidade…</p>
+      <section class="card action" aria-label="Sincronizar stock agora">
+        <button id="syncNow" class="primary" type="button" aria-describedby="syncStatus syncChanges" disabled>Sincronizar agora</button>
+        <p class="hint">Procura alterações nas origens e atualiza a app, o site EletriGO e o catálogo Meta / WhatsApp. Podes sincronizar sempre que alterares o stock.</p>
+        <p id="syncStatus" class="status" role="status" aria-atomic="true"></p>
+        <p id="syncChanges" class="hint" role="status"></p>
         <p id="checkStatus" class="status" role="status" aria-atomic="true"></p>
         <section id="stockSelection" class="stock-pick" aria-labelledby="stockPickTitle">
           <h2 id="stockPickTitle">Novas viaturas do Standvirtual</h2>
@@ -184,6 +187,9 @@
         <details id="stockActionDetails" class="action-details">
           <summary>Detalhes da atualização</summary>
           <div class="details-body">
+            <h2>Atualização extra das publicações</h2>
+            <button id="runNow" class="secondary" type="button" aria-describedby="manualStatus manualHint" disabled>Atualizar publicações</button>
+            <p id="manualStatus" class="hint" role="status">A verificar a disponibilidade…</p>
             <p id="manualHint" class="hint"></p>
             <p id="checkDetails" class="status"></p>
             <p id="manualOutcome" class="status"></p>

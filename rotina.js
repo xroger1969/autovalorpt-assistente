@@ -67,6 +67,13 @@
     authenticated = value; generation++;
     const expire = () => sessionView(false, 'A sessão terminou. Volta a entrar.');
     globalThis.AutoValorStockSelection.setSession(value, api, expire, refresh);
+    globalThis.AutoValorCatalogSync.setSession(value, api, expire, async () => {
+      const current = generation;
+      // An older dashboard read may have begun before the stock was committed.
+      // Finish it, then fetch the new counts instead of joining stale work.
+      if (dashboardRequest) await dashboardRequest;
+      if (authenticated && current === generation) await Promise.all([refresh(), globalThis.AutoValorStockSelection.refresh()]);
+    });
     globalThis.AutoValorRoutineCalendar?.setSession(value, expire);
     globalThis.AutoValorWhatsappEditorial?.setSession(value, expire);
     globalThis.AutoValorExtraEditorial.setSession(value, expire, refreshAll);
@@ -83,7 +90,7 @@
       $('stockActionDetails').open = false; text('manualHint', ''); text('checkDetails', '');
       manualRead++; manualAction = ''; acceptedDay = ''; submitting = false; followRequest = false; lastResume = 0;
       manualInProgress = false; manualPollingUntil = 0; lastDashboardRead = 0;
-      $('runNow').disabled = true; text('runNow', 'Atualizar tudo'); text('manualStatus', ''); text('manualOutcome', '');
+      $('runNow').disabled = true; text('runNow', 'Atualizar publicações'); text('manualStatus', ''); text('manualOutcome', '');
       badge('instagramBrief', 'Por consultar'); $('historyPanel').open = false;
       clearChannelSync();
       clearEditorial(); badge('editorialBadge', 'Por consultar'); $('editorialPanel').open = false; $('editorialHistoryPanel').open = false;
@@ -114,7 +121,7 @@
     let hint = 'Não foi possível consultar a atualização. Toca no botão para verificar novamente.';
     let result = '';
     if (state === 'not_started' && acceptedDay !== today()) {
-      manualAction = 'manual-start'; title = 'Atualizar tudo';
+      manualAction = 'manual-start'; title = 'Atualizar publicações';
       hint = 'Stock, catálogo WhatsApp e Instagram, incluindo consulta das publicações criativas. Uma atualização extra por dia.';
     } else if (resumable) {
       manualAction = 'resume'; title = 'Continuar atualização';
@@ -630,7 +637,7 @@
     const sections = ['rotina das 08h00', 'catálogo WhatsApp', 'fotografias do Instagram', 'Stories do Instagram', 'Estado WhatsApp', 'publicações criativas', 'stock do catálogo', 'sincronização do site e da app'];
     return sections.filter((_, index) => error(index));
   }
-  function refreshAll() { return Promise.all([refreshManual(), refresh(), globalThis.AutoValorStockSelection.refresh()]); }
+  function refreshAll() { return Promise.all([refreshManual(), refresh(), globalThis.AutoValorStockSelection.refresh(), globalThis.AutoValorCatalogSync.refresh()]); }
   $('runNow').addEventListener('click', submitManual);
   $('editorialPanel').addEventListener('toggle', loadEditorialPreview);
   $('historyPanel').addEventListener('toggle', () => {
@@ -670,6 +677,7 @@
       if (authenticated && generation === version && !manualInProgress) await refresh();
     } finally { pollingManual = false; }
   }
+  setInterval(() => { void globalThis.AutoValorCatalogSync.poll(); }, 5_000);
   setInterval(() => { void pollActive(); }, 60_000);
   api('/api/admin-session').then(async session => {
     sessionView(session.authenticated === true, session.configured === false ? 'O acesso privado ainda está a ser configurado.' : '');

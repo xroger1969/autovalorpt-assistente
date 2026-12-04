@@ -59,7 +59,7 @@ test('public catalogue projects the committed snapshot without scraping, writing
     contact: { whatsapp: '351965637736' },
   });
   assert.equal(result.headers['Cache-Control'], 'no-store');
-  assert.equal(result.headers['CDN-Cache-Control'], 'public, max-age=30, must-revalidate');
+  assert.equal(result.headers['CDN-Cache-Control'], 'no-store');
   assert.equal(result.headers['Set-Cookie'], undefined);
   assert.equal(networkCalls, 0);
   assert.equal(blob.calls.some(entry => entry.method !== 'get'), false);
@@ -105,7 +105,7 @@ test('clients expecting Samucar keep their complete saved catalogue if that snap
   assert.equal(merged.code, 503);
   assert.equal(merged.body.ok, false);
   assert.equal(merged.body.items, undefined);
-  assert.equal(merged.headers['CDN-Cache-Control'], undefined);
+  assert.equal(merged.headers['CDN-Cache-Control'], 'no-store');
   const legacy = await call(handler);
   assert.equal(legacy.code, 200);
   assert.equal(legacy.body.total, 1);
@@ -192,7 +192,7 @@ test('missing, corrupt or unsafe snapshots fail closed with no empty catalogue o
     assert.equal(result.code, 503);
     assert.deepEqual(result.body, { ok: false, error: 'catalogue_unavailable' });
     assert.equal(result.headers['Cache-Control'], 'no-store');
-    assert.equal(result.headers['CDN-Cache-Control'], undefined);
+    assert.equal(result.headers['CDN-Cache-Control'], 'no-store');
   }
   const unavailable = createCatalogueAppFeed({ source: { feed: async () => {
     throw Object.assign(new Error('PRIVATE_CREDENTIAL provider-details'), { token: 'PRIVATE_CREDENTIAL' });
@@ -213,4 +213,54 @@ test('the dashboard summary counts the combined stock after classification and o
   assert.equal(summary.code, 200);
   assert.deepEqual(summary.body, { ok: true, revision: full.body.revision, updatedAt: checkedAt, total: 3, electric: 1, hybrid: 2 });
   assert.equal(full.body.items.length, summary.body.total);
+});
+
+test('a committed withdrawal is visible on the next app and summary read without a CDN waiting period', async () => {
+  const zoe = car('ID8Qzoe01', { title: 'Renault Zoe', brand: 'Renault', fuel: 'Elétrico' });
+  const tesla = car('ID8Qtes01', { title: 'Tesla Model 3', brand: 'Tesla', fuel: 'Elétrico', price: '26990.00 EUR' });
+  const plugIn = car('ID8Qplug1', { price: '19990.00 EUR' });
+  const before = snapshot([zoe, plugIn, tesla]);
+  const after = snapshot([plugIn, tesla], { checkedAt: '2026-11-26T08:12:04.000Z' });
+  const hybrid = { id: 'SAM00000000000000000000000000123456', title: 'Fiat 500 Hybrid', brand: 'Fiat',
+    year: 2021, mileage: 10000, price: 12000, fuel: 'Híbrido-Gasolina', images: [] };
+
+  for (const query of [{}, { version: '2' }, { version: '2', view: 'summary' }]) {
+    let committed = before;
+    const handler = createCatalogueAppFeed({
+      source: { feed: async key => { assert.equal(key, 'latest'); return committed; } },
+      samucar: { latest: async () => ({ revision: 'a'.repeat(64), checkedAt: after.checkedAt, items: [hybrid] }) },
+    });
+    const first = await call(handler, 'GET', query);
+    const expectedTotal = query.version === '2' ? 4 : 3;
+    assert.equal(first.code, 200);
+    assert.equal(first.body.total, expectedTotal);
+    // Both cache layers must bypass a previously fetched stable URL. A recent
+    // cached HTTP response could otherwise hide this withdrawal for 30 seconds.
+    assert.equal(first.headers['Cache-Control'], 'no-store');
+    assert.equal(first.headers['CDN-Cache-Control'], 'no-store');
+
+    committed = after;
+    const next = await call(handler, 'GET', query);
+    assert.equal(next.body.total, expectedTotal - 1);
+    assert.equal(next.body.updatedAt, after.checkedAt);
+    assert.notEqual(next.body.revision, first.body.revision);
+    assert.equal(next.headers['CDN-Cache-Control'], 'no-store');
+    if (query.view === 'summary') {
+      assert.equal(first.body.electric, 2);
+      assert.equal(next.body.electric, 1);
+      assert.equal(next.body.hybrid, 2);
+    } else {
+      assert.equal(next.body.items[0].id, tesla.id);
+      assert.equal(next.body.items.some(item => item.id === zoe.id), false);
+    }
+    const head = await call(handler, 'HEAD', query);
+    assert.equal(head.headers['CDN-Cache-Control'], 'no-store');
+    assert.equal(head.body, undefined);
+
+    committed = null;
+    const unavailable = await call(handler, 'GET', query);
+    assert.equal(unavailable.code, 503);
+    assert.equal(unavailable.body.items, undefined, 'an unavailable source must not replace the client offline copy');
+    assert.equal(unavailable.headers['CDN-Cache-Control'], 'no-store');
+  }
 });

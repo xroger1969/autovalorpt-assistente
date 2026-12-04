@@ -26,6 +26,19 @@ const rawAudit = {
   ],
 };
 
+test('manual force refresh reaches Samucar before a combined catalogue is prepared, without changing ordinary refreshes', async () => {
+  const calls = [];
+  const stockSource = { sync: async input => { calls.push(['stock', input]); return { valid: true }; },
+    audit: async () => { calls.push(['audit']); return structuredClone(rawAudit); } };
+  const source = createPreparedCatalogSource({ stockSource, storage: memoryBlob().storage,
+    samucar: { latest: async () => ({ items: [] }), refresh: async input => calls.push(['samucar', input.force]) } });
+  await syncCatalogStock(stockSource, source, { force: true });
+  assert.deepEqual(calls, [['stock', {}], ['samucar', true], ['audit']]);
+  calls.length = 0;
+  await syncCatalogStock(stockSource, source);
+  assert.deepEqual(calls, [['stock', {}], ['samucar', false], ['audit']]);
+});
+
 test('catálogo inclui as duas contas e nunca substitui as fotos originais', async () => {
   let audits = 0; let syncs = 0; let preparationCalls = 0;
   const stockSource = {

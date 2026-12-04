@@ -2,6 +2,8 @@
 
 A tarefa ChatGPT existente mantém a folha Google como espelho de consulta às 08h00 Europe/Lisbon. O servidor sincroniza diretamente o inventário completo Standvirtual num snapshot privado, preservando o histórico e validando a origem antes de cada operação. Seguem-se o catálogo Meta, a preservação do histórico Instagram, a publicação de fotografia e Story e a verificação. A folha deixa de bloquear a execução extraordinária. O servidor não escreve na folha: a atualização desse espelho continua a cargo da tarefa ChatGPT.
 
+O botão principal **Sincronizar agora** utiliza o [fluxo repetível de stock](catalog-sync.md), independente deste ciclo diário. A proteção de uma execução manual por dia abaixo aplica-se à atualização extra das publicações, acessível nos detalhes do painel, e não limita novas leituras do stock.
+
 ## Agendamento
 
 `vercel.json` substitui os quatro crons independentes das 09/10/11/12 UTC por duas entradas de arranque, 07 e 08 UTC. `Intl.DateTimeFormat` com `Europe/Lisbon` aceita apenas a entrada que corresponda à hora local 08. Cada data local tem um registo exclusivo; pedidos repetidos não iniciam outro ciclo. A precisão do arranque depende do plano de cron Vercel: uma entrada às 08 não garante execução exatamente ao minuto. O cron de tentativas de contactos comerciais mantém-se intacto.

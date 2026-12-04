@@ -1,0 +1,28 @@
+# Sincronização imediata do stock
+
+O botão **Sincronizar agora** procura alterações nas duas contas Standvirtual e no site Samucar a cada novo pedido. Atualiza o catálogo da app, solicita a importação do site EletriGO no mesmo trabalho e sincroniza o catálogo Meta / WhatsApp. Não depende da rotina das 08h00 nem do cron horário do portal. Pedidos terminados podem ser repetidos no mesmo dia.
+
+## Percurso e confirmação
+
+1. Ler o catálogo anterior e executar a sincronização validada de ambas as contas Standvirtual. Preservar escolhas, exclusões, IDs, fotografias e verificações de inventário completo.
+2. Atualizar o site Samucar com `force: true`, ultrapassando apenas o intervalo de 60 segundos entre consultas. Uma origem inválida bloqueia as operações seguintes.
+3. Ler diretamente o feed v2 guardado, comparar todos os campos comerciais com a origem auditada e apurar entradas/retiradas. O servidor confirma o feed da app, não a leitura num iPhone específico.
+4. Enviar ao endereço fixo `https://eletrigo.pt/api/sincronizar` a revisão e data acabadas de verificar. O portal consulta a origem sem cache e valida ambas antes da reconciliação. Segue-se uma comparação do catálogo público do site.
+5. Executar a sincronização Meta com os registos de importação existentes e uma verificação limitada pelo tempo disponível. Uma importação pedida ou pendente não equivale a catálogo confirmado.
+6. Voltar a ler a revisão da app antes de concluir. Uma alteração concorrente impede declarar o resultado integralmente confirmado. Só `finished` confirma todos os destinos; `partial` identifica confirmações em falta e permite novo pedido.
+
+Os 100% elétricos permanecem antes dos híbridos. Os clientes e os dois APIs públicos não reutilizam a cache HTTP da lista após a escrita. A app conserva a última cópia offline se a leitura falhar e consulta novamente quando regressa ao primeiro plano; não é necessário publicar outra versão na App Store para atualizar o stock.
+
+## Acesso e execução
+
+- `GET /api/stock?integration=catalog-sync&action=status`: estado privado, apenas leitura.
+- `POST /api/stock?integration=catalog-sync&action=start`: sessão administrativa válida e mesma origem, cria ou acompanha um trabalho ativo.
+- Registo privado: `catalog-sync/v1/production/latest.json`, com ETag/CAS. Toques simultâneos não iniciam duas importações. A execução decorre no servidor com `waitUntil`; fechar o painel não cancela o pedido.
+- Uma execução interrompida permanece por confirmar. A proteção do trabalho dura mais do que o limite de execução da plataforma; terminado esse prazo, uma nova ação explícita pode iniciar outro pedido. Os registos próprios da Meta continuam a impedir a repetição de importações incertas.
+- `AUTOVALOR_SYNC_SECRET`: segredo sensível de produção, configurado em ambos os projetos, exclusivamente no servidor. Nunca deve ir para JavaScript público, URL, diagnóstico ou repositório. O portal aceita este segredo apenas em POST e mantém o seu `CRON_SECRET` separado.
+
+A sincronização não publica fotografia, Story, conteúdo editorial ou mensagens. O ciclo extra de publicações existente continua disponível em **Detalhes da atualização** com os seus limites e registos anteriores. O estado e a ordem efetivamente visíveis na aplicação WhatsApp continuam distintos da confirmação dos dados pela Meta.
+
+## Validação
+
+Os testes cobrem retirada de um Zoe e nova sincronização no mesmo dia, duplo toque concorrente, inventário incompleto, falha independente do portal, revisão alterada durante o trabalho, autenticação, confirmação dos dados públicos, leitura imediatamente seguinte sem cache e resposta antiga do painel ainda em curso. A verificação de produção deve comparar o anúncio retirado e os totais em cada destino; a hora da consulta por si só não comprova atualização.
