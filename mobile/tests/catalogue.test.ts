@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CATALOGUE_ENDPOINT, cleanVehicleIds, filterVehicles, formatMileage, formatPrice, fuelCategory, incomingVehicleId,
   isSnapshotStale, MAX_COMPARISON_VEHICLES, MAX_VEHICLE_IMAGES, normalizeInventory, reconcileCatalogueSnapshot, STOCK_STALE_AFTER_MS,
-  toggleComparisonIds, vehicleShareMessage, vehicleShareUrl, whatsappUrl,
+  toggleComparisonIds, vehicleShareMessage, vehicleShareUrl, whatsappUrl, stockManagementUrl,
   type Vehicle,
 } from '../src/catalogue.ts';
 
@@ -63,7 +63,7 @@ test('Samucar hybrids retain direct original photos, share links and comparison 
   const hybrid = car(id, { title: 'Mercedes Classe C', brand: 'Mercedes', fuel: 'Híbrido-Diesel', image, images: [image, interior], url });
   const snapshot = normalizeInventory(payload([vehicle, hybrid]));
   assert.deepEqual(filterVehicles(snapshot.items, { fuel: 'hybrid' }), [hybrid]);
-  assert.equal(new URL(CATALOGUE_ENDPOINT).searchParams.get('version'), '2');
+  assert.equal(new URL(CATALOGUE_ENDPOINT).searchParams.get('version'), '3');
   assert.equal(vehicleShareUrl(hybrid), url);
   assert.ok(new URL(whatsappUrl(hybrid)).searchParams.get('text')?.endsWith(url));
   assert.equal(incomingVehicleId(`autovalorpt://viatura/${id}`), id);
@@ -89,6 +89,71 @@ test('preserves the full original gallery in order and makes an independent copy
   assert.equal(snapshot.items[0].image, vehicle.image);
   assert.notEqual(snapshot.items[0].images, images);
   assert.equal(images.length, 4);
+});
+
+const manualPhoto = (id: string, hash = 'b'.repeat(64)) =>
+  `https://autovalorpt-assistente.vercel.app/api/stock?integration=stock-edit-image&id=${id}&photo=${hash}`;
+
+test('v3 accepts canonical owner photos and descriptions while retaining original advert links', () => {
+  const stock = [vehicle, car('SAM6243a1e3ab754fd58d97ef5e9d5adc79', {
+    image: 'https://www.samucar.pt/api/images/migrated/123456/0.jpg',
+    url: 'https://www.samucar.pt/viaturas/mercedes-classe-c-5adc79', fuel: 'Híbrido (Gasolina)',
+  })];
+  for (const original of stock) {
+    const photo = manualPhoto(original.id);
+    const item = { ...original, image: photo, images: [photo, original.image],
+      description: '  Viatura nacional.\r\n\r\nGarantia <sob consulta>.  ',
+      ownerEdits: { version: 1, identityDigest: 'a'.repeat(64), revision: 'c'.repeat(64), fields: ['images', 'description'] } };
+    const snapshot = normalizeInventory({ ...payload([item]), ownerHidden: [{ id: 'ID8Qhidden', identityDigest: 'd'.repeat(64) }] });
+    assert.equal(snapshot.items[0].url, original.url);
+    assert.equal(snapshot.items[0].image, photo);
+    assert.deepEqual(snapshot.items[0].images, [photo, original.image]);
+    assert.equal(snapshot.items[0].description, 'Viatura nacional.\n\nGarantia <sob consulta>.');
+    assert.equal(Object.hasOwn(snapshot.items[0], 'ownerEdits'), false);
+    assert.equal(Object.hasOwn(snapshot, 'ownerHidden'), false);
+    assert.deepEqual(normalizeInventory(payload(JSON.parse(JSON.stringify(snapshot.items)))).items, snapshot.items);
+  }
+});
+
+test('manual photo validation rejects other IDs, hosts, credentials and noncanonical query strings', () => {
+  const good = manualPhoto(vehicle.id);
+  const attacks = [
+    manualPhoto('ID8Qother'), manualPhoto(vehicle.id, 'B'.repeat(64)), manualPhoto(vehicle.id, 'b'.repeat(63)),
+    good.replace('https:', 'http:'), good.replace('.vercel.app', '.vercel.app.evil.test'),
+    good.replace('https://', 'https://user:secret@'), good + '#photo', good + '&token=private',
+    good + '&photo=' + 'c'.repeat(64), good.replace('&id=', '&id=ID8Qother&id='),
+    good.replace('?integration=stock-edit-image&id=' + vehicle.id, '?id=' + vehicle.id + '&integration=stock-edit-image'),
+    good.replace('&id=' + vehicle.id, '&id=%49' + vehicle.id.slice(1)),
+    good.replace('/api/stock?', '/api/stock/?'), good.replace('stock-edit-image', 'stock-edit'),
+  ];
+  for (const image of attacks) assert.throws(() => normalizeInventory(payload([{ ...vehicle, image, images: [image] }])), image);
+  assert.throws(() => normalizeInventory(payload([{ ...vehicle, url: good }])));
+});
+
+test('optional descriptions are bounded and description edits refresh even with unchanged snapshot metadata', () => {
+  const previous = normalizeInventory(payload());
+  assert.equal(Object.hasOwn(previous.items[0], 'description'), false);
+  const described = normalizeInventory(payload([{ ...vehicle, description: 'Descrição da viatura.\nGarantia sob consulta.' }]));
+  assert.equal(reconcileCatalogueSnapshot(previous, described), described);
+  assert.equal(reconcileCatalogueSnapshot(described, previous), previous);
+  for (const description of ['', 'a'.repeat(4000), 'Outro texto.']) {
+    const received = normalizeInventory(payload([{ ...vehicle, description }]));
+    assert.equal(received.items[0].description, description);
+    assert.equal(reconcileCatalogueSnapshot(described, received), received);
+  }
+  for (const description of [null, {}, 123, 'a'.repeat(4001), 'texto\u0000oculto', 'texto\u000boculto']) {
+    assert.throws(() => normalizeInventory({ ...payload(), items: [{ ...vehicle, description }] }));
+  }
+});
+
+test('native management opens the protected site without carrying app credentials', () => {
+  assert.equal(stockManagementUrl(), 'https://autovalorpt-assistente.vercel.app/stock-editar.html');
+  for (const id of ['ID8Q1n7N', 'SAM' + 'a'.repeat(32)]) {
+    assert.equal(stockManagementUrl(id), 'https://autovalorpt-assistente.vercel.app/stock-editar.html?id=' + id);
+  }
+  for (const id of ['https://evil.example', 'ID8Q1n7N&access=private', '../admin', 'ID8Q1n7N#secret', '']) {
+    assert.throws(() => stockManagementUrl(id));
+  }
 });
 
 test('legacy saved catalogues without a gallery remain usable with the original cover', () => {

@@ -6,6 +6,18 @@ O projeto usa Expo e TypeScript. As versões concretas das dependências estão 
 
 ## Estado da entrega
 
+### Preparação de edição central — 04/12/2026
+
+Esta alteração parte de `a651a312a75fb6bcbd5d9a914348306b6326e87c`, da branch `feat/eletrigo-chat-tawk-20261203`, cujo `app.json` identifica **EletriGO 1.1.3**. Conserva o chat Tawk e a correção da janela de conversa, os alertas, as pesquisas guardadas, os guias, as fichas técnicas e o aviso de atualização. O código nativo antigo de `main` não serve de base para esta atualização.
+
+**Mais → Gerir o meu stock** abre `https://autovalorpt-assistente.vercel.app/stock-editar.html` no navegador através de `Linking`. O proprietário autentica-se no editor com o acesso privado existente. A app não recebe nem guarda cookies administrativos, palavras-passe ou tokens; o acesso ao catálogo público não dá permissão para editar.
+
+O cliente preparado pede `version=3`, mostra a descrição opcional em texto simples e aceita fotografias manuais apenas no URL canónico do servidor AutoValorPT, com o ID exato da viatura e um digest hexadecimal minúsculo de 64 caracteres. As galerias originais e o anúncio de origem são preservados. Descrições são limitadas a 4000 caracteres e mudanças nessa descrição renovam o ecrã mesmo se a data e a revisão do snapshot forem iguais às da cópia guardada. A chave do snapshot passa a v3, mantendo a leitura das cópias v2 e v1 e as preferências existentes.
+
+**Estado: preparado em código, sem nova compilação, submissão ou publicação.** As versões 1.1.3 já instaladas continuam a pedir v2 e a receber preço, quilómetros e disponibilidade; não recebem este novo atalho nem descrição ou novas fotografias do editor. O servidor conserva as fotografias originais no contrato v2 para impedir que um URL desconhecido invalide o catálogo no cliente antigo. Estas capacidades v3 só chegam ao iPhone depois de uma nova build nativa distribuída. As entregas de novembro documentadas abaixo são históricas.
+
+Verificação local desta preparação: TypeScript e **48 testes nativos aprovados**; exportação dos bundles iOS e Android concluída com `EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 CI=1`. Esta exportação gera JavaScript/Hermes e recursos locais; não gera uma IPA assinada nem executa uma build EAS. A validação visual final continua a depender de um dispositivo ou simulador nativo.
+
 ### Correção da galeria em 27/11/2026
 
 O endpoint público foi verificado com **10 viaturas e 221 fotografias originais** (snapshot `2026-11-27T08:00:39.973Z`). A build 3 abaixo continua anterior à galeria. A build 4 inclui também a correção da migração da cópia local: mesmo que a revisão e a data do servidor coincidam com as guardadas pela app antiga, a primeira resposta válida repõe a galeria completa. O rodapé passa a identificar também o número nativo da compilação, para distinguir builds da mesma versão 1.0.0.
@@ -55,7 +67,7 @@ O workflow GitHub Actions [Validate desta alteração](https://github.com/xroger
 A aplicação lê o endpoint público:
 
 ```text
-https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app
+https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=3
 ```
 
 Este endpoint disponibiliza o último snapshot de stock sincronizado pelo sistema usado em `stock-rapido.html`, a mesma fonte comercial do catálogo WhatsApp. A app não precisa do código privado do gestor, de cookies administrativos nem de tokens Meta.

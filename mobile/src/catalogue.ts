@@ -1,5 +1,6 @@
 /** Public catalogue data only. This module cannot update stock or publish messages. */
-export const CATALOGUE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=2';
+export const CATALOGUE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=3';
+const MANAGEMENT_ORIGIN = 'https://autovalorpt-assistente.vercel.app';
 export const WHATSAPP_NUMBER = '351965637736';
 export const MAX_COMPARISON_VEHICLES = 3;
 export const STOCK_STALE_AFTER_MS = 36 * 60 * 60 * 1000;
@@ -19,6 +20,7 @@ export interface Vehicle {
   mileage: number | null;
   price: number;
   fuel: string;
+  description?: string;
   image: string;
   images: string[];
   url: string;
@@ -83,6 +85,19 @@ export function isVehicleId(value: unknown): value is string {
   return typeof value === 'string' && (STANDVIRTUAL_ID.test(value) || SAMUCAR_ID.test(value));
 }
 
+/** Opens the existing protected web editor; it never includes a credential. */
+export function stockManagementUrl(id: string | null = null): string {
+  if (id === null) return `${MANAGEMENT_ORIGIN}/stock-editar.html`;
+  if (!isVehicleId(id)) throw new Error('Viatura inválida.');
+  return `${MANAGEMENT_ORIGIN}/stock-editar.html?id=${encodeURIComponent(id)}`;
+}
+
+function vehicleDescription(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.length > 4000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw invalidInventory();
+  return value.normalize('NFC').replace(/\r\n?/g, '\n').trim();
+}
+
 export function incomingVehicleId(url: string | null | undefined): string | null {
   const id = typeof url === 'string' ? /^autovalorpt:\/\/viatura\/([^/]+)$/.exec(url)?.[1] : undefined;
   return isVehicleId(id) ? id : null;
@@ -92,9 +107,13 @@ function publicUrl(value: unknown, kind: 'advert' | 'image', id: string): string
   if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) throw invalidInventory();
   let url: URL;
   try { url = new URL(value); } catch { throw invalidInventory(); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) {
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) {
     throw invalidInventory();
   }
+  const photo = url.searchParams.get('photo');
+  if (kind === 'image' && REVISION.test(photo || '') &&
+      value === `${MANAGEMENT_ORIGIN}/api/stock?integration=stock-edit-image&id=${id}&photo=${photo}`) return value;
+  if (url.search) throw invalidInventory();
   if (SAMUCAR_ID.test(id)) {
     const matchesPath = kind === 'advert'
       ? SAMUCAR_ADVERT_PATH.exec(url.pathname)?.[1] === id.slice(-6)
@@ -143,11 +162,13 @@ export function normalizeInventory(payload: unknown): Snapshot {
     }
     ids.add(item.id);
     const image = publicUrl(item.image, 'image', item.id);
+    const description = vehicleDescription(item.description);
     // Never spread the server object into local storage or components.
     return {
       id: item.id, title: text(item.title, 500), brand: text(item.brand, 100),
       year: item.year as number | null, mileage: item.mileage as number | null,
       price: item.price, fuel: text(item.fuel, 100, true),
+      ...(description !== undefined ? { description } : {}),
       image, images: normalizeImages(item.images, image, item.id), url: publicUrl(item.url, 'advert', item.id),
     };
   });
@@ -165,7 +186,7 @@ export function reconcileCatalogueSnapshot(previous: Snapshot | null, next: Snap
     const current = next.items[index];
     return item.id === current.id && item.title === current.title && item.brand === current.brand &&
       item.year === current.year && item.mileage === current.mileage && item.price === current.price &&
-      item.fuel === current.fuel && item.image === current.image && item.url === current.url &&
+      item.fuel === current.fuel && item.description === current.description && item.image === current.image && item.url === current.url &&
       item.images.length === current.images.length && item.images.every((image, photoIndex) => image === current.images[photoIndex]);
   });
   return unchanged ? previous : next;
