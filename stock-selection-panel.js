@@ -56,8 +56,8 @@
     const list = $('stockPickRows'); list.replaceChildren();
     if (!mode) { controls(); return; }
     $('stockPickHelp').textContent = mode === 'all'
-      ? 'Os anúncios assinalados como possíveis duplicados serão incluídos. Se forem o mesmo carro, toca em «Escolher viaturas» e marca só um.'
-      : 'Marca os anúncios que queres incluir. Os que deixares por marcar serão ignorados nas próximas sincronizações.';
+      ? 'Os anúncios assinalados como possíveis duplicados serão incluídos. Se forem o mesmo carro, toca em «Escolher viaturas» e marca só um. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.'
+      : 'Marca os anúncios que queres incluir. Os que deixares por marcar serão ignorados nas próximas sincronizações. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.';
     const related = review.related || [], inCatalog = new Set(related.map(row => row.id));
     const allRows = new Map([...related, ...review.pending].map(row => [row.id, row]));
     const groups = new Map();

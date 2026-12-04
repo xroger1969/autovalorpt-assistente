@@ -27,7 +27,7 @@ test('equal listing IDs occur once, confirmed duplicate listings keep a chosen a
   const review = stockSelectionReview(inventory(a, b), []);
   assert.equal(review.pending.length, 2);
   assert.deepEqual(review.pending[0].duplicateIds, [second]);
-  assert.deepEqual(apply(review, 'all'), { selectedIds: [first], ignoredIds: [second] });
+  assert.deepEqual(apply(review, 'all'), { selectedIds: [second], ignoredIds: [first] });
   assert.deepEqual(apply(review, 'choose', [second]), { selectedIds: [second], ignoredIds: [first] });
   assert.equal(review.pending[1].image, b.image);
   assert.throws(() => apply(review, 'choose', [first, second]), { code: 'stock_selection_duplicate' });
@@ -77,7 +77,7 @@ test('a plate-only advert cannot link conflicting VINs, but can join one unambig
   assert.deepEqual(priorChoice.pending[0].possibleDuplicateIds, [first]);
   review = stockSelectionReview(inventory(a, b, { ...c, vin: vinA, plate: undefined }), []);
   assert.deepEqual(review.pending[1].duplicateIds, [first, third]);
-  assert.deepEqual(apply(review, 'all').selectedIds, [first]);
+  assert.deepEqual(apply(review, 'all').selectedIds, [second]);
 });
 
 test('stale or malformed decisions cannot accept a changed, hidden, or unrelated advert', () => {

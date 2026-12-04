@@ -9,6 +9,7 @@ import { memoryBlob } from './helpers/memory-blob.mjs';
 import { createCatalogueAppFeed } from '../lib/catalogue-app-feed.js';
 import { stockFeedXml } from '../lib/stock-feed-handler.js';
 import { stockPhotoIdentity, originalPhotoGallery } from '../lib/stock-photos.js';
+import { STOCK_SOURCE_POLICY_VERSION } from '../lib/stock-source-policy.js';
 
 const STATE = 'stock-source/v1/production/state.json';
 const AUTOVALORPT = STOCK_INVENTORIES.find(source => source.id === 'autovalorpt').url;
@@ -18,11 +19,11 @@ const car = (id, fields = {}) => ({ id, title: 'Tesla Model 3 | 2022 | 138 000 k
   description: 'Tesla Model 3. Elétrico. 2022. 138 000 km.', availability: 'in stock', condition: 'used',
   price: '31990.00 EUR', link: `https://www.standvirtual.com/carros/anuncio/tesla-model-3-${id}.html`,
   image_link: `https://ireland.apollo.olxcdn.com/v1/files/${id}/image`, brand: 'Tesla', ...fields });
-const advert = item => ({ title: 'Tesla Model 3', url: item.link,
+const advert = item => ({ title: item.sourceTitle || 'Tesla Model 3', url: item.link,
   price: { currencyCode: 'EUR', grossMinorAmount: Math.round(Number(item.price.split(' ')[0]) * 100) },
   photos: (item.photos || [item.image_link]).slice(0, 5), attributes: [
-    { key: 'make', value: 'tesla', valueLabel: 'Tesla' }, { key: 'new_used', value: 'used' },
-    { key: 'first_registration_year', value: '2022' }, { key: 'mileage', value: '138000' },
+    { key: 'make', value: item.brand.toLowerCase(), valueLabel: item.brand }, { key: 'new_used', value: 'used' },
+    { key: 'first_registration_year', value: String(item.sourceYear || 2022) }, { key: 'mileage', value: String(item.sourceMileage || 138000) },
     { key: 'fuel_type', value: 'electric', valueLabel: 'Elétrico' },
     ...(item.plate ? [{ key: 'registration_plate', value: item.plate }] : [])
   ] });
@@ -30,7 +31,7 @@ const html = (items, count = items.length) => `<script id="__NEXT_DATA__" type="
   numberOfActiveAdverts: count, urqlState: { list: { data: JSON.stringify({ publishedAds: { total: count, ads: items.map(advert) } }) } }
 } } })}</script>`;
 const advertHtml = (item, owner) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: {
-  advertDetailsId: item.id, advert: { title: 'Tesla Model 3', url: item.link, status: 'ACTIVE',
+  advertDetailsId: item.id, advert: { title: item.sourceTitle || 'Tesla Model 3', url: item.link, status: 'ACTIVE',
     price: { currency: 'EUR', value: item.price.split(' ')[0] }, seller: { sellerUrl: owner },
     images: { photos: (item.photos || [item.image_link]).map(url => ({ url })) } }
 } } })}</script>`;
@@ -573,7 +574,7 @@ test('photo identities accept exactly the original CDN path supported by the web
   assert.equal(f.blob.calls.slice(callsBefore).some(call => call.method === 'put'), false);
 });
 
-test('automatic sync holds arrivals on both destinations, applies one decision, and keeps both social inventories', async () => {
+test('automatic sync holds arrivals, applies the own-account choice and suppresses confirmed social duplicates', async () => {
   const f = fixture(); await f.source.sync();
   const first = car('ID8choose1', { plate: 'AA-11-AA' }); const second = car('ID8choose2', { plate: 'AA11AA' });
   f.data.items.push(first);
@@ -598,10 +599,10 @@ test('automatic sync holds arrivals on both destinations, applies one decision, 
   assert.equal((await f.source.audit()).valid, true);
   assert.equal((await f.source.review()).pending.length, 0);
   assert.equal((await f.source.sync()).expectedCount, 3);
-  assert.ok((await f.source.loadFeed()).some(item => item.id === first.id && item.availability === 'in stock'));
+  assert.ok(!(await f.source.loadFeed()).some(item => item.id === first.id && item.availability === 'in stock'));
   f.data.items = f.data.items.filter(item => item.id !== first.id);
   assert.equal((await f.source.sync()).valid, true);
-  assert.ok((await f.source.loadFeed()).some(item => item.id === first.id && item.availability === 'out of stock'));
+  assert.ok(!(await f.source.loadFeed()).some(item => item.id === first.id && item.availability === 'in stock'));
 });
 
 test('an explicit empty selection survives refresh and both destinations serve only the approved set', async () => {
@@ -624,4 +625,81 @@ test('a changed batch invalidates approval without advancing either public catal
   f.data.autovalorptItems.push(car('ID8fresh2'));
   assert.equal((await f.source.decide({ revision: before.revision, mode: 'all' })).reason, 'stock_selection_stale');
   assert.deepEqual(await f.source.feed('latest'), original);
+});
+
+async function excludedPeugeotFixture(options = {}) {
+  const base = car('ID8stock1');
+  const f = fixture({ items: [base], autovalorptItems: [base], seed: [base], ...options });
+  assert.equal((await f.source.sync()).valid, true);
+  const own = car('ID8Q1n7N', { brand: 'Peugeot', sourceTitle: 'Peugeot e-2008 50 kWh Active Pack',
+    sourceYear: 2021, sourceMileage: 119980, price: '17490.00 EUR',
+    photos: Array.from({ length: 23 }, (_, i) => `https://ireland.apollo.olxcdn.com/v1/files/ID8Q1n7N${i ? '-photo-' + i : ''}/image`) });
+  const alternative = car('ID8Q1qR4', { brand: 'Peugeot', sourceTitle: 'Peugeot e-2008 50 kWh Active Pack',
+    sourceYear: 2021, sourceMileage: 120000, price: '17990.00 EUR' });
+  const unrelated = car('ID8other1');
+  f.data.items.push(alternative, unrelated); f.data.autovalorptItems = [own];
+  const record = f.blob.records.get(STATE), state = JSON.parse(record.text);
+  // Reproduce the pre-policy production choice: both Peugeot adverts and an
+  // unrelated car were excluded; social history already contained them.
+  delete state.selection.sourcePolicyVersion;
+  delete state.selection.sourcePolicyAppliedAt;
+  delete state.selection.sourcePolicyGroups;
+  state.selection.ignoredIds = [own.id, alternative.id, unrelated.id];
+  state.selection.socialItems = [own, alternative, unrelated];
+  f.blob.records.set(STATE, { ...record, text: JSON.stringify(state) });
+  return { ...f, own, alternative, unrelated };
+}
+
+test('authorized own-account restoration reaches app, Meta and social stock once with its complete original data', async () => {
+  const f = await excludedPeugeotFixture();
+  const before = await f.source.feed('latest');
+  assert.equal((await f.source.audit()).reason, 'stock_source_changed');
+  const first = await f.source.sync(); assert.equal(first.valid, true);
+  assert.deepEqual(first.items.map(item => item.id), ['ID8Q1n7N', 'ID8stock1']);
+  const saved = JSON.parse(f.blob.records.get(STATE).text);
+  assert.equal(saved.selection.sourcePolicyVersion, STOCK_SOURCE_POLICY_VERSION);
+  assert.ok(Number.isFinite(Date.parse(saved.selection.sourcePolicyAppliedAt)));
+  assert.deepEqual(saved.selection.ignoredIds, [f.alternative.id, f.unrelated.id].sort());
+  const app = await publicCatalogue(f.source), selected = app.items.find(item => item.id === f.own.id);
+  assert.equal(selected.title, f.own.sourceTitle); assert.equal(selected.year, 2021);
+  assert.equal(selected.mileage, 119980); assert.equal(selected.price, 17490);
+  assert.deepEqual(selected.images, f.own.photos);
+  const xml = stockFeedXml((await f.source.feed('latest')).csv);
+  assert.match(xml, /17490\.00 EUR/); assert.ok(xml.includes(f.own.id));
+  assert.ok(!xml.includes(f.alternative.id)); assert.ok(!xml.includes(f.unrelated.id));
+  const social = await f.source.loadFeed();
+  assert.ok(social.some(item => item.id === f.own.id && item.availability === 'in stock'));
+  assert.ok(social.some(item => item.id === f.alternative.id && item.availability === 'out of stock'));
+  assert.ok(social.some(item => item.id === f.unrelated.id && item.availability === 'in stock'));
+  assert.equal((await f.source.feed(before.fingerprint)).csv, before.csv);
+
+  // It is the account which wins, even after its price becomes the higher one.
+  f.own.price = '21990.00 EUR';
+  const repeated = await f.source.sync(); assert.equal(repeated.valid, true);
+  assert.equal(repeated.items.find(item => item.id === f.own.id).price, '21990.00 EUR');
+  assert.ok(!repeated.items.some(item => item.id === f.alternative.id));
+  assert.equal(JSON.parse(f.blob.records.get(STATE).text).selection.sourcePolicyAppliedAt,
+    saved.selection.sourcePolicyAppliedAt);
+  assert.equal((await f.source.audit()).valid, true);
+});
+
+test('a failed gallery or conflicting state write cannot partially apply the own-account restoration', async () => {
+  for (const mode of ['gallery', 'conflict']) {
+    let breakGallery = false;
+    const f = await excludedPeugeotFixture({ respond: url => breakGallery && url.includes('ID8Q1n7N')
+      ? new Response('<html>Unavailable</html>', { headers: { 'content-type': 'text/html' } }) : null });
+    const prior = f.blob.records.get(STATE).text;
+    let source = f.source;
+    if (mode === 'gallery') breakGallery = true;
+    else source = createStockSource({ env, now, fetchImpl: f.fetchImpl, storage: { ...f.blob.storage,
+      async put(path, value, options) {
+        if (path === STATE) throw Object.assign(new Error('conflict'), { status: 412 });
+        return f.blob.storage.put(path, value, options);
+      } } });
+    const result = await source.sync();
+    assert.equal(result.valid, false, mode);
+    assert.equal(f.blob.records.get(STATE).text, prior, mode);
+    assert.equal(JSON.parse(prior).selection.sourcePolicyVersion, undefined);
+    assert.equal((await f.source.feed('latest')).count, 1);
+  }
 });

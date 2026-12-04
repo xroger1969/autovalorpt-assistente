@@ -2,6 +2,14 @@
 
 O botão **Sincronizar agora** procura alterações nas duas contas Standvirtual e no site Samucar a cada novo pedido. Atualiza o catálogo da app, solicita a importação do site EletriGO no mesmo trabalho e sincroniza o catálogo Meta / WhatsApp. Não depende da rotina das 08h00 nem do cron horário do portal. Pedidos terminados podem ser repetidos no mesmo dia.
 
+## Prioridade da conta AutoValorPT
+
+Por instrução do proprietário em 4 de dezembro de 2026, quando a mesma viatura está anunciada nas duas contas Standvirtual, prevalece o anúncio de `abigailbrito.standvirtual.com` (origem `autovalorpt`) sobre o de `spremium.standvirtual.com` (origem `samucar`). A diferença de preços pode ser intencional: a regra escolhe a conta, nunca o preço mais baixo. O ID, preço, quilometragem e galeria pertencem integralmente ao anúncio escolhido.
+
+A identidade comum exige VIN/matrícula coerentes ou uma relação confirmada pelo proprietário. Marca, modelo, ano e preços semelhantes não autorizam uma fusão. O par Peugeot e-2008 `ID8Q1n7N` (AutoValorPT) / `ID8Q1qR4` (Samucar) foi confirmado expressamente neste pedido. A primeira aplicação da política repõe apenas o anúncio próprio anteriormente excluído; as restantes escolhas são preservadas. O marcador da política e os grupos confirmados ficam no estado privado, na mesma gravação condicional do catálogo.
+
+A regra é aplicada às sincronizações manuais e automáticas e ao stock que alimenta as futuras publicações. Os anúncios históricos e os snapshots imutáveis são preservados. Se o anúncio próprio sair da origem, uma contraparte confirmada ainda ativa pode ser usada; quando ambos saem, a viatura fica indisponível. A ordenação de 100% elétricos antes dos híbridos continua a aplicar-se ao resultado.
+
 ## Percurso e confirmação
 
 1. Ler o catálogo anterior e executar a sincronização validada de ambas as contas Standvirtual. Preservar escolhas, exclusões, IDs, fotografias e verificações de inventário completo.

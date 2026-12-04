@@ -10,6 +10,12 @@ Pedido do proprietário, reafirmado em 4 de dezembro de 2026: todas as listas de
 - Preservar a seleção aprovada, a deduplicação, os identificadores, os preços, as fotografias e os filtros. A prioridade não autoriza incluir novos anúncios sem a decisão existente.
 - Listas de importação que também mostrem outros combustíveis colocam essas viaturas depois dos híbridos, sem alterar a elegibilidade de cada destino.
 
+## Prioridade entre anúncios da mesma viatura
+
+Em 4 de dezembro de 2026, o proprietário confirmou que as diferenças de preço entre a sua conta Standvirtual e a da Samucar são intencionais e determinou a prioridade da sua conta (`autovalorpt`, inventário `abigailbrito`). A política de origem escolhe um único anúncio completo para cada viatura identificada com segurança; só depois se aplica a ordenação por combustível. Não confundir esta escolha de origem com ordenar todos os anúncios da AutoValorPT antes dos elétricos de outras contas.
+
+A relação confirmada entre os anúncios Peugeot `ID8Q1n7N` e `ID8Q1qR4` autoriza a reposição do primeiro, anteriormente excluído. As outras seleções e ocultações de fotografias mantêm-se. Esta decisão é específica e não altera a exigência de confirmação para anúncios novos sem relação com uma viatura já selecionada. Consultar `docs/catalog-sync.md` para o comportamento das futuras sincronizações.
+
 ## Aplicação
 
 `app/catalogue-core.js` centraliza `fuelCategory`, `fuelPriority` e `sortElectricFirst`. O catálogo público da app e o XML Meta usam `catalogueVehicles`/`filterVehicles`, que aplicam a prioridade antes do critério secundário. A app iOS já aplica a mesma regra em `mobile/src/catalogue.ts`. As listas para escolher anúncios e criar vídeos também apresentam os elétricos primeiro; a conta de origem é informativa.
