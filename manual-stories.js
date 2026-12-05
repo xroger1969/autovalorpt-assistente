@@ -20,7 +20,10 @@
       <div class="ms-actions">
         <a id="vehicleDownload" class="ms-action" download>Descarregar MP4</a>
         <button id="publishStory" class="ms-action ms-publish" type="button" disabled>Publicar Story agora</button>
+        <button id="publishReel" class="ms-action ms-publish" type="button" disabled>Publicar Reel no Instagram</button>
       </div>
+      <p id="reelFeedback" class="ms-message" role="status" aria-live="polite"></p>
+      <a id="reelLink" class="ms-action" target="_blank" rel="noopener noreferrer" hidden>Ver Reel publicado</a>
     </${previewTag}>
     <p id="vehicleStatus" class="ms-message" role="status" aria-live="polite"></p>
     <button id="resumeVideo" class="ms-action" type="button" hidden>Acompanhar vídeo</button>
@@ -74,7 +77,9 @@
     story_publishing_limit_reached: 'O Instagram atingiu o limite de publicações. Tenta mais tarde.',
     wrong_story_account: 'A conta ligada à Meta não corresponde a @autovalorpt.',
     video_signing_not_configured: 'A ligação privada ao vídeo precisa de configuração.',
-    production_only: 'Abre o painel de produção para preparar ou publicar um vídeo.'
+    production_only: 'Abre o painel de produção para preparar ou publicar um vídeo.',
+    token_store_unreadable: 'Não foi possível ler a autorização do Instagram. Volta a verificar a ligação.',
+    instagram_reconnect_required: 'É necessário renovar a autorização do Instagram.'
   };
   const outcomes = {
     ready: 'O servidor não registou um envio. Revê o vídeo antes de confirmar.',
@@ -91,6 +96,7 @@
   let stock = [], stockAt = 0, preview = null, phase = '', confirmation = null;
   let pending = new Map();
   let preparation = null, preparationTimer = null, preparationRequest = null, preparationVersion = 0;
+  let reelBusy = false, reelTimer = null, reelReceipt = null, reelChecks = 0, reelResumes = 0;
 
   function message(text = '', tone = '') {
     $('vehicleStatus').textContent = text;
@@ -186,6 +192,7 @@
     $('resumeVideo').disabled = !authenticated || busy;
     $('resumeVideo').textContent = preparation?.failed ? 'Tentar criar novamente' : 'Acompanhar vídeo';
     $('publishStory').disabled = !canPublish() && !canPrepareAnother();
+    if ($('publishReel')) $('publishReel').disabled = !authenticated || busy || reelBusy || !preview || preview.mediaError || $('vehicleVideo').readyState < 1;
     const labels = { published: 'Preparar novo Story desta viatura', preparing: 'Continuar este envio',
       busy: 'A aguardar o resultado', review_required: 'A aguardar o resultado' };
     $('publishStory').textContent = labels[phase] || (canPrepareAnother() ? 'Rever vídeo desta viatura' : 'Publicar Story agora');
@@ -217,6 +224,9 @@
   }
   function clearPreview() {
     if ($('confirmStory').open) $('confirmStory').close();
+    clearTimeout(reelTimer); reelTimer = null; reelBusy = false; reelReceipt = null;
+    if ($('reelFeedback')) $('reelFeedback').textContent = '';
+    if ($('reelLink')) { $('reelLink').hidden = true; $('reelLink').removeAttribute('href'); }
     preview = null; confirmation = null; phase = '';
     const player = $('vehicleVideo');
     if (player.hasAttribute('src')) { player.pause(); player.removeAttribute('src'); player.load(); }
@@ -249,7 +259,7 @@
   async function request(action, body) {
     const version = sessionVersion;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), action === 'publish' ? 20000 : 35000);
+    const timeout = setTimeout(() => controller.abort(), ['publish', 'reel-publish'].includes(action) ? 20000 : 35000);
     try {
       const response = await fetch('/api/stock?integration=instagram-sync&action=stories-manual-' + action, {
         method: body ? 'POST' : 'GET', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
@@ -544,6 +554,81 @@
     if (result) showOutcome(result, attempt);
     else queueStatus(attempt, 0);
   }
+  // Separate signed receipts and durable server ledgers; no resend after a timeout.
+  function reelMessage(value) { if ($('reelFeedback')) $('reelFeedback').textContent = value; }
+  function reelLink(value) {
+    if (!$('reelLink')) return;
+    try {
+      const url = new URL(value), segments = url.pathname.split('/').filter(Boolean);
+      if (url.protocol !== 'https:' || !['instagram.com','www.instagram.com'].includes(url.hostname) ||
+          url.username || url.password || url.port || url.search || url.hash || segments.length !== 2 ||
+          segments[0] !== 'reel' || !/^[A-Za-z0-9_-]+$/.test(segments[1])) return;
+      $('reelLink').href = url.href; $('reelLink').hidden = false;
+    } catch { /* Keep link hidden until verified by Meta. */ }
+  }
+  function currentReel(reviewed, version) { return authenticated && preview === reviewed && sessionVersion === version; }
+  function finishReel(reviewed, version, result) {
+    if (!currentReel(reviewed, version)) return;
+    const status = result?.status;
+    if (status === 'published') {
+      reelMessage('Reel publicado e confirmado pelo Instagram.' + (result.permalink ? '' : ' A ligação direta ainda não está disponível.'));
+      reelLink(result.permalink); reelBusy = false; updateControls(); return;
+    }
+    if (['busy', 'review_required', 'preparing', 'ready'].includes(status) && reelChecks < 48) {
+      reelMessage(status === 'review_required' ? 'Publicação por confirmar. A consultar a Meta sem duplicar o envio…' : 'A aguardar confirmação do Instagram…');
+      if (status === 'preparing' && result.canContinueAutomatically === true && reelResumes < 3) {
+        reelResumes++;
+        void sendReel(reviewed, version, true); return;
+      }
+      reelTimer = setTimeout(() => { void checkReel(reviewed, version); }, 8000);
+      return;
+    }
+    reelBusy = false; updateControls();
+    reelMessage(reasons[result?.reason] || (status === 'failed' ? 'O envio do Reel falhou. Revê o vídeo e tenta novamente.' :
+      status === 'canceled' ? 'Os dados da viatura mudaram. Revê o vídeo atualizado.' :
+      status === 'authorization_required' ? 'A autorização da Meta precisa de verificação.' :
+      status === 'disabled' ? 'A publicação está desativada.' : 'Reel por confirmar. Volta a consultar este vídeo; não foi repetido o envio.'));
+  }
+  async function checkReel(reviewed, version) {
+    if (!currentReel(reviewed, version) || !reelReceipt) return;
+    reelChecks++;
+    try { finishReel(reviewed, version, await request('reel-status', reelReceipt)); }
+    catch (error) {
+      if (!currentReel(reviewed, version)) return;
+      if (reelChecks < 48) reelTimer = setTimeout(() => { void checkReel(reviewed, version); }, 12000);
+      else { reelBusy = false; updateControls(); reelMessage(error.message + ' Publicação por confirmar.'); }
+    }
+  }
+  async function sendReel(reviewed, version, automatic = false) {
+    if (!currentReel(reviewed, version) || !reelReceipt) return;
+    try {
+      const result = await request('reel-publish', { ...reelReceipt, confirmed: true, background: true, ...(automatic ? { automatic: true } : {}) });
+      if (currentReel(reviewed, version)) finishReel(reviewed, version, result);
+    } catch (error) {
+      if (!currentReel(reviewed, version)) return;
+      reelMessage('O pedido ficou sem resposta. A consultar o estado antes de qualquer novo envio.');
+      void checkReel(reviewed, version);
+    }
+  }
+  $('publishReel')?.addEventListener('click', async () => {
+    if (!authenticated || busy || reelBusy || !preview || preview.mediaError || $('vehicleVideo').readyState < 1) return;
+    const reviewed = preview, version = sessionVersion;
+    $('vehicleVideo').pause();
+    if (!globalThis.confirm('Confirmas que reveste este vídeo de ' + reviewed.title + ' e queres publicá-lo como Reel permanente em @autovalorpt?')) return;
+    reelBusy = true; reelChecks = 0; reelResumes = 0; updateControls(); reelMessage('A verificar o vídeo para publicação como Reel…');
+    try {
+      const result = await request('reel-review', { id: reviewed.id, fingerprint: reviewed.fingerprint });
+      if (!currentReel(reviewed, version)) return;
+      reelReceipt = receiptOf(validReceipt(result.pendingPublication) ? result.pendingPublication : result);
+      if (!validReceipt(reelReceipt) || reelReceipt.id !== reviewed.id) throw new Error('Não foi possível validar o envio.');
+      if (['published', 'busy', 'review_required'].includes(result.publicationStatus)) { void checkReel(reviewed, version); return; }
+      if (!result.publicationEnabled || reelReceipt.fingerprint !== reviewed.fingerprint) throw new Error('Publicação indisponível. Verifica o estado anterior.');
+      await sendReel(reviewed, version);
+    } catch (error) {
+      if (!currentReel(reviewed, version)) return;
+      reelBusy = false; updateControls(); reelMessage(error.message);
+    }
+  });
   $('chooseVehicle').addEventListener('click', () => {
     if ($('vehiclePicker').hidden) void openStock();
     else { setPicker(false); message(''); }

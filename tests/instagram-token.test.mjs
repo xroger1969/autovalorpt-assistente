@@ -150,3 +150,19 @@ test('bootstrap requires known long-lived expiry and rejects short-lived or stal
     assert.equal(f.memory.records.size, 0); assert.equal(f.refreshCount(), 0);
   }
 });
+
+test('a transient malformed token read is retried without modifying encrypted credentials', async () => {
+  const f = fixture();
+  await f.manager.resolve();
+  const original = f.memory.records.get(PATH).text;
+  let reads = 0;
+  const storage = { ...f.memory.storage, get: async (...args) => {
+    const result = await f.memory.storage.get(...args);
+    if (args[0] === PATH && ++reads === 1) return { ...result, stream: new Response('truncated').body };
+    return result;
+  } };
+  const manager = createInstagramTokenManager({ env: f.env, storage, fetchImpl: async () => { throw new Error('unexpected provider call'); }, now: f.now });
+  assert.equal(await manager.resolve(), f.env.INSTAGRAM_ACCESS_TOKEN);
+  assert.equal(reads, 2);
+  assert.equal(f.memory.records.get(PATH).text, original);
+});
