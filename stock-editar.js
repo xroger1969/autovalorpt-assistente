@@ -1,4 +1,4 @@
-import { validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload } from './stock-edit-model.js?v=20261204-editor1';
+import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload } from './stock-edit-model.js?v=20261206-duplicates';
 import { assessEditSync } from './stock-edit-sync-state.js?v=20261204-editor1';
 
 const $ = id => document.getElementById(id);
@@ -8,6 +8,7 @@ const money = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR
 const number = new Intl.NumberFormat('pt-PT');
 const date = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' });
 let authenticated = false, generation = 0, busy = false, uploading = false, syncing = false, polling = false;
+let possibleDuplicates = new Map();
 let revision = '', items = [], draft = null, syncJob = '', followUntil = 0;
 let lastSeenJob = '', lastSavedAt = null, syncIntent = null, startingSync = false;
 let selectedId = new URL(location.href).searchParams.get('id');
@@ -71,6 +72,7 @@ function expire(message = 'A sessão terminou. Volta a entrar para continuar.') 
   lastSeenJob = ''; lastSavedAt = null; syncIntent = null; startingSync = false;
   uploading = false; polling = false; setBusy(false);
   $('privateView').hidden = true; $('logout').hidden = true; $('loginView').hidden = false;
+  possibleDuplicates.clear(); $('duplicateNotice').replaceChildren(); $('duplicateNotice').hidden = true;
   $('vehicleList').replaceChildren(); $('photoList').replaceChildren(); $('unusedPhotos').replaceChildren();
   $('editForm').reset(); $('vehicleTitle').textContent = ''; $('vehicleCover').removeAttribute('src');
   $('access').value = ''; $('loginButton').disabled = false; status('loginStatus', message);
@@ -89,12 +91,13 @@ function acceptData(data) {
     throw new Error('invalid_response');
   revision = data.revision;
   items = data.items;
+  possibleDuplicates = possibleDuplicateGroups(items);
 }
 function renderList() {
   const term = normalizeText($('search').value);
   const mode = $('visibility').value;
   const visible = items.filter(item => (!term || normalizeText(`${item.effective.title} ${item.effective.brand} ${item.effective.year}`).includes(term)) &&
-    (mode === 'all' || mode === 'edited' && Object.keys(item.overrides || {}).length > 0 || mode === item.effective.availability));
+    (mode === 'all' || mode === 'duplicates' && possibleDuplicates.has(item.id) || mode === 'edited' && Object.keys(item.overrides || {}).length > 0 || mode === item.effective.availability));
   const fragment = document.createDocumentFragment();
   for (const item of visible) {
     const value = item.effective;
@@ -106,6 +109,7 @@ function renderList() {
     card.append(details);
     const badges = node('div', undefined, 'card-badges');
     badges.append(node('span', value.fuel || 'Motorização por confirmar', 'badge'));
+    if (possibleDuplicates.has(item.id)) badges.append(node('span', 'Possível duplicado', 'badge hidden-car'));
     if (value.availability === 'hidden') badges.append(node('span', 'Oculta do catálogo', 'badge hidden-car'));
     if (Object.keys(item.overrides || {}).length) badges.append(node('span', 'Alterações manuais', 'badge manual'));
     card.append(badges);
@@ -156,6 +160,20 @@ function renderVehicle() {
   $('vehicleTitle').textContent = item.effective.title;
   $('vehicleSubtitle').textContent = `${item.effective.year || ''}${item.updatedAt ? ' · Última edição: ' + date.format(new Date(item.updatedAt)) : ''}`;
   $('vehicleType').textContent = item.effective.fuel || 'Viatura sincronizada';
+  const peers = (possibleDuplicates.get(item.id) || []).filter(id => id !== item.id);
+  const notice = $('duplicateNotice');
+  notice.hidden = !peers.length;
+  notice.replaceChildren();
+  if (peers.length) {
+    notice.append('Possível duplicado. Compara as fotografias e os dados da viatura. ');
+    for (const [index, id] of peers.entries()) {
+      if (index) notice.append(' · ');
+      const peer = node('a', `Ver ficha ${id.slice(-6)}`);
+      peer.href = '/stock-editar.html?' + new URLSearchParams({ id });
+      peer.target = '_blank'; peer.rel = 'noopener';
+      notice.append(peer);
+    }
+  }
   const cover = safePhoto(draft.values.images[0], item.id);
   if (cover) $('vehicleCover').src = cover; else $('vehicleCover').removeAttribute('src');
   $('vehicleCover').alt = item.effective.title;
