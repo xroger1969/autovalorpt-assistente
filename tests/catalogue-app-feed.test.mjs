@@ -150,6 +150,40 @@ test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or
   assert.deepEqual((await call(handler, 'GET', { version: ['2'] })).body, legacy.body);
 });
 
+test('BMW X5 45 e and 45e consolidate without dropping different or ambiguous vehicles', async () => {
+  const own = car('ID8Q1tsD', { title: 'BMW X5 45 e xDrive Pack M', year: 2021,
+    mileage: 167000, price: '43990.00 EUR' });
+  const image = 'https://www.samucar.pt/api/images/migrated/421045219/1.jpg';
+  const partner = { id: 'SAMc5dce7d596a54538ae5659f545a6c684',
+    title: 'BMW X5 45e XDrive Pack M', brand: 'BMW', year: 2021,
+    mileage: 167000, price: 44990, fuel: 'Híbrido-Gasolina', image, images: [image],
+    url: 'https://www.samucar.pt/viaturas/bmw-x5-45e-xdrive-pack-m-a6c684' };
+  const makeHandler = (items) => createCatalogueAppFeed({
+    source: { feed: async () => snapshot([own]) },
+    samucar: { latest: async () => ({ checkedAt, revision: fingerprint(JSON.stringify(items)), items }) },
+  });
+  const differentMileage = { ...partner, id: 'SAM00000000000000000000000000000001', mileage: 168000 };
+  const differentEngine = { ...partner, id: 'SAM00000000000000000000000000000002', title: 'BMW X5 50e XDrive Pack M' };
+  for (const version of ['2', '3']) {
+    const result = await call(makeHandler([partner, differentMileage, differentEngine]), 'GET', { version });
+    assert.equal(result.code, 200);
+    assert.equal(result.body.total, 3);
+    const ids = result.body.items.map(item => item.id);
+    assert.ok(ids.includes(own.id));
+    assert.ok(!ids.includes(partner.id));
+    assert.ok(ids.includes(differentMileage.id));
+    assert.ok(ids.includes(differentEngine.id));
+    const retained = result.body.items.find(item => item.id === own.id);
+    assert.equal(retained.price, 43990);
+    assert.equal(retained.fuel, 'Híbrido Plug-In');
+    assert.equal(retained.image, own.image_link);
+  }
+  const ambiguous = { ...partner, id: 'SAM00000000000000000000000000000003' };
+  const result = await call(makeHandler([partner, ambiguous]), 'GET', { version: '2' });
+  assert.equal(result.code, 200);
+  assert.equal(result.body.total, 3);
+});
+
 test('legacy or conflicting text never becomes guessed year, mileage or fuel', async () => {
   const legacy = { ...car(), title: 'Peugeot 2008', description: 'Electric design. Contacte-nos.' };
   const conflicting = { ...car('ID8Qother'), description: 'BMW X1 1.5 xDrive25e. Gasolina. 2021. 68 000 km.' };
