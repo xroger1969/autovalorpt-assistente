@@ -139,12 +139,12 @@
   <link rel="stylesheet" href="/manual-stories.css?v=20261129-stock">
   <script src="/manual-stories.js?v=20261205-reels" defer></script>
   <script src="/editorial-preview.js?v=20261126-premium1" defer></script>
-  <script src="/routine-calendar.js?v=20261125-6" defer></script>
-  <script src="/extra-editorial.js?v=20261127-correcao2" defer></script>
+  <script src="/routine-calendar.js?v=20261206-manual" defer></script>
+  <script src="/extra-editorial.js?v=20261206-manual" defer></script>
   <script src="/whatsapp-editorial.js?v=20261126-4" defer></script>
   <script src="/stock-selection-panel.js?v=20261204-own-account" defer></script>
   <script src="/catalog-sync-panel.js?v=20261204-sync-now" defer></script>
-  <script src="/rotina.js?v=20261204-sync-now" defer></script>
+  <script src="/rotina.js?v=20261206-manual" defer></script>
 </head>
 <body>
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
@@ -159,7 +159,7 @@
     </section>
     <section id="dashboardView" aria-labelledby="pageTitle" hidden>
       <h1 id="pageTitle">O meu stock</h1>
-      <p class="lead">Stock às <strong>08h00</strong> · Publicações criativas a partir das <strong>19h00</strong>.</p>
+      <p class="lead">Stock às <strong>08h00</strong><span id="editorialLead"></span>.</p>
       <div class="links"><a class="link" href="/stock-editar.html">Editar as minhas viaturas</a><a class="link" href="/app/index.html" target="_blank" rel="noopener">Abrir app do catálogo</a></div>
       <section class="card action" aria-label="Sincronizar stock agora">
         <button id="syncNow" class="primary" type="button" aria-describedby="syncStatus syncChanges" disabled>Sincronizar agora</button>
@@ -215,9 +215,8 @@
         <p id="extraStatus" role="status" aria-live="polite" class="hint"></p>
       </section>
       <details id="routineCalendar" class="card calendar">
-        <summary><strong>Próximas 7 publicações</strong></summary>
+        <summary><strong id="calendarHeading">Conteúdos da semana</strong></summary>
         <div class="details-body">
-          <p class="hint">Publicações criativas a partir das 19h00, hora de Lisboa.</p>
           <p id="calendarStatus" class="status" role="status" aria-live="polite"></p>
           <div id="calendarItems"></div>
           <button id="calendarRefresh" class="secondary" type="button">Atualizar calendário</button>
@@ -259,7 +258,7 @@
         <details id="editorialPanel"><summary><strong>Publicações criativas</strong><span id="editorialBadge" class="badge">Por consultar</span></summary>
           <div class="details-body">
             <p id="editorialSchedule" class="status"></p><p id="editorialResult" class="status"></p>
-            <section id="editorialNext" hidden class="editorial-next"><p class="hint">Próxima publicação das 19h00</p><h3 id="editorialTitle"></h3><p id="editorialDate" class="time"></p>
+            <section id="editorialNext" hidden class="editorial-next"><p class="hint" id="editorialNextLabel"></p><h3 id="editorialTitle"></h3><p id="editorialDate" class="time"></p>
               <img id="editorialImage" class="editorial-image" alt="" width="1080" height="1350" decoding="async" loading="lazy" hidden>
               <p id="editorialPreviewNote" class="hint"></p>
               <a id="editorialSimulator" class="link" target="_blank" rel="noopener noreferrer" hidden>Simular custos de um elétrico</a>
@@ -272,7 +271,6 @@
               <button type="button" id="publishCostRevision" class="secondary" aria-controls="extraReview" hidden disabled>Rever e publicar este cartão</button>
             </details>
             <details id="editorialHistoryPanel"><summary>Histórico recente</summary><ol id="editorialHistory" class="steps"></ol></details>
-            <p class="hint">A publicação diária mantém o horário previsto. Atualizar o painel não antecipa nem repete publicações criativas.</p>
             <div class="links"><a class="link" href="/editorial.html">Pré-visualização completa e definições</a></div>
           </div>
         </details>
