@@ -462,6 +462,7 @@
 
   function clearEditorial() {
     renderPreviewLinks();
+    text('editorialLead', ''); text('calendarHeading', 'Conteúdos da semana');
     editorialPost = null; globalThis.AutoValorExtraEditorial.setStatus(null);
     for (const id of ['editorialSchedule','editorialResult','editorialTitle','editorialDate','editorialCaption','editorialPreviewNote']) text(id, '');
     $('editorialNext').hidden = true; $('editorialImage').hidden = true;
@@ -505,13 +506,17 @@
     const config = data.configuration || {}; const auth = data.authorization || {};
     const configured = config.tokenConfigured === true && config.accountConfigured === true && config.validApi === true && config.imagesConfigured === true && config.production !== false;
     const last = data.lastResult;
+    const paused = data.enabled === false;
+    text('editorialLead', paused ? ' · Publicação manual das dicas' : data.enabled === true ? ' · Publicações criativas a partir das 19h00' : '');
+    text('calendarHeading', paused ? '7 sugestões de publicação' : data.enabled === true ? 'Próximas 7 publicações' : 'Conteúdos da semana');
+    text('editorialNextLabel', paused ? 'Sugestão de publicação' : 'Próxima publicação das 19h00');
     globalThis.AutoValorExtraEditorial.setStatus(data);
     if (data.active) {
       const uncertain = /unknown|uncertain/.test(data.active.phase || '');
       badge('editorialBadge', uncertain ? 'Publicação por confirmar' : 'Publicação em curso', uncertain ? 'error' : 'pending');
     } else if (auth.expired || auth.lastError || !configured || ['publish_unknown','unknown','review_required','failed','authorization_required'].includes(last?.status)) {
       badge('editorialBadge','Precisa de atenção','error');
-    } else if (data.enabled === false) badge('editorialBadge','Rotina pausada','pending');
+    } else if (paused) badge('editorialBadge','Rotina pausada','good');
     else if (data.enabled === true) badge('editorialBadge','Rotina ativa · 19h00','good');
     else badge('editorialBadge','Rotina por confirmar','pending');
     text('editorialSchedule', data.enabled === false ? 'Rotina pausada.' : data.enabled === true && data.schedule?.nextRunAt ? 'Próxima publicação prevista: ' + date(data.schedule.nextRunAt) + '.' : 'Próxima publicação por confirmar.');
@@ -526,7 +531,7 @@
     if (!src || image.getAttribute('src') !== src) { image.removeAttribute('src'); image.hidden = true; image.alt = ''; }
     text('editorialTitle', valid && typeof post.title === 'string' ? post.title : 'Conteúdo por confirmar');
     const previewDay = valid ? new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'medium' }).format(new Date(post.date + 'T12:00:00Z')) : '';
-    text('editorialDate', !valid ? '' : post.provisional === true ? 'Previsto para ' + previewDay +
+    text('editorialDate', !valid || paused ? '' : post.provisional === true ? 'Previsto para ' + previewDay +
       '. As fontes e a legenda serão preparadas mais perto da publicação.' : 'Preparado para ' + previewDay + '.');
     text('editorialCaption', valid && typeof post.caption === 'string' ? post.caption : '');
     text('editorialPreviewNote', !valid ? '' : post.format === 'REELS' ? 'Reel preparado. Abre a pré-visualização completa para ver o vídeo.' : post.slideCount > 1 ? 'Primeira imagem do carrossel. Abre a pré-visualização completa para ver todas.' : '');

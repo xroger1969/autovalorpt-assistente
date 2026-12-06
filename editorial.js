@@ -87,6 +87,7 @@
     badge('routineBadge', 'Por consultar'); badge('resultBadge', 'Por consultar');
     text('nextRun', 'Por confirmar'); text('connectionStatus', 'Ligação ao Instagram por consultar.');
     text('routineDescription', 'A consultar a configuração da rotina…');
+    $('scheduleTime').hidden = true; text('scheduleTitle', 'Publicação automática'); text('previewLabel', 'Pré-visualização');
     text('previewTitle', 'Próximo conteúdo'); text('previewEmpty', 'A pré-visualização aparece depois de consultarmos a rotina.');
     text('historyEmpty', 'Ainda sem resultados consultados.'); text('toggleButton', 'Por consultar');
     $('toggleButton').disabled = true; $('historyList').replaceChildren();
@@ -134,7 +135,7 @@
     text('previewTitle', typeof post.title === 'string' ? post.title : 'Conteúdo AutoValorPT');
     text('formatBadge', reel ? 'Reel' : post.format === 'CAROUSEL' ? 'Carrossel' : 'Imagem');
     const previewDay = date(post.date + 'T12:00:00Z', false);
-    text('previewDate', post.provisional === true ? 'Previsto para ' + previewDay +
+    text('previewDate', current?.enabled === false ? '' : post.provisional === true ? 'Previsto para ' + previewDay +
       '. As fontes e a legenda serão preparadas mais perto da publicação.' : 'Preparado para ' + previewDay + '.');
     text('captionText', typeof post.caption === 'string' ? post.caption : 'Legenda por consultar.');
     $('copyCaption').disabled = typeof post.caption !== 'string' || !post.caption;
@@ -199,9 +200,12 @@
     current = data;
     const config = data.configuration || {};
     const auth = data.authorization || {};
+    $('scheduleTime').hidden = data.enabled !== true;
+    text('scheduleTitle', data.enabled === false ? 'Publicação manual' : data.enabled === true ? 'Um conteúdo por dia.' : 'Publicação automática');
+    text('previewLabel', data.enabled === false ? 'Sugestão de publicação' : 'O próximo conteúdo');
     badge('routineBadge', data.enabled === true ? 'Rotina ativa' : data.enabled === false ? 'Rotina pausada' : 'Por confirmar', data.enabled === true ? 'active' : 'paused');
     text('toggleButton', data.enabled === true ? 'Pausar publicações' : data.enabled === false ? 'Ativar publicações' : 'Por consultar');
-    text('routineDescription', data.enabled === true ? 'Uma publicação criativa por dia, com temas diferentes. O horário pode variar dentro da janela prevista.' : data.enabled === false ? 'As próximas publicações criativas ficam suspensas até voltares a ativar a rotina.' : 'O estado atual da rotina precisa de confirmação.');
+    text('routineDescription', data.enabled === true ? 'Uma publicação criativa por dia, com temas diferentes. O horário pode variar dentro da janela prevista.' : data.enabled === false ? 'Para publicar uma dica, escolhe «Rever dica para publicar» e confirma depois de veres a imagem e a legenda.' : 'O estado atual da rotina precisa de confirmação.');
     text('nextRun', data.enabled === false ? 'Rotina pausada' : data.schedule?.nextRunAt ? date(data.schedule.nextRunAt) : 'Horário por confirmar');
     const configured = config.tokenConfigured === true && config.accountConfigured === true && config.validApi === true && config.imagesConfigured === true;
     text('connectionStatus', config.production === false ? 'A publicação automática está disponível no site principal.' : auth.expired === true ? 'O acesso ao Instagram expirou e precisa de renovação.' : auth.lastError ? 'A renovação do acesso ao Instagram precisa de verificação.' : configured ? 'Ligação ao Instagram configurada. Cada publicação será confirmada no histórico.' : 'A configuração da ligação ao Instagram precisa de verificação.');
@@ -253,7 +257,7 @@
       const data = await api(`${API}settings`, { method: 'POST', body: JSON.stringify({ enabled }) });
       if (version !== generation) return;
       render(data);
-      text('dashboardStatus', data.enabled === enabled ? enabled ? 'Rotina ativa. A próxima publicação seguirá o horário previsto.' : 'Rotina pausada. As próximas publicações criativas ficam suspensas.' : 'Não foi possível confirmar a alteração. Consulta novamente o estado.');
+      text('dashboardStatus', data.enabled === enabled ? enabled ? 'Rotina ativa. A próxima publicação seguirá o horário previsto.' : 'Rotina pausada. As dicas só são publicadas quando confirmas.' : 'Não foi possível confirmar a alteração. Consulta novamente o estado.');
     } catch (error) {
       if (version !== generation) return;
       if (error.status === 401) sessionView(false, 'A sessão terminou. Volta a entrar.');

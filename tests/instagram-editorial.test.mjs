@@ -420,6 +420,30 @@ test('extra manual publication is independent of the 19h calendar and deduplicat
   f.setTime('2026-11-21T19:01:00Z'); assert.equal((await f.publisher.run()).status,'published'); assert.equal(f.posts().length,2);
   assert.equal((await f.publisher.status()).history.length,2);
 });
+
+test('pausing the schedule still allows one reviewed manual post and blocks the daily run and its recovery', async () => {
+  const f = fixture({ time: '2026-11-21T19:00:00Z' });
+  await f.publisher.setEnabled(false);
+  const status = await f.publisher.status();
+  assert.equal(status.enabled, false);
+  assert.equal(status.schedule.nextRunAt, null);
+  assert.equal(status.extra.available, true);
+  assert.equal((await f.publisher.run({ season: 'winter' })).status, 'disabled');
+  const review = await reviewExtra(f.publisher);
+  await assert.rejects(f.publisher.run({ extra: true, session }), { code: 'editorial_confirmation_required' });
+  assert.equal(f.calls.length, 0);
+
+  f.setLimits({ data: [{ quota_usage: 99, config: { quota_total: 100 } }] });
+  assert.equal((await f.publisher.run(review)).status, 'published');
+  await assert.rejects(f.publisher.run(review), { code: 'editorial_review_stale' });
+  const callsAfterConfirmation = f.calls.length;
+  f.setTime('2026-11-21T20:00:00Z');
+  assert.equal((await f.publisher.run({ season: 'winter' })).status, 'disabled');
+  assert.equal(f.calls.length, callsAfterConfirmation);
+  assert.equal(f.posts().length, 1);
+  assert.equal((await f.publisher.status()).enabled, false);
+});
+
 test('extra cannot consume the last quota reserved for the daily publication',async()=>{
   const f=fixture({time:'2026-11-21T10:00:00Z'}); f.setLimits({data:[{quota_usage:99,config:{quota_total:100}}]});
   assert.equal((await f.publisher.run(await reviewExtra(f.publisher))).reason,'editorial_quota_reserved'); assert.equal(f.posts().length,0); assert.ok(f.calls.every(c=>c.method==='GET'));

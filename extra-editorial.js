@@ -23,7 +23,8 @@
   function controls() {
     const open = phase !== 'closed';
     $('extraButton').disabled = !available() || open;
-    $('extraButton').textContent = mode() === 'verify' ? 'Verificar publicação extra' : mode() === 'resume' ? 'Continuar publicação extra' : 'Publicar conteúdo extra agora';
+    $('extraButton').textContent = mode() === 'verify' ? 'Verificar publicação extra' : mode() === 'resume' ? 'Continuar publicação extra' :
+      status?.enabled === false ? 'Rever dica para publicar' : 'Publicar conteúdo extra agora';
     $('extraButton').setAttribute?.('aria-expanded', String(open));
     const correctionButton = $('publishCostRevision');
     if (correctionButton) {
@@ -44,7 +45,7 @@
   }
   function defaultMessage() {
     if (!authenticated) return '';
-    if (status?.extra?.usedToday) return 'Publicação extra de hoje confirmada. A rotina das 19h00 mantém-se.';
+    if (status?.extra?.usedToday) return 'Publicação extra de hoje confirmada.';
     if (mode() === 'verify') return 'O envio anterior ficou por confirmar. Podes verificar o resultado.';
     if (mode() === 'resume') return 'Existe uma publicação extra em preparação.';
     return available() ? 'Revê a imagem e a legenda antes de confirmar.' : 'A publicação extra está indisponível.';

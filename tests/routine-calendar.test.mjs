@@ -82,6 +82,7 @@ test('errors, paused schedule and private session expiry are explicit and no uns
   assert.match(app.msg.textContent, /Não foi possível/); assert.equal(app.list.children.length, 0);
   status = 200; app.refresh.handlers.click(); await tick();
   assert.match(app.msg.textContent, /pausada.*publicação por confirmar/);
+  assert.ok(app.list.children.every(row => row.children[0].children.every(label => !label.textContent.includes('19:00'))));
   app.toggle(app.list.children[1], true);
   assert.equal(app.list.children[1].querySelector('video'), undefined);
   status = 401; app.api.invalidate(); await tick();

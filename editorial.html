@@ -9,8 +9,8 @@
   <title>Publicações criativas · AutoValorPT</title>
   <link rel="stylesheet" href="/editorial.css">
   <script src="/editorial-preview.js?v=20261126-premium1" defer></script>
-  <script src="/extra-editorial.js?v=20261127-correcao2" defer></script>
-  <script src="/editorial.js?v=20261126-1" defer></script>
+  <script src="/extra-editorial.js?v=20261206-manual" defer></script>
+  <script src="/editorial.js?v=20261206-manual" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -48,8 +48,8 @@
       <section class="schedule-card" aria-labelledby="scheduleTitle">
         <div class="schedule-main">
           <span id="routineBadge" class="badge">A consultar</span>
-          <h2 id="scheduleTitle">Um conteúdo por dia.</h2>
-          <p class="schedule-time">A partir das <strong>19:00</strong><span>hora de Lisboa</span></p>
+          <h2 id="scheduleTitle">Publicação automática</h2>
+          <p id="scheduleTime" class="schedule-time" hidden>A partir das <strong>19:00</strong><span>hora de Lisboa</span></p>
           <p id="routineDescription" class="schedule-description">A consultar a configuração da rotina…</p>
         </div>
         <div class="schedule-control">
@@ -57,13 +57,13 @@
           <p id="nextRun" class="next-run">Por confirmar</p>
           <p id="connectionStatus" class="connection-status">Ligação ao Instagram por consultar.</p>
           <button id="toggleButton" class="button gold" type="button" disabled>Por consultar</button>
-          <p class="control-note">Pausar afeta as próximas publicações criativas.</p>
+          <p class="control-note">Esta opção controla o envio automático das dicas.</p>
         </div>
       </section>
 
       <div class="content-grid">
         <section class="card preview-card" aria-labelledby="previewTitle">
-          <div class="section-heading"><div><p class="eyebrow">O próximo conteúdo</p><h2 id="previewTitle">A consultar…</h2></div><span id="formatBadge" class="tag" hidden></span></div>
+          <div class="section-heading"><div><p id="previewLabel" class="eyebrow">Pré-visualização</p><h2 id="previewTitle">A consultar…</h2></div><span id="formatBadge" class="tag" hidden></span></div>
           <p id="previewDate" class="small muted"></p>
           <p id="previewEmpty" class="empty">A pré-visualização aparece depois de consultarmos a rotina.</p>
           <div id="previewContent" hidden>

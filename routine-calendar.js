@@ -75,11 +75,11 @@
       slide(0);
     } else area.appendChild(element('p', 'Pré-visualização indisponível.', 'hint'));
   }
-  function row(post) {
+  function row(post, paused) {
     const detail = element('details', '', 'calendar-entry'), summary = element('summary');
     const date = dayLabel.format(new Date(post.date + 'T12:00:00Z'));
     const at = Date.parse(post.scheduledAt);
-    summary.appendChild(element('span', Number.isFinite(at) ? date + ' · ' + clock.format(at) : date, 'time'));
+    if (!paused) summary.appendChild(element('span', Number.isFinite(at) ? date + ' · ' + clock.format(at) : date, 'time'));
     summary.appendChild(element('strong', post.title || 'Conteúdo por confirmar'));
     const info = element('span', '', 'hint'), area = element('div', '', 'calendar-preview');
     const caption = element('p', '', 'calendar-caption'), sources = element('details');
@@ -89,7 +89,7 @@
     let previousSources;
     function update() {
       const prepared = post.provisional === true && nextPost && nextPost.id === post.id && nextPost.date === post.date ? nextPost : null;
-      const tags = [post.topic && post.topic !== post.title ? post.topic : '', formats[post.format], statuses[post.status],
+      const tags = [post.topic && post.topic !== post.title ? post.topic : '', formats[post.format], post.status === 'paused' ? '' : statuses[post.status],
         !prepared && post.provisional === true ? 'Provisório' : ''].filter(Boolean).join(' · ');
       info.hidden = !tags;
       if (info.textContent !== tags) info.textContent = tags;
@@ -114,9 +114,10 @@
   }
   function render(data) {
     clearResults();
-    status.textContent = [data.enabled === false ? 'A rotina está pausada.' : '',
-      data.blocked === true ? 'Há uma publicação por confirmar. As datas seguintes podem mudar.' : ''].filter(Boolean).join(' ');
-    for (const post of data.items) list.appendChild(row(post));
+    const paused = data.enabled === false;
+    status.textContent = [paused ? 'A rotina automática está pausada.' : 'Publicações criativas a partir das 19h00, hora de Lisboa.',
+      data.blocked === true ? 'Há uma publicação por confirmar.' : ''].filter(Boolean).join(' ');
+    for (const post of data.items) list.appendChild(row(post, paused));
   }
   async function load() {
     if (!authenticated || !panel.open || request) return;
