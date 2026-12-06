@@ -310,6 +310,7 @@ test('confirmed Porsche and BMW keep the reviewed galleries and independent visi
   assert.deepEqual(hidden.stockAliases, [published.stockAliases[1]]);
   assert.deepEqual(hidden.ownerHidden.map(member => member.id), [full.id, other.id]);
   assert.deepEqual(hidden.items, [bmwApproved, supplier, similar]);
+  await edits.reconcile([other], { namespace: 'SAM' });
   const remaining = await edits.project([other], bmwContext);
   assert.deepEqual(remaining.items, []);
   assert.deepEqual(remaining.stockAliases, []);
