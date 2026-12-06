@@ -10,6 +10,7 @@ import { createWhatsAppCatalogFeed } from '../lib/whatsapp-catalog-feed.js';
 import { createManualStoryCatalogue } from '../lib/manual-story-catalogue.js';
 import { stockFeedRow, stockFeedCsv } from '../lib/stock-source.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
+import { possibleDuplicateGroups } from '../stock-edit-model.js';
 import stockRoute from '../api/stock.js';
 
 const origin = 'https://autovalorpt-assistente.vercel.app';
@@ -280,4 +281,43 @@ test('an owner hide survives removal of one confirmed source and can be reversed
   assert.equal(hidden.items[0].effective.availability, 'hidden');
   await edits.save([bmwApproved], command(bmwApproved.id, hidden.revision, { availability: 'available' }), bmwContext);
   assert.equal((await edits.project([bmwApproved, bmwSource], bmwContext)).items[0].id, bmwApproved.id);
+});
+
+function cayenne(id, count) {
+  const sourceId = String(Number(id.slice(3)));
+  const images = Array.from({ length: count }, (_, i) => `https://www.samucar.pt/api/images/migrated/${sourceId}/${i + 1}.jpg`);
+  return { id, title: 'Porsche Cayenne S E-Hybrid', brand: 'Porsche', year: 2017, mileage: 170000,
+    price: 35990, fuel: 'Híbrido-Gasolina', image: images[0], images,
+    url: `https://www.samucar.pt/viaturas/porsche-cayenne-s-e-hybrid-${id.slice(-6)}` };
+}
+
+test('confirmed Porsche and BMW keep the reviewed galleries and independent visibility decisions', async () => {
+  const { edits } = fixture();
+  const full = cayenne('SAM00000000000000000000001331226714', 24);
+  const other = cayenne('SAM00000000000000000000000421045219', 19);
+  const similar = { ...supplier, id: 'SAM' + 'b'.repeat(32), url: 'https://www.samucar.pt/viaturas/toyota-corolla-bbbbbb' };
+  const vehicles = [other, full, bmwSource, bmwApproved, supplier, similar];
+  const published = await edits.project(vehicles, bmwContext);
+  assert.deepEqual(published.items, [full, bmwApproved, supplier, similar]);
+  assert.deepEqual(published.stockAliases, [
+    { id: other.id, canonicalId: full.id, identityDigest: stockOwnerIdentity(other) },
+    { id: bmwSource.id, canonicalId: bmwApproved.id, identityDigest: stockOwnerIdentity(bmwSource) },
+  ]);
+  const review = await edits.review(vehicles, bmwContext);
+  assert.deepEqual([...possibleDuplicateGroups(review.items).keys()], [supplier.id, similar.id]);
+  await edits.save(vehicles, command(full.id, review.revision, { availability: 'hidden' }), bmwContext);
+  const hidden = await edits.project(vehicles, bmwContext);
+  assert.deepEqual(hidden.stockAliases, [published.stockAliases[1]]);
+  assert.deepEqual(hidden.ownerHidden.map(member => member.id), [full.id, other.id]);
+  assert.deepEqual(hidden.items, [bmwApproved, supplier, similar]);
+  const remaining = await edits.project([other], bmwContext);
+  assert.deepEqual(remaining.items, []);
+  assert.deepEqual(remaining.stockAliases, []);
+  assert.deepEqual(remaining.ownerHidden.map(member => member.id), [other.id]);
+  const single = await edits.review([other], bmwContext);
+  await edits.save([other], command(other.id, single.revision, { availability: 'available' }), bmwContext);
+  const restored = await edits.project([other], bmwContext);
+  assert.deepEqual(restored.items.map(vehicle => vehicle.id), [other.id]);
+  assert.deepEqual(restored.items[0].images, other.images);
+  assert.deepEqual(restored.stockAliases, []);
 });
