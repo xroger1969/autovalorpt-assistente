@@ -13,6 +13,42 @@
   let request, expire, onComplete, version = 0, reading = null, submitting = false;
   let running = false, followUntil = 0, completedJob = '';
   const validCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 5000;
+  const stages = [['source', 'Origens'], ['app', 'App iPhone'], ['site', 'Site EletriGO'], ['catalog', 'Catálogo Meta / WhatsApp']];
+  const reasons = {
+    source_suspicious_drop: 'Redução inesperada do stock; atualização interrompida para proteger as viaturas.',
+    stock_source_changed: 'O stock mudou durante a leitura; é necessário voltar a conferir.',
+    source_sync_conflict: 'Outra atualização alterou o stock em simultâneo.',
+    stock_state_unavailable: 'Não foi possível consultar ou guardar o registo do stock.',
+    stock_state_invalid: 'O registo do stock não passou na validação.',
+    source_unavailable: 'Não foi possível validar a leitura das origens.',
+    source_invalid_inventory: 'Os dados recebidos das origens não passaram na validação.',
+    app_snapshot_changed: 'A app apresenta um stock diferente do stock preparado.',
+    app_snapshot_unavailable: 'Não foi possível confirmar o catálogo da app.',
+    site_sync_verification_failed: 'O stock publicado no site não coincide com o da app.',
+    site_sync_unavailable: 'Não foi possível concluir a atualização do site.',
+    catalog_sync_unavailable: 'Não foi possível concluir a atualização na Meta.',
+    sync_budget_exhausted: 'O tempo disponível terminou antes da confirmação.',
+    sync_interrupted: 'A execução foi interrompida antes da confirmação.',
+    source_changed_during_sync: 'O stock foi alterado durante a sincronização.'
+  };
+  function explain(code) {
+    if (typeof code !== 'string' || !/^[a-z_]{1,70}$/.test(code)) return '';
+    return (Object.hasOwn(reasons, code) ? reasons[code] : 'Motivo registado pelo servidor.') + ' [' + code + ']';
+  }
+  function diagnostics(data) {
+    if (!terminal.has(data.status)) return '';
+    return stages.map(([key, title]) => {
+      const item = data[key];
+      const verified = item?.confirmed === true && (!['app', 'site'].includes(key) || item.electricFirst === true);
+      const status = verified ? 'Confirmado' : item?.confirmed === true ? 'Ordem por confirmar' :
+        item?.status === 'pending' || !item ? 'Não executado ou sem resultado' :
+        item?.status === 'failed' ? 'Falhou' : 'Por confirmar';
+      const reason = explain(item?.reason);
+      const code = !verified && typeof item?.status === 'string' && /^[a-z_]{1,70}$/.test(item.status) && !['pending', 'failed', 'unverified'].includes(item.status)
+        ? ' [' + item.status + ']' : '';
+      return title + ': ' + status + code + (reason ? ' — ' + reason : '') + '.';
+    }).join('\n');
+  }
   function button() {
     $('syncNow').disabled = !request || submitting || running;
     $('syncNow').textContent = submitting || running ? 'A sincronizar…' : 'Sincronizar agora';
@@ -36,7 +72,12 @@
       message += ' ' + new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(data.updatedAt)) + '.';
     }
     $('syncStatus').textContent = message;
+    $('syncDiagnostics').textContent = diagnostics(data);
     const changes = [];
+    if (['failed', 'partial'].includes(data.status)) {
+      const reason = explain(data.reason || data.source?.reason || data.app?.reason || data.site?.reason || data.catalog?.reason);
+      if (reason) changes.push(reason);
+    }
     const source = data.source;
     if (validCount(source?.beforeCount) && validCount(source?.afterCount)) {
       changes.push(source.beforeCount === source.afterCount ? source.afterCount + ' viaturas no catálogo.'
@@ -54,6 +95,7 @@
     $('syncChanges').textContent = changes.join(' ');
     if (terminal.has(data.status) && data.jobId && completedJob !== data.jobId) {
       completedJob = data.jobId;
+      if (['failed', 'partial'].includes(data.status)) $('stockActionDetails').open = true;
       // Re-read visible counts after the server has committed the new snapshot.
       void onComplete?.();
     }
@@ -61,7 +103,7 @@
   function setSession(active, api, onExpiry, afterSync) {
     version++; request = active ? api : null; expire = onExpiry; onComplete = afterSync;
     reading = null; submitting = false; running = false; followUntil = 0; completedJob = '';
-    $('syncStatus').textContent = ''; $('syncChanges').textContent = ''; button();
+    $('syncStatus').textContent = ''; $('syncChanges').textContent = ''; $('syncDiagnostics').textContent = ''; button();
   }
   function refresh() {
     if (!request || submitting) return;
@@ -85,6 +127,7 @@
     $('syncStatus').className = 'status';
     $('syncStatus').textContent = 'A pedir uma leitura atual das origens…';
     $('syncChanges').textContent = '';
+    $('syncDiagnostics').textContent = '';
     try {
       const result = await request(endpoint + 'start', { method: 'POST' });
       if (current === version) render(result);
