@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId } from '../stock-edit-model.js';
+import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId } from '../stock-edit-model.js';
 
 const id = 'ID8Q1n7N';
 const first = 'https://ireland.apollo.olxcdn.com/v1/files/original-one/image';
@@ -103,4 +103,26 @@ test('description normalization and rejected control characters match the server
   const draft = changeDraft(createEditDraft(item()), 'description', '  Primeira linha.\r\nSegunda linha.  ');
   assert.equal(stockEditPayload(draft, revision).changes.description, 'Primeira linha.\nSegunda linha.');
   for (const control of ['\t', '\r', '\u007f']) assert.throws(() => stockEditPayload(changeDraft(createEditDraft(item()), 'description', `Texto${control}seguinte`), revision));
+});
+
+
+test('private editor flags ambiguous adverts with matching source facts without changing their photos or IDs', () => {
+  function listing(id, fields = {}, edits = {}) {
+    const source = { id, title: 'BMW X5 45 e xDrive Pack M', brand: 'BMW', year: 2021,
+      mileage: 167000, price: 43990, fuel: 'Híbrido Plug-In', images: [id], ...fields };
+    return { id, source, effective: { ...source, availability: 'available', ...edits } };
+  }
+  const first = listing('ID8Qtest1');
+  const second = listing('ID8Qtest2', { title: 'X5 45e xDrive Pack M', fuel: 'Híbrido-Gasolina' }, { price: 42000 });
+  const others = [{ year: 2020 }, { year: null }, { title: 'BMW' }, { title: 'BMW X5 Pack M' }, { brand: '' },
+    { brand: 'Outra marca' }, { fuel: 'Elétrico' }, { mileage: 168000 }, { mileage: null }, { price: 40000 }, { price: null }];
+  const rows = [first, second, listing('ID8Qhidden', {}, { availability: 'hidden' }),
+    ...others.map((fields, index) => listing('ID8Qother' + index, fields))];
+  const original = structuredClone(rows);
+  const matches = possibleDuplicateGroups(rows);
+  assert.deepEqual([...matches.keys()], [first.id, second.id]);
+  assert.deepEqual(matches.get(second.id), [first.id, second.id]);
+  assert.deepEqual(possibleDuplicateGroups([first]), new Map());
+  assert.deepEqual(possibleDuplicateGroups([listing('ID8Qaabbc', { fuel: '' }), listing('ID8Qddeef', { fuel: '' })]), new Map());
+  assert.deepEqual(rows, original);
 });

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0B2030">
   <link rel="icon" href="/avpt-icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/stock-editar.css?v=20261204-editor1">
-  <script type="module" src="/stock-editar.js?v=20261204-editor1"></script>
+  <script type="module" src="/stock-editar.js?v=20261206-duplicates"></script>
   <title>Editar viaturas · EletriGO e AutoValorPT</title>
 </head>
 <body>
@@ -43,7 +43,7 @@
         <p class="lead">Preço, quilómetros, descrição, fotografias e disponibilidade. As tuas alterações mantêm-se nas próximas sincronizações.</p>
         <div class="list-tools card">
           <div class="search-field"><label for="search">Procurar uma viatura</label><input id="search" type="search" placeholder="Marca ou modelo" autocomplete="off"></div>
-          <div><label for="visibility">Mostrar</label><select id="visibility"><option value="all">Todas as viaturas</option><option value="available">Disponíveis</option><option value="hidden">Ocultas manualmente</option><option value="edited">Com alterações manuais</option></select></div>
+          <div><label for="visibility">Mostrar</label><select id="visibility"><option value="all">Todas as viaturas</option><option value="available">Disponíveis</option><option value="hidden">Ocultas manualmente</option><option value="edited">Com alterações manuais</option><option value="duplicates">Possíveis duplicados</option></select></div>
         </div>
         <p id="listStatus" class="status" role="status"></p>
         <div id="vehicleList" class="vehicle-list"></div>
@@ -56,6 +56,7 @@
           <img id="vehicleCover" alt="" width="160" height="120">
           <div><p id="vehicleType" class="eyebrow"></p><h1 id="vehicleTitle" tabindex="-1"></h1><p id="vehicleSubtitle" class="muted"></p></div>
         </div>
+        <div id="duplicateNotice" class="status" hidden></div>
         <p class="lead">Os campos que alterares ficam definidos por ti. Os restantes continuam a atualizar a partir da origem.</p>
         <form id="editForm">
           <fieldset id="editFields">

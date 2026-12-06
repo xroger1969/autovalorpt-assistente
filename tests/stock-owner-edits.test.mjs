@@ -223,3 +223,61 @@ test('app v3, Meta and manual story catalogue share effective values; installed 
   assert.equal((await f.edits.review(f.vehicles, context)).items.length, 2);
   assert.ok(f.blob.records.has(STOCK_OWNER_EDITS_PATH));
 });
+
+const bmwSource = { ...own, id: 'ID8Q1tsD', title: 'BMW X5 45 e xDrive Pack M', brand: 'BMW',
+  year: 2021, fuel: 'Híbrido Plug-In', mileage: 167000, price: 43990,
+  url: 'https://www.standvirtual.com/carros/anuncio/bmw-x5-ver-45-e-xdrive-pack-ID8Q1tsD.html' };
+const bmwApproved = { ...supplier, id: 'SAMc5dce7d596a54538ae5659f545a6c684', title: 'BMW X5 45e XDrive Pack M',
+  brand: 'BMW', year: 2021, mileage: 167000, price: 43990,
+  url: 'https://www.samucar.pt/viaturas/bmw-x5-45e-xdrive-pack-m-a6c684' };
+const bmwContext = { sourceOrigins: { [bmwSource.id]: ['autovalorpt'] } };
+
+test('current BMW supplier IDs publish only the approved gallery and prove just the live suppressed identity', async () => {
+  const { options } = fixture();
+  const row = stockFeedRow({ ...bmwSource, link: bmwSource.url, price: '43990.00 EUR' });
+  const csv = stockFeedCsv([row]);
+  const checkedAt = new Date(now()).toISOString();
+  const source = { feed: async () => ({ csv, fingerprint: createHash('sha256').update(csv).digest('hex'), count: 1, checkedAt, ...bmwContext }) };
+  let hybrids = [bmwApproved];
+  const samucar = { latest: async () => ({ items: hybrids, checkedAt, revision: 'd'.repeat(64) }) };
+  const settings = { ...options, source, stockSource: source, samucar };
+  const feed = createCatalogueAppFeed(settings);
+  const v3 = await call(feed, { query: { version: '3' } });
+  assert.deepEqual(v3.body.items, [bmwApproved]);
+  assert.deepEqual(v3.body.stockAliases, [{ id: bmwSource.id, canonicalId: bmwApproved.id, identityDigest: stockOwnerIdentity(bmwSource) }]);
+  assert.deepEqual((await createWhatsAppCatalogFeed(settings).snapshot([row], bmwContext)).vehicles, [bmwApproved]);
+  assert.deepEqual(await createManualStoryCatalogue(settings)(), [bmwApproved]);
+  for (const version of ['1', '2']) {
+    const result = await call(feed, { query: { version } });
+    assert.deepEqual(result.body.items.map(item => item.id), [version === '1' ? bmwSource.id : bmwApproved.id]);
+    assert.equal(result.body.stockAliases, undefined);
+  }
+  hybrids = [];
+  const single = await call(feed, { query: { version: '3' } });
+  assert.deepEqual(single.body.items.map(item => item.id), [bmwSource.id]);
+  assert.deepEqual(single.body.stockAliases, []);
+  hybrids = [{ ...bmwApproved, title: bmwSource.title }];
+  const replaced = await call(feed, { query: { version: '3' } });
+  assert.equal(replaced.body.items.length, 2);
+  assert.deepEqual(replaced.body.stockAliases, []);
+});
+
+test('an owner hide survives removal of one confirmed source and can be reversed on the surviving ID', async () => {
+  const { edits } = fixture();
+  const review = await edits.review([bmwSource], bmwContext);
+  await edits.save([bmwSource], command(bmwSource.id, review.revision, { availability: 'hidden' }), bmwContext);
+  const both = await edits.project([bmwSource, bmwApproved], bmwContext);
+  assert.deepEqual(both.items, []);
+  assert.deepEqual(both.stockAliases, []);
+  assert.deepEqual(both.ownerHidden.map(member => member.id), [bmwApproved.id, bmwSource.id]);
+  await edits.reconcile([], { namespace: 'ID' });
+  const remaining = await edits.project([bmwApproved], bmwContext);
+  assert.deepEqual(remaining.items, []);
+  assert.deepEqual(remaining.ownerHidden.map(member => member.id), [bmwApproved.id]);
+  const replaced = { ...bmwApproved, title: 'Different vehicle' };
+  assert.deepEqual((await edits.project([replaced], bmwContext)).items, [replaced]);
+  const hidden = await edits.review([bmwApproved], bmwContext);
+  assert.equal(hidden.items[0].effective.availability, 'hidden');
+  await edits.save([bmwApproved], command(bmwApproved.id, hidden.revision, { availability: 'available' }), bmwContext);
+  assert.equal((await edits.project([bmwApproved, bmwSource], bmwContext)).items[0].id, bmwApproved.id);
+});

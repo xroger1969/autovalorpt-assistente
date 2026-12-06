@@ -1,6 +1,34 @@
+import { fuelCategory } from './app/catalogue-core.js';
+
 export const EDIT_FIELDS = Object.freeze(['price', 'mileage', 'description', 'availability', 'images']);
 export const validStockId = value => typeof value === 'string' && /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/.test(value);
 const has = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
+
+// A review hint only. Compare the source values so a price override cannot
+// disguise an imported duplicate; hidden rows no longer need a public review.
+export function possibleDuplicateGroups(items) {
+  const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const byKey = new Map();
+  for (const item of items) {
+    if (item.effective.availability !== 'available') continue;
+    const { brand, title, year, mileage, price, fuel } = item.source;
+    const make = normalize(brand);
+    const label = normalize(title).replace(/\bver\b/g, ' ').replace(/ +/g, ' ').trim();
+    const model = (label.startsWith(make + ' ') ? label.slice(make.length + 1) : label).replaceAll(' ', '');
+    const category = fuelCategory(fuel);
+    if (!make || !model || label === make || !Number.isSafeInteger(year) || year < 1886 ||
+      !Number.isSafeInteger(mileage) || mileage < 0 || !Number.isFinite(price) || price <= 0 || category === 'other') continue;
+    const key = JSON.stringify([make, model, year, mileage, price, category]);
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(item.id);
+  }
+  const matches = new Map();
+  for (const ids of byKey.values()) {
+    if (ids.length > 1) for (const id of ids) matches.set(id, ids);
+  }
+  return matches;
+}
 
 export function sourceField(item, field) {
   if (field === 'availability') return 'available';
