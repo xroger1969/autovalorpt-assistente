@@ -5,10 +5,10 @@
   const STEPS = [['source', 'Standvirtual Samucar e AutoValorPT + site Samucar'], ['catalog', 'Catálogo Meta / WhatsApp'], ['retirements', 'Histórico Instagram'], ['photo', 'Fotografia Instagram'], ['story', 'Vídeo e Story Instagram'], ['verify', 'Verificação final']];
   const LABELS = { source_matches: 'Stock conferido', source_waiting: 'A aguardar o ficheiro', catalog_matches: 'Catálogo conferido', matched: 'Catálogo conferido', synced: 'Catálogo conferido', published: 'Publicação confirmada', mapped: 'Publicação confirmada', no_new_stock: 'Sem novas viaturas', retired: 'Retirada confirmada', canceled: 'Cancelado', checked: 'Verificação terminada', disabled: 'Desativado', authorization_required: 'Autorização pendente', sync_disabled: 'Correção desativada', import_requested: 'Importação pedida', import_pending: 'Importação em curso', upload_requested: 'Importação pedida', upload_pending: 'Importação em curso', preparing: 'Em processamento', busy: 'Em curso', mapping_pending: 'Confirmação em curso', baseline_initialized: 'Registo inicial criado', review_required: 'Precisa de atenção', source_invalid: 'Origem por confirmar', source_blocked: 'Origem por confirmar', mismatch: 'Diferença encontrada', catalog_mismatch: 'Diferença encontrada', check_failed: 'Verificação por concluir', check_deferred: 'Verificação adiada', deferred: 'Adiado', unknown: 'Resultado por confirmar', publish_unknown: 'Publicação por confirmar', import_unknown: 'Importação por confirmar', ready: 'Vídeo pronto', preview_ready: 'Vídeo pronto', expired: 'Story expirado', products_pending: 'Aprovação pendente', products_rejected: 'Artigos rejeitados', unverified: 'Por confirmar' };
   Object.assign(LABELS, { preserved: 'Publicações preservadas', daily_limit_reached: 'Limite diário atingido', other_cycle_in_progress: 'Outra atualização em curso', no_retirements: 'Sem retiradas pendentes', partial: 'Concluído parcialmente', failed: 'Operação não concluída', upload_unknown: 'Importação por confirmar' });
-  Object.assign(LABELS, { images_pending: 'Fotografias por confirmar na Meta', source_changed: 'Origem alterada durante a verificação', import_rejected: 'Importação rejeitada pela Meta' });
+  Object.assign(LABELS, { images_pending: 'Fotografias por confirmar na Meta', images_failed: 'Falha no carregamento das fotografias', source_changed: 'Origem alterada durante a verificação', import_rejected: 'Importação rejeitada pela Meta' });
   const GOOD = new Set(['source_matches', 'catalog_matches', 'matched', 'synced', 'published', 'mapped', 'no_new_stock', 'retired', 'canceled', 'expired']);
   const ISSUES = new Set(['review_required', 'source_invalid', 'source_blocked', 'mismatch', 'catalog_mismatch', 'check_failed', 'unknown', 'publish_unknown', 'import_unknown', 'products_rejected']);
-  GOOD.add('no_retirements'); GOOD.add('preserved'); for (const code of ['partial', 'failed', 'upload_unknown', 'unverified', 'import_rejected']) ISSUES.add(code);
+  GOOD.add('no_retirements'); GOOD.add('preserved'); for (const code of ['partial', 'failed', 'upload_unknown', 'unverified', 'import_rejected', 'images_failed']) ISSUES.add(code);
   const ERRORS = { story_state_invalid: 'O histórico das Stories precisa de verificação. Não foi possível consultar o resultado.', story_provider_binding_changed: 'A ligação das Stories precisa de verificação.', morning_flow_unavailable: 'Não foi possível consultar esta execução.', catalog_permission_required: 'Falta acesso de servidor ao catálogo.' };
   let authenticated = false; let busy = false; let closing = false; let generation = 0; let followingToday = true;
   let manualRead = 0; let manualAction = ''; let submitting = false; let acceptedDay = '';
@@ -32,7 +32,14 @@
   function text(id, value) { $(id).textContent = value; }
   function badge(id, value, kind = 'pending') { text(id, value); $(id).className = `badge ${kind}`; }
   function node(tag, value, className) { const el = document.createElement(tag); el.textContent = value; if (className) el.className = className; return el; }
-  function label(result) { return LABELS[result?.status] || 'Resultado por confirmar'; }
+  function videoTimedOut(result) {
+    return ['failed', 'review_required', 'preview_failed'].includes(result?.status) &&
+      ['video_render_timeout', 'video_budget_exhausted'].includes(result.reason);
+  }
+  function label(result) {
+    if (videoTimedOut(result)) return 'Tempo esgotado ao criar o vídeo';
+    return LABELS[result?.status] || 'Resultado por confirmar';
+  }
   function kind(result) { return ISSUES.has(result?.status) ? 'error' : result?.remaining > 0 ? 'pending' : (GOOD.has(result?.status) || result?.status === 'checked' && result?.catalogConfirmed === true) && result?.ok !== false ? 'good' : 'pending'; }
   function catalogApprovalLabel(result) {
     if (result.status === 'products_rejected') return 'Artigos rejeitados pela Meta';
@@ -216,14 +223,26 @@
     element.className = 'status' + (alerts.length ? ' attention' : '');
     text('checkStatus', line.join(' · '));
   }
-  function publicationAttention(name, data) {
-    if (!data || data.ok === false) return name + ' por consultar';
-    if (data.authorization?.expired || data.authorization?.lastError) return name + ' com acesso por renovar';
-    if (data.active) return name + (/unknown|review|required/.test(data.active.phase || '') ? ' por confirmar' : ' em curso');
-    if (data.configuration?.enabled !== true) return name + ' por ativar';
+  function publicationState(data) {
+    if (!data || data.ok === false) return { text: 'por consultar', tone: 'error' };
+    if (data.authorization?.expired || data.authorization?.lastError) return { text: 'com acesso por renovar', tone: 'error' };
+    if (data.active) return data.active.phase === 'unknown'
+      ? { text: 'por confirmar no Instagram', tone: 'error' } : { text: 'em curso', tone: 'pending' };
     const result = data.lastResult;
-    if (result?.ok !== false && ['published', 'mapped', 'no_new_stock', 'expired', 'daily_limit_reached'].includes(result?.status)) return '';
-    return name + ' por confirmar';
+    if (videoTimedOut(result)) return { text: 'por criar: tempo esgotado', tone: 'error' };
+    if (result?.status === 'failed') return { text: 'com falha na última tentativa', tone: 'error' };
+    if (result?.status === 'preview_failed') return { text: 'com falha na preparação do vídeo', tone: 'error' };
+    if (ISSUES.has(result?.status) || result?.ok === false && !GOOD.has(result?.status))
+      return { text: 'por confirmar no Instagram', tone: 'error' };
+    if (data.configuration?.enabled !== true) return { text: 'com rotina desativada', tone: 'pending' };
+    const good = ['published', 'mapped', 'no_new_stock', 'expired', 'daily_limit_reached', 'canceled'].includes(result?.status);
+    const title = result?.status === 'published' || result?.status === 'mapped' ? 'publicada' :
+      result?.status === 'no_new_stock' ? 'sem novidades' : result ? label(result).toLowerCase() : 'por confirmar';
+    return { text: title, tone: good ? 'good' : 'pending' };
+  }
+  function publicationAttention(name, data) {
+    const state = publicationState(data);
+    return state.tone === 'good' ? '' : name + ' ' + state.text;
   }
   function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, cycle, cycleError, destinations }) {
     const alerts = [];
@@ -236,6 +255,7 @@
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (destinations?.app === 'available' && destinations.appOrder !== 'verified') alerts.push('App iPhone · ' + (destinations.appOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (!catalog || catalog.ok === false) alerts.push('Catálogo WhatsApp por consultar');
+    else if (!catalog.active && diagnostic?.status === 'images_failed') alerts.push('Catálogo WhatsApp · falha no carregamento das fotografias');
     else if (!catalog.active && diagnostic?.status === 'images_pending') alerts.push('Catálogo WhatsApp · fotografias por confirmar');
     else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true)
       alerts.push('Catálogo WhatsApp · ' + catalogApprovalLabel(diagnostic).toLowerCase());
@@ -370,9 +390,16 @@
       if (confirmed) summary += ' A apresentação no WhatsApp é uma verificação separada.';
     } else if (r.authorization?.ready === false) {
       summary = 'A verificação e correção pelo servidor aguardam acesso ao catálogo. A importação horária configurada na Meta pode continuar a funcionar.';
-    } else if (r.status === 'images_pending') {
-      summary = 'A Meta ainda não confirmou o carregamento de todas as fotografias.';
-      if (r.imagePendingIds?.length > 0) summary += ` Viaturas com fotografias por confirmar: ${r.imagePendingIds.length}.`;
+    } else if (r.status === 'images_pending' || r.status === 'images_failed') {
+      summary = r.status === 'images_failed' ? 'A Meta comunicou uma falha ao carregar fotografias.' : 'A Meta ainda não confirmou o carregamento de todas as fotografias.';
+      const details = Array.isArray(r.imageFetchDetails) ? r.imageFetchDetails : [];
+      const titles = new Map(details.filter(entry => typeof entry?.title === 'string').map(entry => [entry.id, entry.title]));
+      for (const [ids, description] of [[r.imageFailedIds, 'Viaturas com falha'], [r.imagePendingIds, 'Viaturas com fotografias por confirmar']]) {
+        const vehicles = Array.isArray(ids) ? ids.filter(id => /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/.test(id)) : [];
+        if (vehicles.length) summary += `\n${description}: ${vehicles.length}. ${vehicles.map(id => titles.get(id) || id).join(' · ')}.`;
+      }
+      const affected = r.status === 'images_failed' ? r.imageFailedIds : r.imagePendingIds;
+      if (Array.isArray(affected) && affected.length) title += ` · ${affected.length} ${affected.length === 1 ? 'viatura' : 'viaturas'}`;
     }
     badge('catalogBadge', title, tone);
     text('catalogSummary', summary);
@@ -383,7 +410,28 @@
     if (error) { text(id, `${title}: ${errorText(error)}`); return; }
     const r = data?.lastResult;
     const access = data?.authorization?.expired === true ? ' Autorização expirada; novas publicações por confirmar.' : data?.authorization?.lastError ? ' A renovação do acesso precisa de verificação.' : '';
-    text(id, `${title}: ${data?.active ? 'operação em curso; resultado por confirmar' : r ? label(r) : 'ainda sem resultado registado'}.\nRotina ${data?.configuration?.enabled === true ? 'ativa' : 'desativada ou por configurar'}.${access}${r?.at ? ` Último resultado: ${date(r.at)}.` : ''}${/^ID[A-Za-z0-9]{5,30}$/.test(r?.id || '') ? ` Viatura ${r.id}.` : ''}`);
+    const active = data?.active;
+    const reference = active || r;
+    const reason = {
+      video_render_timeout: 'A tentativa terminou antes do envio ao Instagram.',
+      video_budget_exhausted: 'A tentativa terminou antes do envio ao Instagram.',
+      meta_request_failed: 'A Meta devolveu um erro ao processar o pedido.',
+      story_provider_rejected: 'A Meta devolveu um erro ao processar o pedido.',
+      carousel_child_not_ready: 'A Meta não conseguiu preparar pelo menos uma fotografia do carrossel.',
+      container_not_ready: 'A Meta não conseguiu preparar a publicação.',
+      story_container_not_ready: 'A Meta não conseguiu preparar o vídeo.',
+      story_render_failed: 'A criação do vídeo falhou.',
+      image_unavailable: 'A fotografia de origem estava indisponível.',
+      meta_transport_unknown: 'A resposta da Meta não chegou.',
+      story_transport_unknown: 'A resposta da Meta não chegou.'
+    };
+    const outcome = active?.phase === 'unknown' ? 'a aguardar confirmação no Instagram' : active ? 'operação em curso'
+      : r?.status === 'preview_failed' && !videoTimedOut(r) ? 'falhou a preparação do vídeo' : r ? label(r) : 'ainda sem resultado registado';
+    const showReason = r && (!active || active.phase === 'unknown' && active.id === r.id && r.status === 'publish_unknown');
+    const detail = showReason && Object.hasOwn(reason, r.reason) ? ' ' + reason[r.reason] : '';
+    const metaCode = showReason && Number.isSafeInteger(r.metaCode) && r.metaCode > 0 ? ` Código Meta ${r.metaCode}.` : '';
+    const stamp = active?.startedAt || (!active && r?.at);
+    text(id, `${title}: ${outcome}.${detail}${metaCode}\nRotina ${data?.configuration?.enabled === true ? 'ativa' : 'desativada ou por configurar'}.${access}${stamp ? ` ${active ? 'Início' : 'Último resultado'}: ${date(stamp)}.` : ''}${/^ID[A-Za-z0-9]{5,30}$/.test(reference?.id || '') ? ` Viatura ${reference.id}.` : ''}`);
   }
   function showWhatsapp(data, error) {
     if (error) {
@@ -445,19 +493,11 @@
       else text('latestCycle', 'A procura do último dia ficou indisponível. Podes voltar a consultar.');
     }
   }
-  function showInstagram(photos, stories, photoError, storyError) {
-    const services = [photos, stories];
-    if (photoError || storyError) { badge('instagramBrief', 'Leitura incompleta', 'error'); return; }
-    if (services.some(s => s?.authorization?.expired || s?.authorization?.lastError)) { badge('instagramBrief', 'Rever acesso ao Instagram', 'error'); return; }
-    if (services.some(s => s?.active)) { badge('instagramBrief', 'Publicação em curso'); return; }
-    if (services.some(s => ISSUES.has(s?.lastResult?.status) || s?.lastResult?.ok === false && !GOOD.has(s?.lastResult?.status))) {
-      badge('instagramBrief', 'Verificar publicações', 'error'); return;
-    }
-    const short = s => s?.configuration?.enabled !== true ? 'por configurar'
-      : ['published', 'mapped'].includes(s?.lastResult?.status) ? 'publicada'
-      : s?.lastResult?.status === 'no_new_stock' ? 'sem novidades' : s?.lastResult ? label(s.lastResult).toLowerCase() : 'por confirmar';
-    const confirmed = services.every(s => s?.configuration?.enabled === true && ['published', 'mapped', 'no_new_stock'].includes(s?.lastResult?.status));
-    badge('instagramBrief', 'Foto ' + short(photos) + ' · Story ' + short(stories), confirmed ? 'good' : 'pending');
+  function showInstagram(photos, stories) {
+    const photo = publicationState(photos), story = publicationState(stories);
+    const tones = [photo.tone, story.tone];
+    badge('instagramBrief', 'Foto ' + photo.text + ' · Story ' + story.text,
+      tones.includes('error') ? 'error' : tones.includes('pending') ? 'pending' : 'good');
   }
 
   function clearEditorial() {
@@ -625,7 +665,7 @@
     const value = index => results[index].status === 'fulfilled' ? results[index].value : null;
     const error = index => results[index].status === 'rejected' ? results[index].reason : null;
     showCycle(value(0), error(0)); showCatalog(value(1), error(1)); showPublication('photoSummary', 'Fotografias', value(2), error(2)); showPublication('storySummary', 'Stories', value(3), error(3)); showWhatsapp(value(4), error(4));
-    showInstagram(value(2), value(3), error(2), error(3)); showEditorial(value(5), error(5));
+    showInstagram(value(2), value(3)); showEditorial(value(5), error(5));
     const destinations = showChannelSync(value(7), error(7));
     const currentDay = today();
     if (day === currentDay) currentCycle = { day, value: value(0), error: error(0) };
