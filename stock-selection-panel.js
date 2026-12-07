@@ -57,7 +57,7 @@
     if (!mode) { controls(); return; }
     $('stockPickHelp').textContent = mode === 'all'
       ? 'Os anúncios assinalados como possíveis duplicados serão incluídos. Se forem o mesmo carro, toca em «Escolher viaturas» e marca só um. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.'
-      : 'Marca os anúncios que queres incluir. Os que deixares por marcar serão ignorados nas próximas sincronizações. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.';
+      : 'Marca os anúncios que queres incluir. Os que deixares por marcar ficam de fora até à próxima sincronização integral. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.';
     const related = review.related || [], inCatalog = new Set(related.map(row => row.id));
     const allRows = new Map([...related, ...review.pending].map(row => [row.id, row]));
     const groups = new Map();
@@ -164,9 +164,10 @@
     await Promise.all([refresh(), refreshDashboard?.()]);
   }
   $('stockPickAll').addEventListener('click', () => {
-    if (submitting || !review?.pending.length) return;
-    if (review.pending.some(row => row.possibleDuplicateIds?.length)) edit('all');
-    else return save('all');
+    if (submitting) return;
+    // The global full-sync operation reimports even previously ignored IDs,
+    // restores removals and verifies all three destinations.
+    return globalThis.AutoValorCatalogSync?.start();
   });
   $('stockPickChoose').addEventListener('click', () => { if (!submitting && review?.pending.length) edit('choose'); });
   $('stockPickBack').addEventListener('click', () => { if (!submitting) edit(''); });

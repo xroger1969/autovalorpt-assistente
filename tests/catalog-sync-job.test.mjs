@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createCatalogSyncJob } from '../lib/catalog-sync-job.js';
 import { createCatalogSyncHandler } from '../lib/catalog-sync-handler.js';
+import { createPreparedCatalogSource, syncCatalogStock } from '../lib/catalog-photo-source.js';
 import { catalogueVehicles } from '../lib/catalogue-app-feed.js';
 import { stockFeedRow } from '../lib/stock-source.js';
 import stockHandler from '../api/stock.js';
@@ -246,4 +247,49 @@ test('manual synchronization requires authenticated same-origin POST; status sta
   const unauthorized = response();
   await stockHandler({ method: 'POST', query: { integration: 'catalog-sync', action: 'start' }, headers: {} }, unauthorized);
   assert.equal(unauthorized.code, 401);
+});
+
+test('full sync mode is explicit; propagation of a local removal never requests restoration', async () => {
+  const f = fixture();
+  const calls = [];
+  const original = f.services.syncSource;
+  f.services.syncSource = async input => { calls.push(input.fullImport === true); return original(input); };
+  let start = await f.job.start();
+  await f.job.execute(start.jobId);
+  start = await f.job.start({ fullImport:true });
+  await f.job.execute(start.jobId);
+  assert.deepEqual(calls, [false,true]);
+  assert.equal((await f.job.status()).status, 'finished');
+});
+test('full synchronization uses the same admin and origin checks and passes explicit mode', async () => {
+  const calls = [];
+  const handler = createCatalogSyncHandler({ authorizeAdmin: req => req.admin === true, report() {}, waitUntil: () => {},
+    job: { start: async mode => { calls.push(mode); return {accepted:false,result:{ok:true,status:'running'}}; } } });
+  const req = {method:'POST',query:{action:'start-full'},headers:{origin,host:new URL(origin).host}};
+  let res = response(); await handler(req,res); assert.equal(res.code,401);
+  res = response(); await handler({...req,admin:true,headers:{}},res); assert.equal(res.code,403);
+  res = response(); await handler({...req,admin:true},res); assert.equal(res.code,200);
+  assert.deepEqual(calls,[{fullImport:true}]);
+});
+
+test('full import restores local removals only after both source refreshes are validated; normal propagation does not restore', async () => {
+  const calls = [];
+  let valid = true;
+  const stockSource = {
+    sync: async input => { calls.push(['sync',input.fullImport === true]); return {valid:true}; },
+    audit: async () => { calls.push('audit'); return {valid,items:[],sources:[]}; }
+  };
+  const whatsappSource = {
+    refreshSamucar: async () => { calls.push('samucar'); },
+    snapshot: async () => { calls.push('snapshot'); return {items:[],vehicles:[],expectedImages:{},expectedAdditionalImages:{},feedUrl:'feed',feedHash:'hash'}; }
+  };
+  const prepared = createPreparedCatalogSource({ stockSource, whatsappSource, ownerEdits:{restoreAllAvailability:async()=>{calls.push('restore');}} });
+  await syncCatalogStock(stockSource,prepared,{force:true,fullImport:true});
+  assert.deepEqual(calls,[['sync',true],'samucar','audit','restore','snapshot']);
+  calls.length=0; valid=false;
+  await syncCatalogStock(stockSource,prepared,{force:true,fullImport:true});
+  assert.deepEqual(calls,[['sync',true],'samucar','audit']);
+  calls.length=0; valid=true;
+  await syncCatalogStock(stockSource,prepared,{force:true});
+  assert.deepEqual(calls,[['sync',false],'samucar','audit','snapshot']);
 });
