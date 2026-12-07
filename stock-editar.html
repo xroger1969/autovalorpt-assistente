@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0B2030">
   <link rel="icon" href="/avpt-icone.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/stock-editar.css?v=20261204-editor1">
-  <script type="module" src="/stock-editar.js?v=20261206-duplicates"></script>
+  <link rel="stylesheet" href="/stock-editar.css?v=20261207-availability">
+  <script type="module" src="/stock-editar.js?v=20261207-availability"></script>
   <title>Editar viaturas · EletriGO e AutoValorPT</title>
 </head>
 <body>
@@ -43,7 +43,7 @@
         <p class="lead">Preço, quilómetros, descrição, fotografias e disponibilidade. As tuas alterações mantêm-se nas próximas sincronizações.</p>
         <div class="list-tools card">
           <div class="search-field"><label for="search">Procurar uma viatura</label><input id="search" type="search" placeholder="Marca ou modelo" autocomplete="off"></div>
-          <div><label for="visibility">Mostrar</label><select id="visibility"><option value="all">Todas as viaturas</option><option value="available">Disponíveis</option><option value="hidden">Ocultas manualmente</option><option value="edited">Com alterações manuais</option><option value="duplicates">Possíveis duplicados</option></select></div>
+          <div><label for="visibility">Mostrar</label><select id="visibility"><option value="all">Todas as viaturas</option><option value="available">Disponíveis</option><option value="hidden">Retiradas da sincronização</option><option value="edited">Com alterações manuais</option><option value="duplicates">Possíveis duplicados</option></select></div>
         </div>
         <p id="listStatus" class="status" role="status"></p>
         <div id="vehicleList" class="vehicle-list"></div>
@@ -60,6 +60,16 @@
         <p class="lead">Os campos que alterares ficam definidos por ti. Os restantes continuam a atualizar a partir da origem.</p>
         <form id="editForm">
           <fieldset id="editFields">
+            <section class="card form-section quick-sync" aria-labelledby="quickSyncTitle">
+              <h2 id="quickSyncTitle">Sincronização desta viatura</h2>
+              <p id="quickSyncState" class="field-state" aria-live="polite"></p>
+              <div class="button-row quick-sync-actions">
+                <button id="withdrawSync" class="secondary withdraw-sync" type="button" disabled>Retirar da sincronização</button>
+                <button id="restoreSync" class="primary" type="button" disabled>Repor e sincronizar novamente</button>
+              </div>
+              <p class="help">Retira ou repõe apenas esta viatura na app, no site EletriGO e no catálogo WhatsApp. Não apaga o anúncio original, não altera os outros dados e não publica Stories ou Reels.</p>
+              <p id="quickSyncStatus" class="status" role="status" aria-live="polite"></p>
+            </section>
             <section class="card form-section" aria-labelledby="commercialTitle">
               <h2 id="commercialTitle">Dados do anúncio</h2>
               <div class="fields-grid">

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId } from '../stock-edit-model.js';
+import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId, availabilitySyncPayload } from '../stock-edit-model.js';
 
 const id = 'ID8Q1n7N';
 const first = 'https://ireland.apollo.olxcdn.com/v1/files/original-one/image';
@@ -125,4 +125,20 @@ test('private editor flags ambiguous adverts with matching source facts without 
   assert.deepEqual(possibleDuplicateGroups([first]), new Map());
   assert.deepEqual(possibleDuplicateGroups([listing('ID8Qaabbc', { fuel: '' }), listing('ID8Qddeef', { fuel: '' })]), new Map());
   assert.deepEqual(rows, original);
+});
+
+
+test('quick withdrawal and restoration change only availability, preserving price and galleries', () => {
+  const available = item({price: 16990, images: [second, first], description:'Revista'});
+  const before = structuredClone(available);
+  assert.deepEqual(availabilitySyncPayload(available, revision, 'withdraw'), {action:'save', id, revision, changes:{availability:'hidden'}});
+  const hidden = item({availability:'hidden', price:16990, images:[second,first]});
+  assert.deepEqual(availabilitySyncPayload(hidden, revision, 'restore'), {action:'save', id, revision, changes:{availability:null}});
+  assert.deepEqual(available, before);
+  assert.throws(() => availabilitySyncPayload(available, revision, 'restore'));
+  assert.throws(() => availabilitySyncPayload(hidden, revision, 'withdraw'));
+  assert.throws(() => availabilitySyncPayload(available, 'invalid', 'withdraw'));
+  assert.throws(() => availabilitySyncPayload(available, revision, 'delete'));
+  const missingGallery = item({images:[]});
+  assert.deepEqual(availabilitySyncPayload(missingGallery, revision, 'withdraw').changes, {availability:'hidden'});
 });

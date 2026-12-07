@@ -1,4 +1,4 @@
-import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload } from './stock-edit-model.js?v=20261206-duplicates';
+import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, availabilitySyncPayload } from './stock-edit-model.js?v=20261207-availability';
 import { assessEditSync } from './stock-edit-sync-state.js?v=20261204-editor1';
 
 const $ = id => document.getElementById(id);
@@ -82,7 +82,13 @@ function setBusy(value) {
   $('confirmReset').disabled = value; $('refreshList').disabled = value; updateSaveButton();
 }
 function updateSaveButton() {
-  $('saveButton').disabled = busy || uploading || syncing || startingSync;
+  const blocked = busy || uploading || syncing || startingSync;
+  $('saveButton').disabled = blocked;
+  const availability = draft?.item.effective.availability;
+  $('withdrawSync').disabled = blocked || availability !== 'available';
+  $('restoreSync').disabled = blocked || availability !== 'hidden';
+  $('quickSyncState').textContent = availability === 'hidden' ? 'Retirada da sincronização · podes repor esta viatura' :
+    availability === 'available' ? 'Incluída na sincronização' : '';
   $('saveButton').textContent = busy ? 'A guardar…' : syncing || startingSync ? 'Sincronização em curso…' : 'Guardar e sincronizar tudo';
 }
 function acceptData(data) {
@@ -110,7 +116,7 @@ function renderList() {
     const badges = node('div', undefined, 'card-badges');
     badges.append(node('span', value.fuel || 'Motorização por confirmar', 'badge'));
     if (possibleDuplicates.has(item.id)) badges.append(node('span', 'Possível duplicado', 'badge hidden-car'));
-    if (value.availability === 'hidden') badges.append(node('span', 'Oculta do catálogo', 'badge hidden-car'));
+    if (value.availability === 'hidden') badges.append(node('span', 'Retirada da sincronização', 'badge hidden-car'));
     if (Object.keys(item.overrides || {}).length) badges.append(node('span', 'Alterações manuais', 'badge manual'));
     card.append(badges);
     const edit = node('a', 'Editar viatura', 'secondary edit-link');
@@ -192,7 +198,7 @@ function openVehicle(id, { push = true } = {}) {
   if (!item) { showList({ push: false }); status('listStatus', 'A viatura pedida já não está disponível nesta lista. Escolhe outra viatura.', 'error'); return; }
   selectedId = id; draft = createEditDraft(item);
   $('listView').hidden = true; $('editView').hidden = false; $('resetConfirmation').hidden = true;
-  status('saveStatus', ''); status('uploadStatus', ''); renderVehicle();
+  status('saveStatus', ''); status('uploadStatus', ''); status('quickSyncStatus', ''); renderVehicle();
   if (push) history.pushState({ id }, '', '/stock-editar.html?' + new URLSearchParams({ id }));
   $('vehicleTitle').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' });
   return true;
@@ -288,15 +294,17 @@ async function startSync() {
     await readSync(); if (!syncing) $('retrySync').hidden = false;
   } finally { if (version === generation) { startingSync = false; updateSaveButton(); } }
 }
-async function save(reset = false) {
+async function save(reset = false, availabilityAction = null) {
   if (!draft || busy || uploading || syncing || startingSync) return;
-  const invalid = !reset && validateEditDraft(draft);
+  const invalid = !reset && !availabilityAction && validateEditDraft(draft);
   if (invalid) { status('saveStatus', invalid.message, 'error'); $(invalid.field)?.focus(); return; }
   const id = draft.item.id; const version = generation;
-  const body = reset ? { action: 'reset', id, revision } : stockEditPayload(draft, revision);
+  const body = availabilityAction ? availabilitySyncPayload(draft.item, revision, availabilityAction) :
+    reset ? { action: 'reset', id, revision } : stockEditPayload(draft, revision);
   setBusy(true); status('saveStatus', 'A guardar as alterações…');
+  if (availabilityAction) status('quickSyncStatus', 'A guardar a disponibilidade…');
   try {
-    if (reset || hasChanges()) {
+    if (reset || availabilityAction || hasChanges()) {
       const data = await api(ENDPOINT, { method: 'POST', body: JSON.stringify(body) });
       if (version !== generation) return;
       acceptData(data);
@@ -309,10 +317,31 @@ async function save(reset = false) {
     }
     $('resetConfirmation').hidden = true;
     status('saveStatus', reset ? 'Valores da origem repostos. A sincronizar os destinos…' : 'Alterações guardadas. A sincronizar os destinos…', 'good');
+    if (availabilityAction) status('quickSyncStatus', availabilityAction === 'withdraw' ?
+      'Retirada guardada. A atualização dos três destinos é confirmada no resultado da sincronização.' :
+      'Reposição guardada. A atualização dos três destinos é confirmada no resultado da sincronização.');
     await startSync();
-  } catch (error) { if (version === generation) { if (error.status === 401) expire(); else status('saveStatus', errorText(error), 'error'); } }
+    if (availabilityAction && version === generation) $('syncView').scrollIntoView({ block: 'nearest' });
+  } catch (error) { if (version === generation) { if (error.status === 401) expire(); else {
+    status('saveStatus', errorText(error), 'error');
+    if (availabilityAction) status('quickSyncStatus', errorText(error), 'error');
+  } } }
   finally { if (version === generation) setBusy(false); }
 }
+async function changeAvailability(action) {
+  if (!draft || busy || uploading || syncing || startingSync) return;
+  if (hasChanges()) {
+    status('quickSyncStatus', 'Tens outras alterações por guardar. Guarda-as ou volta à lista e abre novamente a ficha antes de continuar.', 'error');
+    return;
+  }
+  const expected = action === 'withdraw' ? 'available' : 'hidden';
+  if (draft.item.effective.availability !== expected) return;
+  const title = draft.item.effective.title;
+  const message = action === 'withdraw' ? 'Retirar ' + title + ' da app, do site e do catálogo WhatsApp? O anúncio original será preservado.' :
+    'Repor ' + title + ' na app, no site e no catálogo WhatsApp?';
+  if (confirm(message)) await save(false, action);
+}
+
 async function base64File(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader(); reader.onerror = () => reject(new Error('file_unavailable'));
@@ -377,6 +406,8 @@ $('refreshList').addEventListener('click', async () => {
   if (hasChanges() && !confirm('Atualizar a lista vai descartar as alterações que ainda não guardaste. Queres continuar?')) return;
   try { await loadList(); } catch (error) { if (error.status === 401) expire(); else status('listStatus', errorText(error), 'error'); }
 });
+$('withdrawSync').addEventListener('click', () => { void changeAvailability('withdraw'); });
+$('restoreSync').addEventListener('click', () => { void changeAvailability('restore'); });
 $('resetAll').addEventListener('click', () => { $('resetConfirmation').hidden = false; });
 $('cancelReset').addEventListener('click', () => { $('resetConfirmation').hidden = true; });
 $('confirmReset').addEventListener('click', () => { void save(true); });
