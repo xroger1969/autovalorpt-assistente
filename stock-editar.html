@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0B2030">
   <link rel="icon" href="/avpt-icone.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/stock-editar.css?v=20261207-batch">
-  <script type="module" src="/stock-editar.js?v=20261207-batch"></script>
+  <link rel="stylesheet" href="/stock-editar.css?v=20261207-exclude">
+  <script type="module" src="/stock-editar.js?v=20261207-exclude"></script>
   <title>Editar viaturas · EletriGO e AutoValorPT</title>
 </head>
 <body>
@@ -52,8 +52,11 @@
           <div class="button-row quick-sync-actions">
             <button id="bulkWithdraw" class="secondary withdraw-sync" type="button" disabled>Retirar selecionadas</button>
             <button id="bulkRestore" class="primary" type="button" disabled>Repor selecionadas</button>
+            <button id="bulkDelete" class="secondary permanent-delete" type="button" disabled>Apagar definitivamente selecionadas</button>
             <button id="bulkClear" class="quiet" type="button" disabled>Limpar seleção</button>
           </div>
+          <p class="help">Apagar definitivamente remove as fichas dos catálogos e impede a sua reimportação automática pelo mesmo ID. Não se repõe com o botão normal.</p>
+          <p id="excludedCount" class="help" aria-live="polite"></p>
           <p id="bulkStatus" class="status" role="status" aria-live="polite"></p>
         </section>
         <p id="listStatus" class="status" role="status"></p>
@@ -77,8 +80,9 @@
               <div class="button-row quick-sync-actions">
                 <button id="withdrawSync" class="secondary withdraw-sync" type="button" disabled>Retirar da sincronização</button>
                 <button id="restoreSync" class="primary" type="button" disabled>Repor e sincronizar novamente</button>
+                <button id="deleteSync" class="secondary permanent-delete" type="button" disabled>Apagar definitivamente dos catálogos</button>
               </div>
-              <p class="help">Retira ou repõe apenas esta viatura na app, no site EletriGO e no catálogo WhatsApp. Não apaga o anúncio original, não altera os outros dados e não publica Stories ou Reels.</p>
+              <p class="help">Retira ou repõe apenas esta viatura na app, no site EletriGO e no catálogo WhatsApp. Não apaga o anúncio original, não altera os outros dados e não publica Stories ou Reels. A eliminação definitiva impede a reimportação automática do mesmo ID e não é reversível neste painel.</p>
               <p id="quickSyncStatus" class="status" role="status" aria-live="polite"></p>
             </section>
             <section class="card form-section" aria-labelledby="commercialTitle">

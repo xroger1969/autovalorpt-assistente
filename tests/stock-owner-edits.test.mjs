@@ -376,3 +376,41 @@ test('batch endpoint requires admin, same origin and exact payload; only one wri
   assert.equal(f.blob.calls.filter(call=>call.method==='put').length,1);
   assert.equal((await call(handle,req)).code,409);
 });
+
+
+test('permanent exclusion persists across source removal, reimport and ordinary restore/reset while leaving other vehicles unchanged', async () => {
+  const f = fixture();
+  const before = structuredClone(f.vehicles);
+  let review = await f.edits.review(f.vehicles, context);
+  review = await f.edits.save(f.vehicles, command(own.id, review.revision, {availability:'hidden', price:15990}), context);
+  const excluded = await f.edits.excludeBatch(f.vehicles, {action:'exclude-batch',ids:[own.id],revision:review.revision,confirmed:true}, context);
+  assert.equal(excluded.excludedCount,1);
+  assert.deepEqual(excluded.items.map(row=>row.id),[supplier.id]);
+  assert.deepEqual((await f.edits.project(f.vehicles,context)).items.map(row=>row.id),[supplier.id]);
+  await assert.rejects(f.edits.save(f.vehicles,{action:'reset',id:own.id,revision:excluded.revision},context),{code:'stock_edit_not_found'});
+  await assert.rejects(f.edits.batchAvailability(f.vehicles,{action:'availability-batch',ids:[own.id],revision:excluded.revision,availability:null},context),{code:'stock_edit_not_found'});
+  await f.edits.reconcile([supplier],context);
+  const reappeared=[{...own,price:18000,title:'Peugeot e-2008 atualizado'},supplier];
+  assert.deepEqual((await f.edits.project(reappeared,context)).items.map(row=>row.id),[supplier.id]);
+  assert.deepEqual((await f.edits.review(reappeared,context)).items.map(row=>row.id),[supplier.id]);
+  assert.deepEqual(f.vehicles,before);
+});
+
+test('exclusion batch is atomic, requires admin and same origin and rejects unconfirmed or stale requests', async () => {
+  const f = fixture();
+  const handle = createStockEditHandler({...f.options,ownerEdits:f.edits,authorizeAdmin:req=>req.admin===true,
+    loadCatalogue:async()=>({vehicles:f.vehicles,...context})});
+  const initial = await f.edits.review(f.vehicles,context);
+  const body={action:'exclude-batch',ids:[own.id,supplier.id],revision:initial.revision,confirmed:true};
+  const req={method:'POST',admin:true,headers,body};
+  assert.equal((await call(handle,{...req,admin:false})).code,401);
+  assert.equal((await call(handle,{...req,headers:{}})).code,403);
+  assert.equal((await call(handle,{...req,body:{...body,confirmed:false}})).code,400);
+  assert.equal((await call(handle,{...req,body:{...body,ids:[own.id,'ID8Qmissing']}})).code,404);
+  assert.equal((await call(handle,{...req,body:{...body,changes:{price:1}}})).code,400);
+  assert.equal(f.blob.calls.filter(call=>call.method==='put').length,0);
+  assert.equal((await call(handle,req)).code,200);
+  assert.equal(f.blob.calls.filter(call=>call.method==='put').length,1);
+  assert.equal((await call(handle,req)).code,409);
+  assert.deepEqual((await f.edits.project(f.vehicles,context)).items,[]);
+});

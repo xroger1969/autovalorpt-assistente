@@ -6,3 +6,5 @@
 .quick-sync h2{margin-bottom:8px}.quick-sync-actions{margin-top:14px}.quick-sync-actions>*{flex:1 1 220px;width:auto;min-height:48px;font-size:15px}.withdraw-sync{background:#fff1ee;border:1px solid #dcb0a9;color:#8e3028}.quick-sync .field-state{font-size:14px;font-weight:650}.quick-sync .help{margin-top:12px}
 
 .bulk-sync{margin-top:16px;padding:18px 20px}.bulk-sync h2{font-size:18px}.bulk-sync .help:empty{display:none}.stock-select{display:flex;align-items:center;gap:10px;grid-column:1/-1;margin:0;padding:5px 0;font-size:14px;cursor:pointer;min-height:44px}.stock-select input[type=checkbox]{appearance:auto;accent-color:#195f43;width:24px;height:24px;min-height:0;margin:0;flex:none;padding:0}.bulk-sync .quick-sync-actions .quiet{flex:0 1 auto}.bulk-sync .quick-sync-actions .primary{min-width:0}
+
+.permanent-delete{background:#a5352b;color:white;border:1px solid #a5352b}.permanent-delete:focus-visible{outline:3px solid #2486b0;outline-offset:3px}
