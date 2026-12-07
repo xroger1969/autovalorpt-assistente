@@ -695,7 +695,9 @@
       if (active) {
         try {
           const video = JSON.parse(localStorage.getItem(preparationKey) || 'null');
-          if (video && validId.test(video.id) && typeof video.title === 'string' && video.title.length <= 300 &&
+          if (video?.failed === true && Number.isSafeInteger(video.startedAt) && video.startedAt <= Date.parse('2026-12-07T16:29:26Z')) {
+            localStorage.removeItem(preparationKey);
+          } else if (video && validId.test(video.id) && typeof video.title === 'string' && video.title.length <= 300 &&
               (!video.jobId || validJob.test(video.jobId)) && Number.isSafeInteger(video.startedAt) &&
               video.startedAt <= Date.now() + 60000 && Date.now() - video.startedAt < 24 * 3600000) {
             preparation = { id: video.id, title: video.title, startedAt: video.startedAt,

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { memoryBlob } from './helpers/memory-blob.mjs';
-import { RESET_ID, resetOperations } from '../lib/operations-reset.js';
+import { resetOperations } from '../lib/operations-reset.js';
 import { META_CATALOG_FEED_URL } from '../lib/meta-catalog.js';
 
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -30,10 +30,10 @@ function fixture() {
   seed('stock-source/v1/production/latest.json',{items:[1,2,3]});
   return {...m,seed,read:path=>JSON.parse(m.records.get(path).text)};
 }
-test('reset preserves published proof, live Meta import and stock, archives prior versions and runs once',async()=>{
+test('Instagram-only reset preserves published proof and every other channel, archives prior versions and runs once',async()=>{
   const f=fixture();
   const result=await resetOperations({env,storage:f.storage,now});
-  assert.equal(result.status,'partial');
+  assert.equal(result.status,'reset');
   assert.equal(f.read(photo).items.ID8Q1tsD.mediaId,'1234567890');
   assert.equal(f.read(photo).lastResult.status,'published');
   assert.equal(f.read(story).lastResult.status,'reset');
@@ -41,8 +41,11 @@ test('reset preserves published proof, live Meta import and stock, archives prio
   assert.equal(f.read(catalog).active.uploadId,'1234567890');
   assert.equal(f.read(catalog).lastValidSource.count,27);
   assert.equal(f.read(job).reason,'manual_video_job_reset');
-  assert.equal(f.read(sync).status,'reset');
-  assert.equal(f.read(cycle).reason,'manual_reset');
+  assert.equal(f.read(sync).status,'partial');
+  assert.equal(f.read(cycle).status,'interrupted');
+  assert.equal(f.read(cycle).reason,undefined);
+  assert.equal(f.read(catalog).lastResult.status,'import_pending');
+  assert.ok(f.calls.filter(c=>c.method==='put').every(c=>![catalog,sync,cycle].includes(c.path)));
   assert.deepEqual(f.read('stock-source/v1/production/latest.json').items,[1,2,3]);
   assert.ok([...f.records.keys()].some(path=>path.includes('/backup/')));
   assert.equal(f.calls.filter(c=>c.method==='del').length,0);

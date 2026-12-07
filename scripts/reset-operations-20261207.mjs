@@ -1,7 +1,7 @@
 
 import { resetOperations } from '../lib/operations-reset.js';
 
-// Explicit owner-requested maintenance. The production-only guard and
+// Explicit owner-requested Instagram and video-job maintenance. The production-only guard and
 // durable receipt prevent repeating it on previews or subsequent deployments.
 if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_GIT_COMMIT_REF === 'main') {
   try {

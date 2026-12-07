@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const endpoint = '/api/stock?integration=catalog-sync&action=';
-  const terminal = new Set(['finished', 'partial', 'failed', 'reset']);
+  const terminal = new Set(['finished', 'partial', 'failed']);
   const progress = {
     source: 'A procurar alterações nas duas contas Standvirtual e no site Samucar…',
     app: 'A atualizar e conferir o catálogo da app…',
@@ -31,7 +31,6 @@
       ? 'O stock foi atualizado, mas há destinos por confirmar. Consulta os resultados abaixo.'
       : 'A sincronização ficou por confirmar. Consulta os resultados abaixo e tenta novamente.';
     else if (data.status === 'failed') message = 'A sincronização não ficou concluída. Consulta os resultados abaixo e tenta novamente.';
-    else if (data.status === 'reset') message = 'Diagnósticos reiniciados. Toca em «Sincronizar tudo» para atualizar o catálogo.';
     else if (data.status === 'production_only') message = 'A sincronização está disponível no painel de produção.';
     if (terminal.has(data.status) && Number.isFinite(Date.parse(data.updatedAt))) {
       message += ' ' + new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(data.updatedAt)) + '.';

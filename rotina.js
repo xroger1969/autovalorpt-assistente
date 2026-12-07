@@ -128,7 +128,7 @@
     let title = 'Verificar tudo';
     let hint = 'Não foi possível consultar a atualização. Toca no botão para verificar novamente.';
     let result = '';
-    if ((state === 'not_started' || state === 'interrupted' && data.reason === 'manual_reset') && acceptedDay !== today()) {
+    if (state === 'not_started' && acceptedDay !== today()) {
       manualAction = 'manual-start'; title = 'Atualizar publicações';
       hint = 'Stock, catálogo WhatsApp e Instagram, incluindo consulta das publicações criativas. Uma atualização extra por dia.';
     } else if (resumable) {
@@ -278,7 +278,7 @@
     if (!editorial || editorial.ok === false) alerts.push('Publicações criativas por consultar');
     else if ($('editorialBadge').className !== 'badge good') alerts.push('Publicações criativas · ' + $('editorialBadge').textContent.toLowerCase());
     if (cycleError || cycle?.ok === false) alerts.push('Rotina das 08h00 por consultar');
-    else if (cycle?.reason !== 'manual_reset' && (cycle?.stalled || ['blocked', 'interrupted'].includes(cycle?.status) || cycle?.status === 'finished' && !cycle.verification))
+    else if (cycle?.stalled || ['blocked', 'interrupted'].includes(cycle?.status) || cycle?.status === 'finished' && !cycle.verification)
       alerts.push('Rotina das 08h00 por confirmar');
     else if (cycle?.status === 'not_started' &&
         Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hourCycle: 'h23' }).format(new Date())) >= 8)
@@ -355,9 +355,9 @@
     if (error) { badge('cycleBadge', 'Leitura indisponível', 'error'); text('cycleSummary', errorText(error)); text('cycleTime', ''); }
     else {
       const pending = verificationIssues.length > 0 || STEPS.some(([key]) => { const r = data.results?.[key]; return !r || r.ok === false || r.remaining > 0 || !GOOD.has(r.status) && !(r.status === 'checked' && r.catalogConfirmed === true); });
-      const title = data.reason === 'manual_reset' ? 'Diagnóstico reiniciado' : data.stalled ? 'Execução sem avanço confirmado' : ({ not_started: 'Ainda não iniciada', queued: 'Próxima etapa em fila', running: 'Em execução', finished: pending ? 'Terminada com pendências' : 'Etapas do servidor terminadas', blocked: 'Execução bloqueada', interrupted: 'Execução interrompida', production_only: 'Disponível em produção' }[data.status] || 'Resultado por confirmar');
-      badge('cycleBadge', title, data.reason !== 'manual_reset' && (['blocked', 'interrupted'].includes(data.status) || data.stalled) ? 'error' : 'pending');
-      text('cycleSummary', data.reason === 'manual_reset' ? 'Registo anterior arquivado. A aguardar nova atualização.' : data.status === 'not_started' ? 'Não há uma execução registada para este dia. O horário previsto não comprova que a rotina tenha começado.' : data.status === 'finished' ? 'Consulte o resultado de cada etapa. Os Estados WhatsApp são acompanhados separadamente.' : data.stalled ? 'É necessário confirmar a operação antes de repetir qualquer publicação.' : `Dia da execução: ${data.day || $('cycleDay').value}.`);
+      const title = data.stalled ? 'Execução sem avanço confirmado' : ({ not_started: 'Ainda não iniciada', queued: 'Próxima etapa em fila', running: 'Em execução', finished: pending ? 'Terminada com pendências' : 'Etapas do servidor terminadas', blocked: 'Execução bloqueada', interrupted: 'Execução interrompida', production_only: 'Disponível em produção' }[data.status] || 'Resultado por confirmar');
+      badge('cycleBadge', title, ['blocked', 'interrupted'].includes(data.status) || data.stalled ? 'error' : 'pending');
+      text('cycleSummary', data.status === 'not_started' ? 'Não há uma execução registada para este dia. O horário previsto não comprova que a rotina tenha começado.' : data.status === 'finished' ? 'Consulte o resultado de cada etapa. Os Estados WhatsApp são acompanhados separadamente.' : data.stalled ? 'É necessário confirmar a operação antes de repetir qualquer publicação.' : `Dia da execução: ${data.day || $('cycleDay').value}.`);
       if (data.status === 'finished' && !pending) badge('cycleBadge', title, 'good');
       text('cycleTime', data.startedAt ? `Início: ${date(data.startedAt)} · Último registo: ${date(data.updatedAt)}.` : '');
     }
@@ -396,8 +396,6 @@
     } else if (active) {
       title = 'Operação por confirmar'; tone = 'pending';
       summary = `Existe uma operação iniciada em ${date(active.startedAt)} ainda sem conclusão confirmada. As contagens apresentadas pertencem ao último diagnóstico, não ao resultado desta operação.`;
-    } else if (r.status === 'reset') {
-      title = 'Diagnóstico reiniciado'; tone = 'pending'; summary = 'A aguardar nova sincronização. Nenhuma viatura foi eliminada na Meta.';
     } else if (confirmed || dataConfirmed) {
       title = 'Dados conferidos na Meta'; tone = 'good';
       summary = dataConfirmed ? 'Viaturas, preços, disponibilidade e fotografias conferidos na Meta.' : 'Identificadores, preços e disponibilidade conferidos na Meta.';
