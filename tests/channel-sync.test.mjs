@@ -14,7 +14,7 @@ const car = (id = 'ID8Qapp01', overrides = {}) => ({
 const appPayload = (items = [car()], overrides = {}) => ({ ok: true, updatedAt, revision: 'a'.repeat(64), total: items.length, items, ...overrides });
 const siteCar = (item = car(), overrides = {}) => ({
   id: item.id, title: item.title, make: item.brand, year: item.year, km: item.mileage,
-  price: item.price, fuelLabel: item.fuel, fuelGroup: 'electric', ...overrides,
+  price: item.price, fuelLabel: item.fuel, fuelGroup: 'electric', photos: [`/media/viaturas/${item.id}/1234567890abcdef.webp`], ...overrides,
 });
 const sitePayload = (vehicles = [siteCar()], overrides = {}) => ({ vehicles, updatedAt: '2026-12-03T10:40:00.000Z', ...overrides });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
@@ -54,6 +54,22 @@ test('real public catalogue contracts compare identities and fields without clai
   assert.doesNotMatch(JSON.stringify(result), /ireland\.apollo|sourceImage|contact|Renault/);
 });
 
+test('equal stock with a missing or invalid cover never appears synchronized', async () => {
+  for (const photos of [[], undefined, ['https://example.com/image.jpg'], ['/media/viaturas/OTHER/1234567890abcdef.webp']]) {
+    const result = await inspectChannelSync(fixture(appPayload(), sitePayload([siteCar(car(), { photos })])));
+    assert.equal(result.site.status, 'mismatch');
+    assert.equal(result.site.matchedCount, 1);
+    assert.equal(result.site.coverPresenceChecked, true);
+    assert.equal(result.site.missingCoverCount, 1);
+    assert.deepEqual(result.site.missingCoverVehicles, [{ id: 'ID8Qapp01', title: 'Renault Zoe Intens 50', price: 12990 }]);
+    assert.equal(result.site.photosCompared, false);
+  }
+  const cover = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=stock-edit-image&id=ID8Qapp01&photo=' + 'a'.repeat(64);
+  const owner = await inspectChannelSync(fixture(appPayload(), sitePayload([siteCar(car(), { photos: [cover] })])));
+  assert.equal(owner.site.status, 'synced');
+  assert.equal(owner.site.missingCoverCount, 0);
+});
+
 test('ordering is checked on the actual sequence independently of matching stock and source account', async () => {
   const electric = car();
   const hybrid = car('ID8Qhybr1', { fuel: 'Híbrido Plug-in Gasolina', price: 9990 });
@@ -88,7 +104,7 @@ test('equal totals cannot hide a missing car, an extra car or a changed price', 
 
 test('independent marketplace ads and authorised photo exclusions do not create false stock discrepancies', async () => {
   const result = await inspectChannelSync(fixture(appPayload(), sitePayload([
-    siteCar(car(), { photos: ['/media/viaturas/cover.webp'] }),
+    siteCar(car(), { photos: ['/media/viaturas/ID8Qapp01/1234567890abcdef.webp'] }),
     { id: 'ad_12345678-1234-1234-1234-123456789012', sellerName: 'Outro stand' },
   ])));
   assert.equal(result.site.status, 'synced');

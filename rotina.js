@@ -250,7 +250,7 @@
     const stamp = Date.parse(diagnostic?.checkedAt || diagnostic?.at);
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
     alerts.push(publicationAttention('Story', stories), publicationAttention('Fotografia', photos));
-    if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
+    if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? (destinations?.missingCoverCount > 0 ? 'capas em falta (' + destinations.missingCoverCount + ')' : 'diferenças no stock') : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
     if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (destinations?.app === 'available' && destinations.appOrder !== 'verified') alerts.push('App iPhone · ' + (destinations.appOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
@@ -609,7 +609,9 @@
     const appStatus = appEvidence && ['available', 'stale'].includes(app.status) ? app.status : 'unavailable';
     const siteCounts = site && [site.sourceCount, site.actualCount, site.matchedCount, site.missingCount, site.extraCount, site.changedCount].every(validCount);
     const siteEvidence = siteCounts && validTime(site.checkedAt);
-    const siteMatches = siteEvidence && site.sourceCount === site.actualCount && site.matchedCount === site.sourceCount &&
+    const coverEvidence = site?.coverPresenceChecked === true && validCount(site.missingCoverCount) &&
+      Array.isArray(site.missingCoverVehicles) && site.missingCoverVehicles.length === site.missingCoverCount;
+    const siteMatches = siteEvidence && coverEvidence && site.missingCoverCount === 0 && site.sourceCount === site.actualCount && site.matchedCount === site.sourceCount &&
       site.missingCount === 0 && site.extraCount === 0 && site.changedCount === 0;
     let siteStatus = site?.status === 'partial' ? 'unverified' : site && ['synced', 'mismatch', 'stale', 'unverified', 'unavailable'].includes(site.status) ? site.status : 'unavailable';
     if ((siteStatus === 'synced' && !siteMatches) || (siteStatus === 'mismatch' && !siteEvidence)) siteStatus = 'unverified';
@@ -622,11 +624,12 @@
     const times = (result, reference = 'Stock atualizado em ') => [validTime(result?.updatedAt) ? reference + date(result.updatedAt) + '.' : '',
       validTime(result?.checkedAt) ? 'Verificação de ' + date(result.checkedAt) + '.' : ''].filter(Boolean).join(' ');
     text('appSyncTime', times(app));
-    const siteLabels = { synced: 'Stock conferido no site', mismatch: 'Diferenças no stock', stale: 'Stock por atualizar', unverified: 'Sincronização por confirmar', unavailable: 'Leitura indisponível' };
+    const siteLabels = { synced: 'Stock conferido no site', mismatch: coverEvidence && site.missingCoverCount > 0 ? 'Capas em falta no site' : 'Diferenças no stock', stale: 'Stock por atualizar', unverified: 'Sincronização por confirmar', unavailable: 'Leitura indisponível' };
     badge('siteSyncBadge', siteLabels[siteStatus], siteStatus === 'synced' ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
     text('siteSourceCount', count(site?.sourceCount)); text('siteActualCount', count(site?.actualCount)); text('siteMatchedCount', count(site?.matchedCount));
-    text('siteSyncSummary', siteStatus === 'synced' ? 'Viaturas, preços e dados principais comparados com o catálogo da app. O stock coincide.'
-      : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.'
+    text('siteSyncSummary', siteStatus === 'synced' ? 'Viaturas, preços e dados principais comparados com o catálogo da app. O stock coincide. Capas referenciadas; abertura e galerias completas não testadas.'
+      : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.' +
+        (coverEvidence && site.missingCoverCount > 0 ? ' Sem capa: ' + count(site.missingCoverCount) + '. ' + site.missingCoverVehicles.slice(0, 10).map(vehicle => typeof vehicle?.title === 'string' ? vehicle.title.slice(0, 120) + (Number.isFinite(vehicle.price) ? ' (' + vehicle.price + ' €)' : '') : '').filter(Boolean).join('; ') + '.' : '')
       : siteStatus === 'stale' ? 'A última atualização do stock precisa de ser confirmada antes de dar a sincronização como concluída.'
       : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
       : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.');
@@ -639,7 +642,7 @@
     };
     const appOrder = showOrder('appOrderBadge', app?.electricFirst, appEvidence && appStatus === 'available');
     const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && ['synced', 'mismatch'].includes(siteStatus));
-    return { app: appStatus, site: siteStatus, appOrder, siteOrder };
+    return { app: appStatus, site: siteStatus, appOrder, siteOrder, missingCoverCount: coverEvidence ? site.missingCoverCount : null };
   }
   function refresh() {
     if (!authenticated) return;
