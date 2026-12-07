@@ -750,6 +750,37 @@ test('stock decision shows both accounts, prevents choosing confirmed duplicates
   assert.match(app.get('stockPickResult').textContent,/Meta está a processar/);
 });
 
+test('a saved stock selection follows synchronization of all channels without starting it again', async () => {
+  const previousStatus = Promise.withResolvers();
+  const review = { revision: 'new-stock', defaultIds: ['A'], pending: [candidate('A', 'autovalorpt')] };
+  let saved = false, finished = false;
+  const app = await selectionDashboard(review, () => {
+    saved = true;
+    return response({ ok: true, total: 37, sync: { status: 'running', jobId: 'selection-sync' } });
+  }, { fetch: endpoint => {
+    if (!endpoint.includes('integration=catalog-sync&action=status')) return null;
+    if (!saved) return previousStatus.promise;
+    return response(finished
+      ? { ok: true, status: 'finished', jobId: 'selection-sync' }
+      : { ok: true, status: 'running', jobId: 'selection-sync', step: 'site' });
+  } });
+  try {
+    await app.get('stockPickAll').handlers.click();
+    assert.match(app.get('stockPickResult').textContent, /app, o site EletriGO e o catálogo Meta \/ WhatsApp/);
+    assert.match(app.get('syncStatus').textContent, /A atualizar o site EletriGO/);
+    assert.equal(app.get('syncNow').disabled, true);
+  } finally { previousStatus.resolve(response({ ok: true, status: 'idle' })); }
+  await settle();
+  assert.match(app.get('syncStatus').textContent, /A atualizar o site EletriGO/);
+  finished = true;
+  app.tickSync();
+  await settle();
+  assert.match(app.get('syncStatus').textContent, /Sincronização concluída/);
+  assert.equal(app.get('syncNow').disabled, false);
+  assert.deepEqual(app.calls.filter(call => call.init.method === 'POST').map(call => call.endpoint),
+    ['/api/stock?integration=stock-selection']);
+});
+
 test('stock selection keeps all electrics above hybrids even when both accounts contain both fuels', async () => {
   const review = { revision: 'fuel-groups', defaultIds: ['A', 'B', 'C', 'D'], pending: [
     candidate('A', 'samucar', { fuel: 'Híbrido-Gasolina', fuelPriority: 1 }),

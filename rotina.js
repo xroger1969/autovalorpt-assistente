@@ -73,7 +73,9 @@
   function sessionView(value, message = '') {
     authenticated = value; generation++;
     const expire = () => sessionView(false, 'A sessão terminou. Volta a entrar.');
-    globalThis.AutoValorStockSelection.setSession(value, api, expire, refresh);
+    globalThis.AutoValorStockSelection.setSession(value, api, expire, sync => Promise.all([
+      refresh(), sync && globalThis.AutoValorCatalogSync.follow(sync),
+    ]));
     globalThis.AutoValorCatalogSync.setSession(value, api, expire, async () => {
       const current = generation;
       // An older dashboard read may have begun before the stock was committed.
