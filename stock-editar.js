@@ -1,4 +1,4 @@
-import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, availabilitySyncPayload, batchAvailabilityPayload } from './stock-edit-model.js?v=20261207-batch';
+import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, availabilitySyncPayload, batchAvailabilityPayload, excludeCataloguePayload } from './stock-edit-model.js?v=20261207-exclude';
 import { assessEditSync } from './stock-edit-sync-state.js?v=20261204-editor1';
 
 const $ = id => document.getElementById(id);
@@ -72,7 +72,7 @@ function expire(message = 'A sessão terminou. Volta a entrar para continuar.') 
   authenticated = false; generation++; items = []; draft = null; revision = ''; syncing = false; syncJob = ''; followUntil = 0;
   lastSeenJob = ''; lastSavedAt = null; syncIntent = null; startingSync = false;
   uploading = false; polling = false; bulkSelected.clear(); setBusy(false);
-  $('syncView').hidden = true; status('bulkStatus', '');
+  $('syncView').hidden = true; status('bulkStatus', ''); $('excludedCount').textContent = '';
   $('privateView').hidden = true; $('logout').hidden = true; $('loginView').hidden = false;
   possibleDuplicates.clear(); $('duplicateNotice').replaceChildren(); $('duplicateNotice').hidden = true;
   $('vehicleList').replaceChildren(); $('photoList').replaceChildren(); $('unusedPhotos').replaceChildren();
@@ -89,6 +89,7 @@ function updateSaveButton() {
   const availability = draft?.item.effective.availability;
   $('withdrawSync').disabled = blocked || availability !== 'available';
   $('restoreSync').disabled = blocked || availability !== 'hidden';
+  $('deleteSync').disabled = blocked || !['available','hidden'].includes(availability);
   $('quickSyncState').textContent = availability === 'hidden' ? 'Retirada da sincronização · podes repor esta viatura' :
     availability === 'available' ? 'Incluída na sincronização' : '';
   updateBulkControls();
@@ -103,6 +104,7 @@ function updateBulkControls() {
   $('bulkSelection').textContent = chosen.map(item => item.effective.title + ' · ' + money.format(item.effective.price)).join('; ');
   $('bulkWithdraw').disabled = blocked || !valid || !chosen.every(item => item.effective.availability === 'available');
   $('bulkRestore').disabled = blocked || !valid || !chosen.every(item => item.effective.availability === 'hidden');
+  $('bulkDelete').disabled = blocked || !valid || !chosen.every(item => ['available','hidden'].includes(item.effective.availability));
   $('bulkClear').disabled = blocked || !chosen.length;
   for (const checkbox of document.querySelectorAll('#vehicleList input[data-stock-select]')) {
     checkbox.disabled = blocked;
@@ -116,6 +118,8 @@ function acceptData(data) {
   revision = data.revision;
   items = data.items;
   possibleDuplicates = possibleDuplicateGroups(items);
+  $('excludedCount').textContent = Number.isSafeInteger(data.excludedCount) && data.excludedCount > 0 ?
+    data.excludedCount + ' viatura(s) da origem excluída(s) definitivamente dos catálogos.' : '';
   bulkSelected.clear();
 }
 function renderList() {
@@ -396,6 +400,43 @@ async function changeBulkAvailability(action) {
   } finally { if (version === generation) setBusy(false); }
 }
 
+async function deleteFromCatalogues(single = false) {
+  if (!authenticated || busy || uploading || syncing || startingSync) return;
+  if (single && (!draft || hasChanges())) {
+    status('quickSyncStatus', 'Guarda ou descarta outras alterações antes de apagar esta viatura.', 'error'); return;
+  }
+  if (!single && draft) return;
+  const chosen = single ? [draft.item] : selectedItems();
+  const statusId = single ? 'quickSyncStatus' : 'bulkStatus';
+  let body;
+  try { body = excludeCataloguePayload(chosen, revision); }
+  catch { status(statusId, 'Seleciona as viaturas que pretendes apagar.', 'error'); return; }
+  const names = chosen.map(item => item.effective.title + ' · ' + money.format(item.effective.price)).join('\n');
+  if (!confirm('APAGAR DEFINITIVAMENTE ' + chosen.length + ' viatura(s) da app, do site e do catálogo WhatsApp?\n\n' +
+    names + '\n\nOs anúncios do Standvirtual e da Samucar e as publicações no Instagram não serão alterados. ' +
+    'Estas referências ficam bloqueadas nas futuras sincronizações e não poderão ser repostas pelo botão normal.')) return;
+  const version = generation;
+  setBusy(true); status(statusId, 'A guardar a exclusão definitiva…');
+  try {
+    const data = await api(ENDPOINT, {method:'POST',body:JSON.stringify(body)});
+    if (version !== generation) return;
+    if (!Number.isFinite(Date.parse(data.updatedAt))) throw new Error('invalid_save_time');
+    acceptData(data);
+    lastSavedAt = data.updatedAt;
+    syncIntent = {savedAt:data.updatedAt, baselineJobId:lastSeenJob, waitingJobId:null};
+    syncJob = ''; followUntil = 0;
+    if (single) showList({discard:true}); else renderList();
+    status('bulkStatus', chosen.length + ' viatura(s) excluída(s) definitivamente do catálogo central. ' +
+      'A remoção nos destinos é confirmada pelo resultado da sincronização.', 'good');
+    await startSync();
+    if (version === generation) $('syncView').scrollIntoView({block:'nearest'});
+  } catch (error) {
+    if (version === generation) {
+      if (error.status === 401) expire(); else status(statusId, errorText(error), 'error');
+    }
+  } finally { if (version === generation) setBusy(false); }
+}
+
 async function changeAvailability(action) {
   if (!draft || busy || uploading || syncing || startingSync) return;
   if (hasChanges()) {
@@ -476,6 +517,8 @@ $('refreshList').addEventListener('click', async () => {
 });
 $('bulkWithdraw').addEventListener('click', () => { void changeBulkAvailability('withdraw'); });
 $('bulkRestore').addEventListener('click', () => { void changeBulkAvailability('restore'); });
+$('bulkDelete').addEventListener('click', () => { void deleteFromCatalogues(); });
+$('deleteSync').addEventListener('click', () => { void deleteFromCatalogues(true); });
 $('bulkClear').addEventListener('click', () => { bulkSelected.clear(); status('bulkStatus', ''); updateBulkControls(); });
 $('withdrawSync').addEventListener('click', () => { void changeAvailability('withdraw'); });
 $('restoreSync').addEventListener('click', () => { void changeAvailability('restore'); });

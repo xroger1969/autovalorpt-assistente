@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId, availabilitySyncPayload, batchAvailabilityPayload } from '../stock-edit-model.js';
+import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId, availabilitySyncPayload, batchAvailabilityPayload, excludeCataloguePayload } from '../stock-edit-model.js';
 
 const id = 'ID8Q1n7N';
 const first = 'https://ireland.apollo.olxcdn.com/v1/files/original-one/image';
@@ -155,4 +155,14 @@ test('batch selection creates a single payload and rejects mixed or duplicate ch
   assert.throws(()=>batchAvailabilityPayload([firstItem,secondItem],revision,'withdraw'));
   firstItem.effective.availability='hidden';
   assert.equal(batchAvailabilityPayload([firstItem,secondItem],revision,'restore').availability,null);
+});
+
+
+test('permanent exclusion can include active and hidden rows, with exact IDs and confirmation', () => {
+  const a=item(), b=item({availability:'hidden'}), secondId='SAM'+'a'.repeat(32);
+  b.id=secondId;b.source.id=secondId;b.effective.id=secondId;
+  assert.deepEqual(excludeCataloguePayload([a,b],revision),{action:'exclude-batch',ids:[id,secondId],revision,confirmed:true});
+  assert.throws(()=>excludeCataloguePayload([a,a],revision));
+  assert.throws(()=>excludeCataloguePayload([],revision));
+  assert.throws(()=>excludeCataloguePayload([a],'invalid'));
 });

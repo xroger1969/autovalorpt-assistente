@@ -107,3 +107,13 @@ export function batchAvailabilityPayload(items, revision, action) {
   return { action:'availability-batch', ids:requests.map(request => request.id),
     revision, availability:requests[0].changes.availability };
 }
+
+// Permanent exclusion accepts active or temporarily hidden rows, but never
+// arbitrary IDs, duplicate selections or a stale/invalid revision.
+export function excludeCataloguePayload(items, revision) {
+  if (!Array.isArray(items) || !items.length || items.length > 100 ||
+      new Set(items.map(item => item?.id)).size !== items.length ||
+      items.some(item => !validStockId(item?.id) || !['available','hidden'].includes(item.effective?.availability)) ||
+      !/^[a-f0-9]{64}$/.test(revision || '')) throw new Error('invalid_selection');
+  return {action:'exclude-batch',ids:items.map(item => item.id),revision,confirmed:true};
+}
