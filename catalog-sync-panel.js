@@ -15,7 +15,7 @@
   const validCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 5000;
   function button() {
     $('syncNow').disabled = !request || submitting || running;
-    $('syncNow').textContent = submitting || running ? 'A sincronizar…' : 'Sincronizar agora';
+    $('syncNow').textContent = submitting || running ? 'A sincronizar…' : 'Sincronizar tudo';
   }
   function render(data) {
     if (!data || !['idle', 'running', ...terminal, 'production_only'].includes(data.status)) throw Error('sync_status_invalid');
@@ -86,7 +86,7 @@
     $('syncStatus').textContent = 'A pedir uma leitura atual das origens…';
     $('syncChanges').textContent = '';
     try {
-      const result = await request(endpoint + 'start', { method: 'POST' });
+      const result = await request(endpoint + 'start-full', { method: 'POST' });
       if (current === version) render(result);
     } catch (error) {
       if (current !== version) return;

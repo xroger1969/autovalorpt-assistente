@@ -247,3 +247,26 @@ test('manual synchronization requires authenticated same-origin POST; status sta
   await stockHandler({ method: 'POST', query: { integration: 'catalog-sync', action: 'start' }, headers: {} }, unauthorized);
   assert.equal(unauthorized.code, 401);
 });
+
+test('full sync mode is explicit; propagation of a local removal never requests restoration', async () => {
+  const f = fixture();
+  const calls = [];
+  const original = f.services.syncSource;
+  f.services.syncSource = async input => { calls.push(input.fullImport === true); return original(input); };
+  let start = await f.job.start();
+  await f.job.execute(start.jobId);
+  start = await f.job.start({ fullImport:true });
+  await f.job.execute(start.jobId);
+  assert.deepEqual(calls, [false,true]);
+  assert.equal((await f.job.status()).status, 'finished');
+});
+test('full synchronization uses the same admin and origin checks and passes explicit mode', async () => {
+  const calls = [];
+  const handler = createCatalogSyncHandler({ authorizeAdmin: req => req.admin === true, report() {}, waitUntil: () => {},
+    job: { start: async mode => { calls.push(mode); return {accepted:false,result:{ok:true,status:'running'}}; } } });
+  const req = {method:'POST',query:{action:'start-full'},headers:{origin,host:new URL(origin).host}};
+  let res = response(); await handler(req,res); assert.equal(res.code,401);
+  res = response(); await handler({...req,admin:true,headers:{}},res); assert.equal(res.code,403);
+  res = response(); await handler({...req,admin:true},res); assert.equal(res.code,200);
+  assert.deepEqual(calls,[{fullImport:true}]);
+});

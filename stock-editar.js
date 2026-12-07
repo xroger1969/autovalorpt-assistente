@@ -119,7 +119,7 @@ function acceptData(data) {
   items = data.items;
   possibleDuplicates = possibleDuplicateGroups(items);
   $('excludedCount').textContent = Number.isSafeInteger(data.excludedCount) && data.excludedCount > 0 ?
-    data.excludedCount + ' viatura(s) da origem excluída(s) definitivamente dos catálogos.' : '';
+    data.excludedCount + ' viatura(s) apagada(s) dos catálogos até à próxima sincronização integral.' : '';
   bulkSelected.clear();
 }
 function renderList() {
@@ -412,11 +412,11 @@ async function deleteFromCatalogues(single = false) {
   try { body = excludeCataloguePayload(chosen, revision); }
   catch { status(statusId, 'Seleciona as viaturas que pretendes apagar.', 'error'); return; }
   const names = chosen.map(item => item.effective.title + ' · ' + money.format(item.effective.price)).join('\n');
-  if (!confirm('APAGAR DEFINITIVAMENTE ' + chosen.length + ' viatura(s) da app, do site e do catálogo WhatsApp?\n\n' +
+  if (!confirm('APAGAR DOS CATÁLOGOS ' + chosen.length + ' viatura(s) da app, do site e do catálogo WhatsApp?\n\n' +
     names + '\n\nOs anúncios do Standvirtual e da Samucar e as publicações no Instagram não serão alterados. ' +
-    'Estas referências ficam bloqueadas nas futuras sincronizações e não poderão ser repostas pelo botão normal.')) return;
+    'As fichas ativas na origem voltarão na próxima sincronização integral.')) return;
   const version = generation;
-  setBusy(true); status(statusId, 'A guardar a exclusão definitiva…');
+  setBusy(true); status(statusId, 'A retirar dos catálogos…');
   try {
     const data = await api(ENDPOINT, {method:'POST',body:JSON.stringify(body)});
     if (version !== generation) return;
@@ -426,7 +426,7 @@ async function deleteFromCatalogues(single = false) {
     syncIntent = {savedAt:data.updatedAt, baselineJobId:lastSeenJob, waitingJobId:null};
     syncJob = ''; followUntil = 0;
     if (single) showList({discard:true}); else renderList();
-    status('bulkStatus', chosen.length + ' viatura(s) excluída(s) definitivamente do catálogo central. ' +
+    status('bulkStatus', chosen.length + ' viatura(s) apagada(s) do catálogo central até à próxima sincronização integral. ' +
       'A remoção nos destinos é confirmada pelo resultado da sincronização.', 'good');
     await startSync();
     if (version === generation) $('syncView').scrollIntoView({block:'nearest'});

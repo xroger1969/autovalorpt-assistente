@@ -738,3 +738,18 @@ test('a failed gallery or conflicting state write cannot partially apply the own
     assert.equal((await f.source.feed('latest')).count, 1);
   }
 });
+
+test('explicit full import restores ignored and new active IDs but not sold IDs', async () => {
+  const f = fixture();
+  assert.equal((await f.source.sync()).valid, true);
+  const added = car('ID8new01');
+  f.data.items.push(added);
+  const review = await f.source.review();
+  assert.equal((await f.source.decide({ revision: review.revision, mode: 'choose', selectedIds: [] })).valid, true);
+  assert.equal((await f.source.sync()).items.some(item => item.id === added.id), false);
+  f.data.items = f.data.items.filter(item => item.id !== 'ID8stock1');
+  const full = await f.source.sync({ fullImport: true });
+  assert.equal(full.valid, true);
+  assert.deepEqual(full.items.map(item => item.id).sort(), ['ID8new01', 'ID8stock2']);
+  assert.equal((await f.source.sync()).items.some(item => item.id === added.id), true);
+});

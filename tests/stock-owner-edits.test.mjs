@@ -414,3 +414,19 @@ test('exclusion batch is atomic, requires admin and same origin and rejects unco
   assert.equal((await call(handle,req)).code,409);
   assert.deepEqual((await f.edits.project(f.vehicles,context)).items,[]);
 });
+
+test('full import clears earlier catalogue removals but retains manual commercial overrides', async () => {
+  const f = fixture();
+  let review = await f.edits.review(f.vehicles, context);
+  review = await f.edits.save(f.vehicles, command(own.id, review.revision, {price:15990, availability:'hidden'}), context);
+  review = await f.edits.excludeBatch(f.vehicles, {action:'exclude-batch',ids:[own.id],revision:review.revision,confirmed:true}, context);
+  review = await f.edits.save(f.vehicles, command(supplier.id, review.revision, {availability:'hidden'}), context);
+  assert.equal((await f.edits.project(f.vehicles, context)).items.length, 0);
+  await f.edits.restoreAllAvailability();
+  const result = await f.edits.project(f.vehicles, context);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.items.find(item => item.id === own.id).price, 15990);
+  assert.equal(result.ownerHidden.length, 0);
+  assert.equal((await f.edits.project([supplier], context)).items.length, 1);
+  assert.deepEqual(f.vehicles, [own, supplier]);
+});
