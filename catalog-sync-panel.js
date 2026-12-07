@@ -107,5 +107,5 @@
     await refresh();
   }
   $('syncNow').addEventListener('click', start);
-  globalThis.AutoValorCatalogSync = { setSession, refresh, poll };
+  globalThis.AutoValorCatalogSync = { setSession, refresh, poll, start };
 })();

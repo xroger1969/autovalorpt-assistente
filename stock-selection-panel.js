@@ -167,7 +167,7 @@
     if (submitting) return;
     // The global full-sync operation reimports even previously ignored IDs,
     // restores removals and verifies all three destinations.
-    $('syncNow').click();
+    return globalThis.AutoValorCatalogSync?.start();
   });
   $('stockPickChoose').addEventListener('click', () => { if (!submitting && review?.pending.length) edit('choose'); });
   $('stockPickBack').addEventListener('click', () => { if (!submitting) edit(''); });

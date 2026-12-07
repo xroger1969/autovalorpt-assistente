@@ -766,19 +766,21 @@ test('stock selection keeps all electrics above hybrids even when both accounts 
   assert.equal(app.posts.length, 0);
 });
 
-test('sync all requires seeing a possible cross-account match, and matches an already-approved listing by name', async () => {
+test('manual selection still shows possible matches, while sync all invokes the full three-channel import', async () => {
   const review = { revision: 'suggestion', defaultIds: ['A'], pending: [candidate('A','samucar',{possibleDuplicateIds:['B']})],
     related:[candidate('B','autovalorpt',{title:'Renault ZOE Intens'})] };
   const app = await selectionDashboard(review);
-  await app.get('stockPickAll').handlers.click();
+  app.get('stockPickChoose').handlers.click();
   assert.equal(app.posts.length,0);
-  assert.match(app.get('stockPickHelp').textContent,/possíveis duplicados serão incluídos/);
+  assert.match(app.get('stockPickHelp').textContent,/próxima sincronização integral/);
   const note = app.get('stockPickRows').children[0].children[1].children.at(-1);
   assert.match(note.textContent,/Possível duplicado/);
   assert.match(note.children[0].textContent,/AutoValorPT.*ZOE Intens/);
   assert.match(note.children[0].href,/\/B$/);
-  await app.get('stockPickSave').handlers.click();
-  assert.deepEqual(app.posts,[{revision:'suggestion',mode:'all'}]);
+  await app.get('stockPickAll').handlers.click();
+  assert.equal(app.posts.length,0);
+  assert.deepEqual(app.calls.filter(call => call.init.method === 'POST').map(call => call.endpoint),
+    ['/api/stock?integration=catalog-sync&action=start-full']);
 });
 
 test('an explicit empty decision is supported and a stale list reloads before another submission',async () => {
@@ -935,7 +937,7 @@ test('synchronize now runs again after a finished daily cycle and reports the re
     if (init.method === 'POST') { runs++; return response(result(), 202); }
     return response(runs ? result() : { ok: true, status: 'idle' });
   } });
-  assert.equal(app.get('syncNow').textContent, 'Sincronizar agora');
+  assert.equal(app.get('syncNow').textContent, 'Sincronizar tudo');
   await app.get('syncNow').handlers.click();
   assert.equal(runs, 1);
   assert.match(app.get('syncChanges').textContent, /26 → 25.*Retiradas: Renault Zoe/);
@@ -943,9 +945,9 @@ test('synchronize now runs again after a finished daily cycle and reports the re
   assert.equal(app.get('syncNow').disabled, false);
   await app.get('syncNow').handlers.click();
   assert.equal(runs, 2);
-  assert.equal(app.get('syncNow').textContent, 'Sincronizar agora');
+  assert.equal(app.get('syncNow').textContent, 'Sincronizar tudo');
   assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 2);
-  assert.ok(app.calls.filter(call => call.init.method === 'POST').every(call => call.endpoint === '/api/stock?integration=catalog-sync&action=start'));
+  assert.ok(app.calls.filter(call => call.init.method === 'POST').every(call => call.endpoint === '/api/stock?integration=catalog-sync&action=start-full'));
 });
 
 test('synchronize now deduplicates taps, polls only active work and refreshes counts after completion', async () => {

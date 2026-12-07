@@ -147,7 +147,7 @@ test('iPhone shortcut has its own installable manifest and no embedded access cr
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.equal(manifest.start_url, '/stock-rapido.html');
   assert.equal(manifest.display, 'standalone');
-  assert.match(html, /id="syncNow"[^>]*>Sincronizar agora/);
+  assert.match(html, /id="syncNow"[^>]*>Sincronizar tudo/);
   assert.match(html, /id="runNow"[^>]*>Atualizar publicações/);
   assert.match(html, /apple-mobile-web-app-capable/);
   assert.match(html, /rel="manifest" href="\/manifest-stock-rapido\.json"/);

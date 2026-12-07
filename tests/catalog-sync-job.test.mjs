@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createCatalogSyncJob } from '../lib/catalog-sync-job.js';
 import { createCatalogSyncHandler } from '../lib/catalog-sync-handler.js';
+import { createPreparedCatalogSource, syncCatalogStock } from '../lib/catalog-photo-source.js';
 import { catalogueVehicles } from '../lib/catalogue-app-feed.js';
 import { stockFeedRow } from '../lib/stock-source.js';
 import stockHandler from '../api/stock.js';
@@ -269,4 +270,26 @@ test('full synchronization uses the same admin and origin checks and passes expl
   res = response(); await handler({...req,admin:true,headers:{}},res); assert.equal(res.code,403);
   res = response(); await handler({...req,admin:true},res); assert.equal(res.code,200);
   assert.deepEqual(calls,[{fullImport:true}]);
+});
+
+test('full import restores local removals only after both source refreshes are validated; normal propagation does not restore', async () => {
+  const calls = [];
+  let valid = true;
+  const stockSource = {
+    sync: async input => { calls.push(['sync',input.fullImport === true]); return {valid:true}; },
+    audit: async () => { calls.push('audit'); return {valid,items:[],sources:[]}; }
+  };
+  const whatsappSource = {
+    refreshSamucar: async () => { calls.push('samucar'); },
+    snapshot: async () => { calls.push('snapshot'); return {items:[],vehicles:[],expectedImages:{},expectedAdditionalImages:{},feedUrl:'feed',feedHash:'hash'}; }
+  };
+  const prepared = createPreparedCatalogSource({ stockSource, whatsappSource, ownerEdits:{restoreAllAvailability:async()=>{calls.push('restore');}} });
+  await syncCatalogStock(stockSource,prepared,{force:true,fullImport:true});
+  assert.deepEqual(calls,[['sync',true],'samucar','audit','restore','snapshot']);
+  calls.length=0; valid=false;
+  await syncCatalogStock(stockSource,prepared,{force:true,fullImport:true});
+  assert.deepEqual(calls,[['sync',true],'samucar','audit']);
+  calls.length=0; valid=true;
+  await syncCatalogStock(stockSource,prepared,{force:true});
+  assert.deepEqual(calls,[['sync',false],'samucar','audit','snapshot']);
 });
