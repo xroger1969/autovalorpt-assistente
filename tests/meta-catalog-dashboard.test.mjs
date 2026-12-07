@@ -271,6 +271,14 @@ test('rejections, mismatches and review failures retain their own status even wi
 
 const verifiedDataReport = { ...publishedGalleryReport, catalogDataConfirmed: true };
 
+test('photo diagnostics and WhatsApp review counts include both stock ID formats', async () => {
+  const pending = ['ID8Q1myC', 'SAM00000000000000000000000822269143', 'SAM00000000000000000000001331226714'];
+  const fetching = await dashboard({ ...publishedGalleryReport, status: 'images_pending', imagesVerified: false, imagePendingIds: pending });
+  assert.equal(fetching.element('differences').children[0].textContent, 'Viaturas com fotografia por confirmar na Meta: 3.');
+  const fetched = await dashboard({ ...verifiedDataReport, pendingReviewIds: pending });
+  assert.match(fetched('publicationStatus'), /Aprovação para WhatsApp por confirmar em 3 artigos/);
+});
+
 test('confirmed data has a green badge while WhatsApp approval and Meta publication remain separate', async () => {
   const text = await dashboard({ ...verifiedDataReport, status: 'products_rejected',
     pendingReviewIds: ['ID8Q19HN', 'ID8Q1lYB'], rejectedIds: ['ID8Q1n7N'],
