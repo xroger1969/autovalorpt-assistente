@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const isVehicleId = id => typeof id === 'string' && /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/.test(id);
   const count = n => Number.isSafeInteger(n) && n >= 0 && n <= 5000 ? String(n) : '—';
   let busy = false; let privateAccess = false; let configuration = null; let report = null;
   const labels = {
@@ -65,7 +66,7 @@
     return r.status === 'source_invalid' && ['stock_source_changed', 'stock_not_synchronized'].includes(r.reason);
   }
   function vehicleCount(ids) {
-    return Array.isArray(ids) && ids.every(id => typeof id === 'string' && /^ID[A-Za-z0-9]{5,30}$/.test(id))
+    return Array.isArray(ids) && ids.every(isVehicleId)
       ? new Set(ids).size : null;
   }
   function publishedWithUnconfirmedWhatsApp(r) {
@@ -121,7 +122,7 @@
       return;
     }
     const diagnostics = Array.isArray(r.imageDiagnostics) ? r.imageDiagnostics.filter(entry =>
-      entry && typeof entry.id === 'string' && /^ID[A-Za-z0-9]{5,30}$/.test(entry.id) && Object.hasOwn(photoLabels, entry.status)) : [];
+      entry && isVehicleId(entry.id) && Object.hasOwn(photoLabels, entry.status)) : [];
     const byVehicle = new Map(diagnostics.map(entry => [entry.id, entry.status]));
     const totals = Object.fromEntries(Object.keys(photoLabels).map(status => [status, 0]));
     for (const status of byVehicle.values()) totals[status]++;
@@ -180,7 +181,7 @@
     for (const [key, text] of [['missingIds', 'Viaturas do ficheiro ainda não encontradas no catálogo'], ['extraIds', 'Artigos do catálogo ausentes do ficheiro'], ['priceMismatchIds', 'Artigos com diferença de preço'],
       ['imageMismatchIds', 'Viaturas com uma fotografia diferente na Meta'], ['imageUnverifiedIds', 'Viaturas cuja fotografia não pôde ser verificada'],
       ['imagePendingIds', 'Viaturas com fotografia por confirmar na Meta']]) {
-      const values = Array.isArray(r[key]) ? r[key].filter(id => /^ID[A-Za-z0-9]{5,30}$/.test(id)) : [];
+      const values = Array.isArray(r[key]) ? r[key].filter(isVehicleId) : [];
       if (values.length) { const li = document.createElement('li'); li.textContent = `${text}: ${values.length}.`; list.appendChild(li); }
     }
     $('differencePanel').hidden = !list.children.length;
