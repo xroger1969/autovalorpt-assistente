@@ -8,6 +8,7 @@
   Object.assign(LABELS, { images_pending: 'Fotografias por confirmar na Meta', images_failed: 'Falha no carregamento das fotografias', source_changed: 'Origem alterada durante a verificação', import_rejected: 'Importação rejeitada pela Meta' });
   const GOOD = new Set(['source_matches', 'catalog_matches', 'matched', 'synced', 'published', 'mapped', 'no_new_stock', 'retired', 'canceled', 'expired']);
   const ISSUES = new Set(['review_required', 'source_invalid', 'source_blocked', 'mismatch', 'catalog_mismatch', 'check_failed', 'unknown', 'publish_unknown', 'import_unknown', 'products_rejected']);
+  LABELS.reset = 'Diagnóstico reiniciado';
   GOOD.add('no_retirements'); GOOD.add('preserved'); for (const code of ['partial', 'failed', 'upload_unknown', 'unverified', 'import_rejected', 'images_failed']) ISSUES.add(code);
   const ERRORS = { story_state_invalid: 'O histórico das Stories precisa de verificação. Não foi possível consultar o resultado.', story_provider_binding_changed: 'A ligação das Stories precisa de verificação.', morning_flow_unavailable: 'Não foi possível consultar esta execução.', catalog_permission_required: 'Falta acesso de servidor ao catálogo.' };
   let authenticated = false; let busy = false; let closing = false; let generation = 0; let followingToday = true;
@@ -234,6 +235,7 @@
     if (data.active) return data.active.phase === 'unknown'
       ? { text: 'por confirmar no Instagram', tone: 'error' } : { text: 'em curso', tone: 'pending' };
     const result = data.lastResult;
+    if (result?.status === 'reset') return { text: 'a aguardar escolha manual', tone: 'pending' };
     if (storyVideoRecovered(data)) return { text: 'com vídeo pronto (publicação manual)', tone: 'good' };
     if (videoTimedOut(result)) return { text: 'por criar: tempo esgotado', tone: 'error' };
     if (result?.status === 'failed') return { text: 'com falha na última tentativa', tone: 'error' };
@@ -248,7 +250,7 @@
   }
   function publicationAttention(name, data) {
     const state = publicationState(data);
-    return state.tone === 'good' ? '' : name + ' ' + state.text;
+    return state.tone === 'good' || !data?.active && data?.lastResult?.status === 'reset' && state.text === 'a aguardar escolha manual' ? '' : name + ' ' + state.text;
   }
   function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, cycle, cycleError, destinations }) {
     const alerts = [];
