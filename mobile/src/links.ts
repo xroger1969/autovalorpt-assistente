@@ -1,4 +1,6 @@
 export const ADVERTISE_URL = 'https://eletrigo.pt/anunciar';
+// O servidor verifica a conta de stand. Não transportar dados, tokens ou pagamentos na URL.
+export const PREMIUM_ACCOUNT_URL = 'https://eletrigo.pt/conta';
 
 // Public destinations verified in the @autovalorpt Instagram bio on 2026-11-26.
 // Keep the original pages; Instagram attribution/tracking parameters are omitted.

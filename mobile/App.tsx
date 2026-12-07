@@ -16,7 +16,7 @@ import { usePreferences } from './src/storage';
 import { useSavedSearches } from './src/useSavedSearches';
 import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
-import { ADVERTISE_URL, BIO_LINKS } from './src/links';
+import { ADVERTISE_URL, BIO_LINKS, PREMIUM_ACCOUNT_URL } from './src/links';
 import {
   formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, stockManagementUrl, WHATSAPP_NUMBER,
@@ -321,6 +321,9 @@ function CatalogueApp() {
         <Text style={s.lead}>As ferramentas da AutoValorPT para preparares a tua próxima escolha.</Text>
         <ExternalLink title="Gerir o meu stock" description="Área de gestão: editar viaturas com o teu acesso privado."
           icon="create-outline" onPress={() => void openExternal(stockManagementUrl())} />
+        {process.env.EXPO_PUBLIC_ELETRIGO_PREMIUM_LINKING === '1' && <ExternalLink title="EletriGO Premium · área profissional"
+          description="Acede à conta do teu stand e à ligação de ferramentas profissionais." icon="briefcase-outline"
+          onPress={() => void WebBrowser.openBrowserAsync(PREMIUM_ACCOUNT_URL).catch(() => openExternal(PREMIUM_ACCOUNT_URL))} />}
         <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
         <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
         {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
