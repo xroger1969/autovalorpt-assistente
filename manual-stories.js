@@ -402,6 +402,10 @@
       if (data.ok === true && data.status === 'preparing') {
         preparationMessage(); pollAgain = true; return;
       }
+      if (data.status === 'failed' && data.reason === 'manual_video_job_reset') {
+        preparation = null; savePreparation(); busy = false; clearPreview(); updateControls();
+        message('Pedido anterior reiniciado. Escolhe uma viatura para criar um novo vídeo.'); return;
+      }
       if (data.status === 'failed') {
         job.failed = true; savePreparation();
         throw new Error(reasons[data.reason] || reasons.manual_video_job_failed);
