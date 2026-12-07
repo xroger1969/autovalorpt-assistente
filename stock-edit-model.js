@@ -97,3 +97,13 @@ export function availabilitySyncPayload(item, revision, action) {
     return { action: 'save', id: item.id, revision, changes: { availability: null } };
   throw new Error('invalid_availability_action');
 }
+
+// A batch has one revision and one operation, never a sequence of independent
+// writes. Mixed availability is rejected instead of silently skipping cars.
+export function batchAvailabilityPayload(items, revision, action) {
+  if (!Array.isArray(items) || !items.length || items.length > 100 ||
+      new Set(items.map(item => item?.id)).size !== items.length) throw new Error('invalid_selection');
+  const requests = items.map(item => availabilitySyncPayload(item, revision, action));
+  return { action:'availability-batch', ids:requests.map(request => request.id),
+    revision, availability:requests[0].changes.availability };
+}
