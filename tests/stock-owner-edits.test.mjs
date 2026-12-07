@@ -385,6 +385,7 @@ test('permanent exclusion persists across source removal, reimport and ordinary 
   review = await f.edits.save(f.vehicles, command(own.id, review.revision, {availability:'hidden', price:15990}), context);
   const excluded = await f.edits.excludeBatch(f.vehicles, {action:'exclude-batch',ids:[own.id],revision:review.revision,confirmed:true}, context);
   assert.equal(excluded.excludedCount,1);
+  assert.deepEqual(JSON.parse(f.blob.records.get(STOCK_OWNER_EDITS_PATH).text).entries, {});
   assert.deepEqual(excluded.items.map(row=>row.id),[supplier.id]);
   assert.deepEqual((await f.edits.project(f.vehicles,context)).items.map(row=>row.id),[supplier.id]);
   await assert.rejects(f.edits.save(f.vehicles,{action:'reset',id:own.id,revision:excluded.revision},context),{code:'stock_edit_not_found'});
@@ -394,6 +395,29 @@ test('permanent exclusion persists across source removal, reimport and ordinary 
   assert.deepEqual((await f.edits.project(reappeared,context)).items.map(row=>row.id),[supplier.id]);
   assert.deepEqual((await f.edits.review(reappeared,context)).items.map(row=>row.id),[supplier.id]);
   assert.deepEqual(f.vehicles,before);
+});
+
+test('a permanent exclusion covers the confirmed alternate Standvirtual advert even for older stored exclusions', async () => {
+  const f = fixture();
+  const preferred = { ...own, id: 'ID8Q1n7N', url: own.url.replace(own.id, 'ID8Q1n7N') };
+  const alternate = { ...own, id: 'ID8Q1qR4', url: own.url.replace(own.id, 'ID8Q1qR4'), price: 17990 };
+  const confirmedOrigin = { sourceOrigins: { [preferred.id]: ['autovalorpt'], [alternate.id]: ['samucar'] } };
+  const initial = await f.edits.review([preferred, supplier], confirmedOrigin);
+  await f.edits.excludeBatch([preferred, supplier], {
+    action: 'exclude-batch', ids: [preferred.id], revision: initial.revision, confirmed: true,
+  }, confirmedOrigin);
+  const stored = f.blob.records.get(STOCK_OWNER_EDITS_PATH);
+  const state = JSON.parse(stored.text);
+  assert.deepEqual(state.excludedIds, [preferred.id, alternate.id]);
+
+  // Simulate state written before the editor stored both references.
+  f.blob.records.set(STOCK_OWNER_EDITS_PATH, { ...stored, text: JSON.stringify({ ...state, excludedIds: [preferred.id] }) });
+  const fallback = [alternate, own, supplier];
+  await f.edits.reconcile(fallback, confirmedOrigin);
+  assert.deepEqual((await f.edits.project(fallback, confirmedOrigin)).items.map(item => item.id), [own.id, supplier.id]);
+  const review = await f.edits.review(fallback, confirmedOrigin);
+  assert.equal(review.excludedCount, 1);
+  assert.deepEqual(review.items.map(item => item.id), [own.id, supplier.id]);
 });
 
 test('exclusion batch is atomic, requires admin and same origin and rejects unconfirmed or stale requests', async () => {
