@@ -10,7 +10,7 @@ const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, s
 const synchronizedDestinations = () => ({ ok: true, checkedAt: startedAt,
   app: { status: 'available', checkedAt: startedAt, updatedAt: startedAt, total: 36, electric: 7, hybrid: 29, revision: 'a'.repeat(64), deviceConfirmed: false, electricFirst: true },
   site: { status: 'synced', url: 'https://eletrigo.pt', checkedAt: startedAt, updatedAt: startedAt,
-    sourceCount: 36, actualCount: 36, matchedCount: 36, missingCount: 0, extraCount: 0, changedCount: 0, electricFirst: true }
+    sourceCount: 36, actualCount: 36, matchedCount: 36, missingCount: 0, extraCount: 0, changedCount: 0, coverPresenceChecked: true, missingCoverCount: 0, missingCoverVehicles: [], electricFirst: true }
 });
 
 async function dashboard(options = {}) {
@@ -1047,4 +1047,16 @@ test('an expired sync before source confirmation never claims that the stock was
   assert.match(app.get('syncStatus').textContent, /sincronização ficou por confirmar/);
   assert.doesNotMatch(app.get('syncStatus').textContent, /stock foi atualizado|Sincronização concluída/);
   assert.equal(app.get('syncNow').disabled, false);
+});
+
+
+test('dashboard flags a missing cover despite identical stock', async () => {
+  const destinations = synchronizedDestinations();
+  destinations.site = { ...destinations.site, status: 'mismatch', missingCoverCount: 1,
+    missingCoverVehicles: [{ id: 'ID8Qapp01', title: 'BMW X1 25e Pack M', price: 46990 }] };
+  const app = await dashboard({ destinations });
+  assert.equal(app.get('siteSyncBadge').className, 'badge error');
+  assert.equal(app.get('siteSyncBadge').textContent, 'Capas em falta no site');
+  assert.match(app.get('siteSyncSummary').textContent, /Sem capa: 1.*BMW X1 25e Pack M/);
+  assert.match(app.get('checkStatus').textContent, /capas em falta/);
 });
