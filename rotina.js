@@ -223,12 +223,18 @@
     element.className = 'status' + (alerts.length ? ' attention' : '');
     text('checkStatus', line.join(' · '));
   }
+  function storyVideoRecovered(data) {
+    const last = data?.lastResult;
+    return !data?.active && videoTimedOut(last) && data?.recovery?.status === 'preview_ready' &&
+      data.recovery.id === last.id && data.recovery.publicationConfirmed === false;
+  }
   function publicationState(data) {
     if (!data || data.ok === false) return { text: 'por consultar', tone: 'error' };
     if (data.authorization?.expired || data.authorization?.lastError) return { text: 'com acesso por renovar', tone: 'error' };
     if (data.active) return data.active.phase === 'unknown'
       ? { text: 'por confirmar no Instagram', tone: 'error' } : { text: 'em curso', tone: 'pending' };
     const result = data.lastResult;
+    if (storyVideoRecovered(data)) return { text: 'com vídeo pronto (publicação manual)', tone: 'good' };
     if (videoTimedOut(result)) return { text: 'por criar: tempo esgotado', tone: 'error' };
     if (result?.status === 'failed') return { text: 'com falha na última tentativa', tone: 'error' };
     if (result?.status === 'preview_failed') return { text: 'com falha na preparação do vídeo', tone: 'error' };
@@ -278,6 +284,10 @@
     if (cycle?.status === 'finished') {
       for (const name of finalIssues(cycle)) {
         const service = { 'Stories': stories, fotografias: photos, 'catálogo': catalog }[name];
+        // A confirmed cached MP4 resolves a rendering failure, but never
+        // proves publication or hides an uncertain Meta submission.
+        if (name === 'Stories' && storyVideoRecovered(stories) &&
+            videoTimedOut(cycle.verification?.story)) continue;
         // A later successful channel check supersedes a morning report.
         const latest = Date.parse(service?.lastResult?.checkedAt || service?.lastResult?.at);
         if (Number.isFinite(latest) && latest > Date.parse(cycle.updatedAt)) continue;
@@ -425,6 +435,10 @@
       meta_transport_unknown: 'A resposta da Meta não chegou.',
       story_transport_unknown: 'A resposta da Meta não chegou.'
     };
+    if (storyVideoRecovered(data)) {
+      text(id, `${title}: Vídeo recuperado e confirmado para a viatura ${r.id}. Disponível para revisão e publicação manual. Nenhum envio ao Instagram confirmado por esta recuperação.\nÚltima falha histórica: ${date(r.at)} · tempo esgotado antes do envio.${access}`);
+      return;
+    }
     const outcome = active?.phase === 'unknown' ? 'a aguardar confirmação no Instagram' : active ? 'operação em curso'
       : r?.status === 'preview_failed' && !videoTimedOut(r) ? 'falhou a preparação do vídeo' : r ? label(r) : 'ainda sem resultado registado';
     const showReason = r && (!active || active.phase === 'unknown' && active.id === r.id && r.status === 'publish_unknown');
