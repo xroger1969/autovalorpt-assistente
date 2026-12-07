@@ -37,9 +37,10 @@
     disabled: ['Correção automática desativada', 'Pode consultar o resultado da verificação. A correção automática ainda não está ativa.'],
     busy: ['Verificação em curso', 'Já existe uma operação em curso. Atualize o estado para consultar o resultado.'],
   };
+  const photoNote = 'No WhatsApp, a capa e todas as fotografias da galeria preenchem o quadrado com um recorte centrado da fotografia original.';
   const photoLabels = {
     prepared: 'Capas antigas editadas (desativadas)',
-    unchanged: 'Mantidas sem alteração',
+    unchanged: 'Viaturas com fotografia de origem preservada',
     pending: 'A aguardar preparação',
     review_required: 'A aguardar revisão',
     failed: 'Fotos de origem indisponíveis',
@@ -116,7 +117,7 @@
       // The remote gallery verification is the relevant result in this state.
       $('photoCounts').replaceChildren();
       $('photoStatus').textContent = 'Fotografias principais e galerias das viaturas verificadas na Meta.';
-      $('photoNote').textContent = 'O catálogo utiliza exclusivamente fotografias originais do Standvirtual e da Samucar, sem adicionar fundos ou modificar imagens.';
+      $('photoNote').textContent = photoNote;
       return;
     }
     const diagnostics = Array.isArray(r.imageDiagnostics) ? r.imageDiagnostics.filter(entry =>
@@ -133,8 +134,8 @@
       ? 'Resultado das fotografias da AutoValorPT nesta verificação.'
       : 'Ainda sem verificação das fotografias originais.';
     $('photoNote').textContent = totals.review_required || totals.failed
-      ? 'O catálogo utiliza apenas fotografias originais, sem alterações de fundo. Confirme os elementos pendentes antes de importar.'
-      : 'O catálogo utiliza exclusivamente fotografias originais do Standvirtual e da Samucar, sem adicionar fundos ou modificar imagens.';
+      ? `${photoNote} Confirme os elementos pendentes antes de importar.`
+      : photoNote;
   }
   function show(data) {
     configuration = data.configuration || configuration;

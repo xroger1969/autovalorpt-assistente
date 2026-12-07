@@ -353,6 +353,9 @@ export default async function handler(req, res) {
   if (req.query?.integration === 'catalog-image') {
     return (await import('../lib/catalog-image-handler.js')).default(req, res);
   }
+  if (req.query?.integration === 'whatsapp-photo') {
+    return (await import('../lib/whatsapp-catalog-photo-handler.js')).default(req, res);
+  }
   if (req.query?.integration === 'stock-feed') {
     return (await import('../lib/stock-feed-handler.js')).default(req, res);
   }

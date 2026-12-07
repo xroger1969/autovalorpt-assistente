@@ -8,6 +8,7 @@ import { stockFeedRow } from '../lib/stock-source.js';
 import stockHandler from '../api/stock.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 import { stockEditPhotoUrl } from '../lib/stock-edit-photo-url.js';
+import { whatsappPhotoUrl } from '../lib/whatsapp-catalog-photo-url.js';
 
 const origin = 'https://autovalorpt-assistente.vercel.app';
 const baseline = Date.parse('2026-12-04T10:15:00Z');
@@ -42,9 +43,10 @@ test('stock-only coordinator accepts structured manual text and photos without d
     description: 'Descrição manual sem o formato técnico da origem.' };
   vehicle.image = stockEditPhotoUrl(vehicle.id, 'a'.repeat(64));
   vehicle.images = [vehicle.image];
-  const editedRow = { ...stockFeedRow({ ...vehicle, price: '17990.00 EUR', link: vehicle.url, photos: vehicle.images }), description: vehicle.description };
+  const square = whatsappPhotoUrl(vehicle.id, vehicle.image);
+  const editedRow = { ...stockFeedRow({ ...vehicle, image: square, price: '17990.00 EUR', link: vehicle.url, photos: [square] }), description: vehicle.description };
   f.services.syncSource = async () => ({ valid: true, sourceCount: 1, items: [editedRow], vehicles: [vehicle],
-    expectedImages: { [vehicle.id]: vehicle.image }, expectedAdditionalImages: { [vehicle.id]: [] } });
+    expectedImages: { [vehicle.id]: square }, expectedAdditionalImages: { [vehicle.id]: [] } });
   f.services.readApp = async () => ({ ok: true, updatedAt: new Date(baseline).toISOString(), revision: 'a'.repeat(64), total: 1,
     items: [vehicle], ownerHidden: [] });
   const state = await f.run();
