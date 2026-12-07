@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createMetaCatalog, META_CATALOG_FEED_URL, META_CATALOG_LATEST_FEED_URL } from '../lib/meta-catalog.js';
+import { whatsappPhotoUrl } from '../lib/whatsapp-catalog-photo-url.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 
 const CATALOG = '1817371622874450';
@@ -98,6 +99,30 @@ test('Meta checks Samucar IDs, the pinned XML and every original photo before co
   assert.deepEqual((await f.service.check()).imageMismatchIds, [id]);
   audit.expectedAdditionalImages[id] = [side.replace('www.samucar.pt', 'www.example.com')];
   assert.equal((await f.service.check()).sourceValid, false);
+});
+
+test('Meta requests a fresh import until every cover and gallery URL matches the square version for that vehicle', async () => {
+  const secondId = 'SAM00000000000000000000000000123456';
+  const sources = [originalImages[0], 'https://www.samucar.pt/api/images/migrated/123456/0.jpg'];
+  const sides = [originalImages[1], 'https://www.samucar.pt/api/images/migrated/123456/1.jpg'];
+  const rows = [items[0], { ...items[1], id: secondId }].map((item, index) => ({
+    ...item, image_link: whatsappPhotoUrl(item.id, sources[index]), additional_image_link: whatsappPhotoUrl(item.id, sides[index]),
+  }));
+  const audit = { valid: true, sourceCount: 2, expectedCount: 2, items: rows,
+    expectedImages: Object.fromEntries(rows.map(row => [row.id, row.image_link])),
+    expectedAdditionalImages: Object.fromEntries(rows.map(row => [row.id, [row.additional_image_link]])) };
+  const products = galleryProducts(audit);
+  products[0].image_url = sources[0];
+  products[1].additional_image_urls = [sides[1]];
+  const f = fixture({ auditSource: async () => audit, remote: { products } });
+  assert.deepEqual((await f.service.check()).imageMismatchIds, rows.map(row => row.id));
+  assert.equal((await f.service.run()).status, 'import_requested');
+  Object.assign(f.remote.uploads[0], { end_time: new Date(TIME + 1000).toISOString(), error_count: 0, num_invalid_items: 0 });
+  products[0].image_url = rows[0].image_link;
+  products[1].additional_image_urls = [rows[1].additional_image_link];
+  assert.equal((await f.service.check()).catalogConfirmed, true);
+  products[1].additional_image_urls = [whatsappPhotoUrl(rows[0].id, sides[1])];
+  assert.equal((await f.service.check()).catalogConfirmed, false);
 });
 
 test('different source and feed counts survive persistence and status reads', async () => {

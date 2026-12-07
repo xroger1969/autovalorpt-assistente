@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { createPreparedCatalogSource, syncCatalogStock } from '../lib/catalog-photo-source.js';
 import { createPublicCatalogFeed, createStockFeedHandler } from '../lib/stock-feed-handler.js';
 import { createWhatsAppCatalogFeed } from '../lib/whatsapp-catalog-feed.js';
+import { whatsappPhotoUrl } from '../lib/whatsapp-catalog-photo-url.js';
 import { stockFeedRow, stockFeedCsv } from '../lib/stock-source.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 
@@ -56,14 +57,17 @@ test('catálogo inclui as duas contas e nunca substitui as fotos originais', asy
   assert.equal(syncs, 1);
   assert.equal(audits, 1);
   assert.equal(preparationCalls, 0);
-  assert.deepEqual(result.items.map(item => item.image_link), [originalSamucar, originalAutoValor]);
-  assert.deepEqual(result.expectedImages, {
+  const covers = [whatsappPhotoUrl('ID8Q12345', originalSamucar), whatsappPhotoUrl('ID8Q54321', originalAutoValor)];
+  assert.deepEqual(result.items.map(item => item.image_link), covers);
+  assert.deepEqual(result.vehicles.map(vehicle => vehicle.image), [originalSamucar, originalAutoValor]);
+  assert.deepEqual(result.sourceOriginals, {
     ID8Q12345: originalSamucar, ID8Q54321: originalAutoValor,
   });
+  assert.deepEqual(result.expectedImages, { ID8Q12345: covers[0], ID8Q54321: covers[1] });
   assert.deepEqual(result.imageDiagnostics, [{ id: 'ID8Q54321', status: 'unchanged' }]);
   assert.deepEqual(result.preparedIds, []);
   const expectedHash = createHash('sha256').update(JSON.stringify([
-    ['ID8Q12345', originalSamucar], ['ID8Q54321', originalAutoValor]
+    ['ID8Q12345', covers[0]], ['ID8Q54321', covers[1]]
   ])).digest('hex');
   assert.equal(result.imageRevision, expectedHash);
   const checked = await catalog.audit();
@@ -83,11 +87,12 @@ test('the scheduled and pinned WhatsApp feeds include both sources, electrics fi
     stockSource: { feed: async () => ({ csv: stockFeedCsv(rows) }) }, samucar: { latest: async () => saved } });
   const pinned = await source.snapshot(rows);
   assert.deepEqual(pinned.items.map(i => i.id), ['ID8Q12345', hybrid.id, 'ID8Q54321']);
-  assert.deepEqual(pinned.expectedAdditionalImages[hybrid.id], [side]);
+  const squareSide = whatsappPhotoUrl(hybrid.id, side);
+  assert.deepEqual(pinned.expectedAdditionalImages[hybrid.id], [squareSide]);
   assert.equal(pinned.items[1].price, '10990.00 EUR');
   const original = await source.xml('latest');
   assert.deepEqual([...original.matchAll(/<g:product_type>([^<]+)</g)].map(match => match[1]), ['Elétricos', 'Híbridos', 'Híbridos']);
-  assert.ok(original.includes(`<additional_image_link>${side}</additional_image_link>`));
+  assert.ok(original.includes(`<additional_image_link>${squareSide.replaceAll('&', '&amp;')}</additional_image_link>`));
   assert.equal(await source.xml(pinned.feedHash), original);
   const handler = createStockFeedHandler({ whatsappSource: source });
   async function serve(url) {

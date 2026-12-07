@@ -7,6 +7,7 @@ import { stockEditPhotoUrl, parseStockEditPhotoUrl } from '../lib/stock-edit-pho
 import { createStockEditHandler, createStockEditImageHandler, createStockEditCatalogue } from '../lib/stock-edit-handler.js';
 import { createCatalogueAppFeed } from '../lib/catalogue-app-feed.js';
 import { createWhatsAppCatalogFeed } from '../lib/whatsapp-catalog-feed.js';
+import { whatsappPhotoUrl } from '../lib/whatsapp-catalog-photo-url.js';
 import { createManualStoryCatalogue } from '../lib/manual-story-catalogue.js';
 import { stockFeedRow, stockFeedCsv } from '../lib/stock-source.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
@@ -210,7 +211,7 @@ test('app v3, Meta and manual story catalogue share effective values; installed 
   const whatsapp = createWhatsAppCatalogFeed(settings);
   const xml = await whatsapp.xml('latest');
   assert.match(xml, /16900.00 EUR/); assert.match(xml, /121 000 km/); assert.match(xml, /Descrição livre/);
-  assert.ok(xml.includes(upload.url.replaceAll('&', '&amp;')));
+  assert.ok(xml.includes(whatsappPhotoUrl(own.id, upload.url).replaceAll('&', '&amp;')));
   assert.equal(source.feed ? (await source.feed()).csv : null, csv, 'raw CSV remains unchanged and parseable');
   const pinned = await whatsapp.snapshot(rows, context);
   assert.deepEqual(pinned.vehicles, v3.body.items);

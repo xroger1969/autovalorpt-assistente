@@ -21,6 +21,8 @@ As galerias de vídeo continuam limitadas a estas duas origens e à viatura exat
 
 O catálogo Meta recebe a fotografia principal e, conservadoramente, até **20 fotografias adicionais**, por ordem. A galeria completa, até 100 fotografias, permanece disponível para a app web e nativa; os limites de cada canal são aplicados apenas ao exportar.
 
+Para o WhatsApp, cada fotografia é orientada e recortada ao centro em JPEG de **1080 × 1080**, preenchendo o quadro de margem a margem. As ligações da capa e das fotografias adicionais identificam a viatura e a fotografia original escolhida. A app e o site usam as proporções de origem. A comparação com a Meta exige as novas ligações também para as viaturas já existentes.
+
 O CSV interno conserva os nove campos existentes e acrescenta a coluna opcional `additional_image_link`. Para a Meta, o servidor produz RSS XML com um elemento `additional_image_link` por fotografia adicional, evitando juntar os longos URLs originais num único campo CSV. O novo snapshot de importação identifica pelo hash os próprios bytes do XML e inclui a categoria de cada viatura em `g:product_type`. Os URLs das importações anteriores continuam acessíveis no formato correspondente.
 
 | Utilização | Endereço |
