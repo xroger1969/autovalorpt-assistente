@@ -9,6 +9,7 @@
     catalog_matches: ['Stock, preços e imagens confirmados na Meta', 'Foram conferidas as viaturas, a origem, os preços, as imagens, a disponibilidade e os estados de aprovação e publicação. A apresentação no WhatsApp continua por confirmar.'],
     catalog_matches_legacy: ['Stock e preços confirmados na Meta', 'Os dados do catálogo foram confirmados numa verificação anterior. As imagens precisam de uma nova verificação. A apresentação no WhatsApp continua por confirmar.'],
     images_pending: ['Imagens por confirmar na Meta', 'Falta confirmar que a Meta recebeu as fotografias corretas. A rotina acompanha o resultado sem repetir a importação.'],
+    images_failed: ['Falha ao carregar fotografias na Meta', 'A Meta indicou uma falha de carregamento. Consulte a viatura em «Fotos de catálogo» e confira a sua galeria em «Editar viaturas».'],
     images_not_checked: ['Imagens por verificar', 'O resultado anterior ainda não inclui a verificação das imagens. Selecione Verificar agora para conferir o catálogo completo.'],
     matched: ['Catálogo conferido', 'Os artigos encontrados correspondem ao ficheiro validado.'],
     synced: ['Catálogo conferido', 'A importação e os artigos do catálogo foram verificados.'],
@@ -45,6 +46,14 @@
     pending: 'A aguardar preparação',
     review_required: 'A aguardar revisão',
     failed: 'Fotos de origem indisponíveis',
+  };
+  const fetchLabels = {
+    FETCH_FAILED: 'falha de carregamento',
+    PARTIAL_FETCH: 'carregamento parcial',
+    OUTDATED: 'fotografia desatualizada',
+    DIRECT_UPLOAD: 'envio direto registado, recolha do ficheiro por confirmar',
+    NO_STATUS: 'sem estado de carregamento',
+    UNKNOWN: 'estado de carregamento por confirmar',
   };
   function authorizationRequired(r = {}) {
     const auth = r.authorization;
@@ -121,6 +130,26 @@
       $('photoNote').textContent = photoNote;
       return;
     }
+    const affected = [
+      ...(Array.isArray(r.imageFailedIds) ? r.imageFailedIds : []),
+      ...(Array.isArray(r.imagePendingIds) ? r.imagePendingIds : []),
+    ].filter(isVehicleId);
+    if (affected.length) {
+      const details = new Map((Array.isArray(r.imageFetchDetails) ? r.imageFetchDetails : [])
+        .filter(entry => entry && isVehicleId(entry.id)).map(entry => [entry.id, entry]));
+      const list = $('photoCounts'); list.replaceChildren();
+      for (const id of new Set(affected)) {
+        const entry = details.get(id);
+        const label = Object.hasOwn(fetchLabels, entry?.status) ? fetchLabels[entry.status] : fetchLabels.UNKNOWN;
+        const vehicle = entry?.title ? `${entry.title} (${id})` : id;
+        const li = document.createElement('li');
+        li.textContent = `${vehicle} — ${label}.`;
+        list.appendChild(li);
+      }
+      $('photoStatus').textContent = 'Carregamento das fotografias por viatura no último diagnóstico da Meta.';
+      $('photoNote').textContent = photoNote;
+      return;
+    }
     const diagnostics = Array.isArray(r.imageDiagnostics) ? r.imageDiagnostics.filter(entry =>
       entry && isVehicleId(entry.id) && Object.hasOwn(photoLabels, entry.status)) : [];
     const byVehicle = new Map(diagnostics.map(entry => [entry.id, entry.status]));
@@ -168,7 +197,7 @@
       else selected = labels[r.imagesVerified === true ? 'review_required' : 'images_not_checked'];
     }
     $('stateBadge').textContent = selected[0];
-    $('stateBadge').className = `badge ${dataConfirmed || strictMatch ? 'good' : 'pending'}`;
+    $('stateBadge').className = `badge ${dataConfirmed || strictMatch ? 'good' : !pendingImport && r.status === 'images_failed' ? 'error' : 'pending'}`;
     $('stateText').textContent = selected[1] + (active && authorizationBlocked
       ? ' Existe uma operação de importação por confirmar.' : active ? ' As contagens são do último diagnóstico.' : '');
     if (!pendingImport && refreshRequired && !canSync()) $('stateText').textContent = configuration?.enabled !== true
@@ -180,7 +209,7 @@
     const list = $('differences'); list.replaceChildren();
     for (const [key, text] of [['missingIds', 'Viaturas do ficheiro ainda não encontradas no catálogo'], ['extraIds', 'Artigos do catálogo ausentes do ficheiro'], ['priceMismatchIds', 'Artigos com diferença de preço'],
       ['imageMismatchIds', 'Viaturas com uma fotografia diferente na Meta'], ['imageUnverifiedIds', 'Viaturas cuja fotografia não pôde ser verificada'],
-      ['imagePendingIds', 'Viaturas com fotografia por confirmar na Meta']]) {
+      ['imageFailedIds', 'Viaturas com falha de carregamento na Meta'], ['imagePendingIds', 'Viaturas com fotografia por confirmar na Meta']]) {
       const values = Array.isArray(r[key]) ? r[key].filter(isVehicleId) : [];
       if (values.length) { const li = document.createElement('li'); li.textContent = `${text}: ${values.length}.`; list.appendChild(li); }
     }

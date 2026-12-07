@@ -305,12 +305,15 @@ test('completed image imports await FETCHED without reimporting the same image',
   assert.equal((await f.service.run()).status, 'import_requested');
   Object.assign(f.remote.uploads[0], { end_time: new Date(TIME + 5000).toISOString(), error_count: 0, num_invalid_items: 0 });
   f.remote.products[0].image_url = audit.items[0].image_link;
-  for (const status of [undefined, 'NO_STATUS', 'DIRECT_UPLOAD', 'FETCH_FAILED', 'OUTDATED', 'PARTIAL_FETCH', 'UNRECOGNISED']) {
+  for (const status of [undefined, 'NO_STATUS', 'DIRECT_UPLOAD', 'OUTDATED', 'PARTIAL_FETCH', 'UNRECOGNISED']) {
     f.remote.products[0].image_fetch_status = status;
     const result = await f.service.run();
     assert.equal(result.status, 'images_pending', String(status));
     assert.deepEqual(result.imageMismatchIds, []);
     assert.deepEqual(result.imagePendingIds, [items[0].id]);
+    assert.deepEqual(result.imageFailedIds, []);
+    assert.deepEqual(result.imageFetchDetails, [{ id: items[0].id,
+      status: !status || status === 'UNRECOGNISED' ? 'UNKNOWN' : status }]);
     assert.equal(result.imagesVerified, false);
     assert.equal(result.catalogConfirmed, false);
     assert.equal((await f.service.status()).active, null);
@@ -323,6 +326,34 @@ test('completed image imports await FETCHED without reimporting the same image',
   assert.equal(result.catalogConfirmed, true);
   assert.equal((await f.service.status()).lastResult.imagesVerified, true);
   assert.equal(f.posts().length, 1);
+});
+
+test('explicit Meta fetch failures survive reload, stay separate from partial fetches and clear on a fresh successful comparison', async () => {
+  const audit = textAudit();
+  const products = galleryProducts(audit).map(item => ({ ...item, ...audit.expectedText[item.retailer_id] }));
+  products[0].image_fetch_status = 'FETCH_FAILED';
+  products[1].image_fetch_status = 'PARTIAL_FETCH';
+  const f = fixture({ auditSource: async () => audit, remote: { products } });
+  const result = await f.service.run();
+  assert.equal(result.status, 'images_failed');
+  assert.equal(result.ok, false);
+  assert.equal(result.imagesVerified, false);
+  assert.equal(result.catalogDataConfirmed, false);
+  assert.deepEqual(result.imageFailedIds, [items[0].id]);
+  assert.deepEqual(result.imagePendingIds, [items[1].id]);
+  assert.deepEqual(result.imageFetchDetails, products.map(p => ({
+    id: p.retailer_id, status: p.image_fetch_status, title: p.name,
+  })));
+  assert.deepEqual((await f.service.status()).lastResult, result);
+  assert.equal(f.posts().length, 0);
+  products[0].image_fetch_status = 'FETCHED';
+  assert.equal((await f.service.check()).status, 'images_pending');
+  products[1].image_fetch_status = 'FETCHED';
+  const complete = await f.service.check();
+  assert.equal(complete.catalogDataConfirmed, true);
+  assert.deepEqual(complete.imageFailedIds, []);
+  assert.deepEqual(complete.imageFetchDetails, []);
+  assert.equal(f.posts().length, 0);
 });
 
 test('missing remote image URLs require review instead of claiming or forcing an image update', async () => {
@@ -643,6 +674,8 @@ test('stored data confirmation is rebuilt from complete evidence and never inher
   const state = JSON.parse(record.text);
   const report = state.lastResult;
   delete report.catalogDataConfirmed;
+  delete report.imageFailedIds;
+  delete report.imageFetchDetails;
   record.text = JSON.stringify(state);
   assert.equal((await f.service.status()).lastResult.catalogDataConfirmed, true);
 
@@ -650,7 +683,7 @@ test('stored data confirmation is rebuilt from complete evidence and never inher
     { imageRevision: undefined }, { additionalImageRevision: undefined }, { imagesVerified: false },
     { sourceValid: false }, { catalogValidated: false }, { authorization: { ready: false } }, { ok: false },
     { checkedAt: undefined }, { feedProductCount: 1 }, { feedProductCount: undefined }, { expectedCount: 0, feedProductCount: 0 },
-    { priceMismatchIds: undefined }, { foreignFeedIds: [null] },
+    { priceMismatchIds: undefined }, { foreignFeedIds: [null] }, { imageFailedIds: [items[0].id] },
     { import: undefined }, { import: { pending: false } }, { import: { pending: true, unverified: false } },
     { import: { pending: false, unverified: true } }, { status: 'check_deferred' },
   ]) {

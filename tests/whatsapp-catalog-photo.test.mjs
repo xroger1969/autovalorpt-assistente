@@ -68,3 +68,29 @@ test('the public route accepts only published photos of the requested vehicle an
   assert.equal((await request(stockRoute, { ...params, v: '2' })).code, 400);
   assert.equal((await request(stockRoute, params, 'POST')).code, 405);
 });
+
+test('a gallery photo can recover from one temporary origin failure without retrying permanent failures', async () => {
+  const vehicles = [{ id, images: [original] }];
+  const bytes = await sharp({ create: { width: 10, height: 10, channels: 3, background: 'blue' } }).jpeg().toBuffer();
+  const success = () => new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } });
+  const cases = [
+    { first: () => new Response(null, { status: 503 }), calls: 2, code: 200 },
+    { first: () => new Response(null, { status: 429, headers: { 'Retry-After': '0' } }), calls: 2, code: 200 },
+    { first: () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }); }, calls: 2, code: 200 },
+    { first: () => new Response(null, { status: 503 }), again: () => new Response(null, { status: 503 }), calls: 2, code: 503 },
+    { first: () => new Response(null, { status: 429, headers: { 'Retry-After': '90' } }), calls: 1, code: 503 },
+    { first: () => new Response(null, { status: 404 }), calls: 1, code: 503 },
+    { first: () => new Response('unavailable', { headers: { 'Content-Type': 'text/html' } }), calls: 1, code: 503 },
+  ];
+  for (const { first, again = success, calls, code } of cases) {
+    let attempts = 0;
+    const handler = createWhatsAppPhotoHandler({
+      loadCatalogue: async () => ({ vehicles }), ownerEdits: { project: async () => ({ items: vehicles }) },
+      fetchImpl: async () => ++attempts === 1 ? first() : again(),
+    });
+    const res = await request(handler, query(whatsappPhotoUrl(id, original)));
+    assert.equal(res.code, code);
+    assert.equal(attempts, calls);
+    if (res.code === 200) assert.equal((await sharp(res.body).metadata()).width, 1080);
+  }
+});

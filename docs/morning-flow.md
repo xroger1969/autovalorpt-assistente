@@ -14,11 +14,11 @@ O botão principal **Sincronizar agora** utiliza o [fluxo repetível de stock](c
 
 O registo privado `morning-flow/v1/production/AAAA-MM-DD.json` guarda etapas, tentativas e resultados. Cada etapa reclama um ticket por ETag/CAS antes de executar. O resultado é persistido antes de entregar o ticket seguinte. Os serviços existentes preservam os próprios registos e limites.
 
-O servidor executa as etapas num único trabalhador interno limitado a 260 segundos, com `waitUntil`, sem cadeias de chamadas HTTP à própria função. Cada etapa continua a reclamar o seu ticket por CAS e guarda o resultado antes da seguinte. O orçamento de renderização é ajustado ao tempo restante.
+O servidor executa as etapas em sequência, com `waitUntil` e um limite de 260 segundos por invocação. Cada etapa reclama o seu ticket por CAS e guarda o resultado antes da seguinte. Se restarem menos de 240 segundos depois da etapa da fotografia, o servidor entrega o ticket inicial do Story ao callback autenticado. O vídeo passa assim a dispor de até 180 segundos para renderizar, com tempo adicional para guardar o ficheiro e comunicar com a Meta.
 
 Se o orçamento não permitir outra etapa, o ticket fica em fila. `POST action=resume&mode=manual|scheduled` exige administrador da mesma origem ou credencial de cron e retoma apenas trabalho não reclamado, dentro da janela original de uma hora. Nunca cria novo ciclo nem assume uma operação em estado incerto. O ecrã do iPhone retoma automaticamente um ticket manual em fila há mais de um minuto enquanto estiver aberto. As tarefas de supervisão podem usar a mesma retoma autenticada.
 
-Os callbacks antigos continuam disponíveis para compatibilidade, mas as novas execuções não dependem de chamadas recursivas. Os logs desses callbacks incluem apenas o código HTTP em caso de falha, sem URLs nem credenciais.
+Se a entrega do ticket ao callback falhar, o ticket permanece em fila para retoma. Os logs dessa falha incluem apenas o código HTTP, sem URLs nem credenciais.
 
 Uma origem ainda não sincronizada recebe até 30 tentativas de sincronização validada com pausas de 30 segundos. Nunca são removidas ou publicadas viaturas a partir de uma auditoria inválida. Fotografias/Stories em `preparing` só continuam o mesmo ID/container; `mapping_pending`, resultados desconhecidos e mudanças de identidade não repetem publicação. As publicações de viaturas vendidas permanecem no histórico. O ciclo aceita continuações durante uma hora desde o arranque.
 

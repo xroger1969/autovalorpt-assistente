@@ -132,11 +132,22 @@ test('equal catalog counts with pending images explain the remaining check', asy
     ok: true, status: 'images_pending', sourceCount: 10, expectedCount: 10, actualCount: 10,
     imagePendingIds: ['ID12345'], checkedAt: startedAt, sourceValid: true, authorization: { ready: true },
   } } });
-  assert.equal(app.get('catalogBadge').textContent, 'Fotografias por confirmar na Meta');
+  assert.equal(app.get('catalogBadge').textContent, 'Fotografias por confirmar na Meta · 1 viatura');
   assert.equal(app.get('catalogBadge').className, 'badge pending');
   assert.equal(app.get('catalogApprovalBadge').hidden, true);
-  assert.match(app.get('catalogSummary').textContent, /carregamento.*fotografias.*: 1/);
+  assert.match(app.get('catalogSummary').textContent, /Viaturas com fotografias por confirmar: 1\. ID12345/);
   assert.match(app.get('checkStatus').textContent, /Catálogo WhatsApp · fotografias por confirmar/);
+});
+
+test('confirmed download failures and pending vehicles remain distinct in the WhatsApp summary', async () => {
+  const app = await dashboard({ catalog: { lastResult: {
+    status: 'images_failed', imageFailedIds: ['ID12345'], imagePendingIds: ['ID45678'],
+    imageFetchDetails: [{ id: 'ID12345', title: 'Tesla Model 3' }, { id: 'ID45678', title: 'Porsche Cayenne' }],
+  } } });
+  assert.equal(app.get('catalogBadge').className, 'badge error');
+  assert.match(app.get('catalogSummary').textContent, /Viaturas com falha: 1\. Tesla Model 3/);
+  assert.match(app.get('catalogSummary').textContent, /fotografias por confirmar: 1\. Porsche Cayenne/);
+  assert.match(app.get('checkStatus').textContent, /falha no carregamento das fotografias/);
 });
 
 test('catalog data verification stays distinct from WhatsApp approval and Meta visibility', async () => {
@@ -202,6 +213,41 @@ test('a readable final check with unknown outcome remains unconfirmed', async ()
   const app = await dashboard({ cycle });
   assert.equal(app.get('cycleBadge').textContent, 'Terminada com pendências');
   assert.match(app.get('stepsList').children.at(-1).children.at(-1).textContent, /retiradas/);
+});
+
+test('a Story render timeout names the failed stage alongside the confirmed Instagram photo', async () => {
+  const id = 'ID8Q1tsD';
+  const photo = { status: 'published', at: startedAt, id };
+  const story = { status: 'failed', reason: 'video_render_timeout', at: startedAt, id };
+  const app = await dashboard({ fetch: endpoint => {
+    if (endpoint.includes('integration=instagram-sync&action=status')) return response({ configuration: { enabled: true }, lastResult: photo });
+    if (endpoint.includes('action=stories-status')) return response({ configuration: { enabled: true }, lastResult: story });
+  } });
+  assert.equal(app.get('instagramBrief').textContent, 'Foto publicada · Story por criar: tempo esgotado');
+  assert.equal(app.get('instagramBrief').className, 'badge error');
+  assert.match(app.get('photoSummary').textContent, /Publicação confirmada/);
+  assert.match(app.get('storySummary').textContent, /Tempo esgotado ao criar o vídeo.*antes do envio ao Instagram/);
+  assert.match(app.get('storySummary').textContent, /Viatura ID8Q1tsD/);
+  assert.match(app.get('checkStatus').textContent, /Story por criar: tempo esgotado/);
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+});
+
+test('an active Story cannot hide a failed photo, and an uncertain Story is distinct from rendering', async () => {
+  const photo = { configuration: { enabled: true }, lastResult: { status: 'failed', reason: 'meta_request_failed', metaCode: 100 } };
+  const story = { configuration: { enabled: true }, active: { phase: 'preparing', id: 'IDnew987', startedAt }, lastResult: { status: 'failed', id: 'IDold123', reason: 'private provider content' } };
+  const app = await dashboard({ fetch: endpoint => {
+    if (endpoint.includes('integration=instagram-sync&action=status')) return response(photo);
+    if (endpoint.includes('action=stories-status')) return response(story);
+  } });
+  assert.equal(app.get('instagramBrief').textContent, 'Foto com falha na última tentativa · Story em curso');
+  assert.equal(app.get('instagramBrief').className, 'badge error');
+  assert.match(app.get('photoSummary').textContent, /Código Meta 100/);
+  assert.match(app.get('storySummary').textContent, /IDnew987/);
+  assert.doesNotMatch(app.get('storySummary').textContent, /IDold123|private provider/);
+  story.active.phase = 'unknown';
+  await app.get('refreshButton').handlers.click();
+  assert.match(app.get('instagramBrief').textContent, /Story por confirmar no Instagram/);
+  assert.doesNotMatch(app.get('storySummary').textContent, /operação em curso/);
 });
 
 test('WhatsApp observed publication is separate from automatic execution and device access', async () => {

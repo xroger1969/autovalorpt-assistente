@@ -21,7 +21,7 @@ function fixture(settings = {}) {
     story: { run: async () => { operations.push('story'); return { ok: true, status: 'published', published: 1, id: 'ID8new001' }; }, status: async () => ({}) },
   };
   const options = { env, storage: memory.storage, now: () => baseline + elapsed, runtimeNow: () => elapsed,
-    localDriver: true, fetchImpl: async () => { throw new Error('self HTTP must not be called'); },
+    localDriver: true, fetchImpl: settings.fetchImpl || (async () => { throw new Error('self HTTP must not be called'); }),
     pause: async ms => { waits.push(ms); elapsed += ms; }, services,
     createServices: async ({ runBudgetMs }) => { budgets.push(runBudgetMs); return services; },
     waitUntil: promise => pending.push(promise), authorizeAdmin: req => req.admin === true,
@@ -55,6 +55,42 @@ test('budget stop leaves a queued claim untouched and authenticated resume compl
   assert.ok(f.errors.some(entry => entry.reason === 'invocation_budget_exhausted'));
   const resumed = await f.invoke('resume'); assert.equal(resumed.statusCode, 202);
   assert.equal((await f.flow.status()).status, 'finished');
+  assert.deepEqual(f.operations, ['source', 'catalog', 'retirements', 'photo', 'story']);
+});
+
+test('a long photo stage hands only the queued Story to a fresh invocation with a full renderer budget', async () => {
+  const callbacks = [];
+  const f = fixture({ fetchImpl: async (url, init) => {
+    callbacks.push({ url: new URL(url), headers: Object.fromEntries(new Headers(init.headers)) });
+    return new Response(null, { status: 202 });
+  } });
+  f.services.photo.run = async () => {
+    f.operations.push('photo');
+    f.advance(185000);
+    return { ok: true, status: 'published', published: 1, id: 'ID8new001' };
+  };
+  let storyBudget;
+  f.services.story.run = async () => {
+    f.operations.push('story');
+    storyBudget = f.budgets.at(-1);
+    return { ok: true, status: 'published', published: 1, id: 'ID8new001' };
+  };
+  await f.invoke('manual-start');
+  const queued = await f.flow.status();
+  assert.equal(queued.status, 'queued');
+  assert.equal(queued.step, 'story');
+  assert.equal(queued.results.photo.published, 1);
+  assert.equal(queued.attempts.story, undefined);
+  assert.equal(callbacks.length, 1);
+  const { url, headers } = callbacks[0];
+  assert.equal(url.origin, origin);
+  const query = Object.fromEntries(url.searchParams);
+  assert.equal(query.action, 'continue');
+  assert.equal(query.mode, 'manual');
+  assert.equal((await f.invoke('continue', { query, headers, admin: false })).statusCode, 202);
+  assert.ok(storyBudget >= 225000);
+  assert.equal((await f.flow.status()).status, 'finished');
+  await f.invoke('continue', { query, headers, admin: false });
   assert.deepEqual(f.operations, ['source', 'catalog', 'retirements', 'photo', 'story']);
 });
 

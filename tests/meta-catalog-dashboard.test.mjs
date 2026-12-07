@@ -279,6 +279,24 @@ test('photo diagnostics and WhatsApp review counts include both stock ID formats
   assert.match(fetched('publicationStatus'), /Aprovação para WhatsApp por confirmar em 3 artigos/);
 });
 
+test('catalogue names the affected vehicles and distinguishes failed, partial and legacy fetch results', async () => {
+  const failed = 'SAM00000000000000000000001331226714';
+  const partial = 'ID8Q1myC';
+  const legacy = 'ID8Q19HN';
+  const text = await dashboard({ status: 'images_failed', imageFailedIds: [failed], imagePendingIds: [partial, legacy],
+    imageFetchDetails: [{ id: failed, title: 'Modelo A', status: 'FETCH_FAILED' },
+      { id: partial, title: 'Modelo B', status: 'PARTIAL_FETCH' }] });
+  assert.equal(text('stateBadge'), 'Falha ao carregar fotografias na Meta');
+  assert.equal(text.element('stateBadge').className, 'badge error');
+  const rows = text.element('photoCounts').children.map(li => li.textContent);
+  assert.deepEqual(rows, [
+    `Modelo A (${failed}) — falha de carregamento.`,
+    `Modelo B (${partial}) — carregamento parcial.`,
+    `${legacy} — estado de carregamento por confirmar.`,
+  ]);
+  assert.equal(text.element('differences').children.length, 2);
+});
+
 test('confirmed data has a green badge while WhatsApp approval and Meta publication remain separate', async () => {
   const text = await dashboard({ ...verifiedDataReport, status: 'products_rejected',
     pendingReviewIds: ['ID8Q19HN', 'ID8Q1lYB'], rejectedIds: ['ID8Q1n7N'],
