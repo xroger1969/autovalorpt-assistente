@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 import { nativeApplicationVersion } from 'expo-application';
 import { useCatalogue } from './src/useCatalogue';
@@ -15,7 +16,7 @@ import { usePreferences } from './src/storage';
 import { useSavedSearches } from './src/useSavedSearches';
 import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
-import { BIO_LINKS } from './src/links';
+import { ADVERTISE_URL, BIO_LINKS } from './src/links';
 import {
   formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, stockManagementUrl, WHATSAPP_NUMBER,
@@ -43,10 +44,11 @@ const APP_BUILD = Platform.OS === 'ios'
   : Constants.platform?.android?.versionCode;
 const APP_VERSION = `${Constants.expoConfig?.version ?? '1.0.0'}${APP_BUILD != null ? ` (${APP_BUILD})` : ''}`;
 type Tab = 'stock' | 'favorites' | 'compare' | 'contact';
-const TABS: { id: Tab; label: string; icon: IconName; selectedIcon: IconName }[] = [
+const TABS: { id: Tab | 'advertise'; label: string; icon: IconName; selectedIcon: IconName }[] = [
   { id: 'stock', label: 'Viaturas', icon: 'car-outline', selectedIcon: 'car' },
   { id: 'favorites', label: 'Favoritos', icon: 'heart-outline', selectedIcon: 'heart' },
   { id: 'compare', label: 'Comparar', icon: 'swap-horizontal-outline', selectedIcon: 'swap-horizontal' },
+  { id: 'advertise', label: 'Anunciar', icon: 'add-circle-outline', selectedIcon: 'add-circle' },
   { id: 'contact', label: 'Mais', icon: 'grid-outline', selectedIcon: 'grid' },
 ];
 const TOOLS: { title: string; description: string; url: string; icon: IconName }[] = [
@@ -63,6 +65,10 @@ const PRICES = [15000, 20000, 25000, 30000, 40000];
 async function openExternal(url: string) {
   try { await Linking.openURL(url); }
   catch { Alert.alert('Não foi possível abrir', 'Tenta novamente ou telefona para +351 965 637 736.'); }
+}
+async function openAdvertiserPortal() {
+  try { await WebBrowser.openBrowserAsync(ADVERTISE_URL); }
+  catch { await openExternal(ADVERTISE_URL); }
 }
 async function shareVehicle(vehicle: Vehicle) {
   try {
@@ -342,7 +348,12 @@ function CatalogueApp() {
     {toast && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: Math.max(insets.bottom, 12) + 70 }]}><Text style={s.toastText}>{toast}</Text></View>}
     <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, 10), paddingLeft: Math.max(insets.left, 8), paddingRight: Math.max(insets.right, 8) }]}>
       {TABS.map(item => { const active = tab === item.id; const count = item.id === 'favorites' ? favorites.length : item.id === 'compare' ? comparison.length : 0;
-        return <Pressable key={item.id} onPress={() => changeTab(item.id)} accessibilityRole="tab" accessibilityState={{ selected: active }}
+        const id = item.id;
+        const isAdvertiseAction = id === 'advertise';
+        const onPress = isAdvertiseAction ? openAdvertiserPortal : () => changeTab(id);
+        return <Pressable key={id} onPress={onPress}
+          accessibilityRole={isAdvertiseAction ? 'button' : 'tab'} accessibilityState={isAdvertiseAction ? undefined : { selected: active }}
+          accessibilityHint={isAdvertiseAction ? 'Anunciar como particular ou registar o teu stand no portal EletriGO.' : undefined}
           accessibilityLabel={`${item.label}${count ? `, ${count} viaturas` : ''}`} style={[s.tabItem, active && s.tabItemActive]}>
           <View><Icon name={active ? item.selectedIcon : item.icon} size={23} color={active ? colors.teal : colors.shellText} />
             {count > 0 && <View style={s.tabBadge}><Text style={s.tabBadgeText}>{count}</Text></View>}</View>
