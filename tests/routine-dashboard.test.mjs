@@ -1050,3 +1050,22 @@ test('an expired sync before source confirmation never claims that the stock was
   assert.doesNotMatch(app.get('syncStatus').textContent, /stock foi atualizado|Sincronização concluída/);
   assert.equal(app.get('syncNow').disabled, false);
 });
+
+test('a verified recovered Story replaces the old timeout in the live dashboard without claiming publication', async () => {
+  const id = 'ID8Q1tsD';
+  const story = { status: 'failed', reason: 'video_render_timeout', at: startedAt, id };
+  const recovered = { status: 'preview_ready', id, checkedAt: startedAt, publicationConfirmed: false };
+  const app = await dashboard({ fetch: endpoint => {
+    if (endpoint.includes('integration=instagram-sync&action=status')) return response({ configuration: { enabled: true }, lastResult: { status: 'published', at: startedAt, id } });
+    if (endpoint.includes('action=stories-status')) return response({ configuration: { enabled: true }, lastResult: story, recovery: recovered });
+  } });
+  assert.equal(app.get('instagramBrief').textContent, 'Foto publicada · Story com vídeo pronto (publicação manual)');
+  assert.equal(app.get('instagramBrief').className, 'badge good');
+  assert.match(app.get('storySummary').textContent, /Vídeo recuperado.*publicação manual/);
+  assert.match(app.get('storySummary').textContent, /Última falha histórica/);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Story por criar: tempo esgotado/);
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+  recovered.id = 'ID8other1';
+  await app.get('refreshButton').handlers.click();
+  assert.match(app.get('instagramBrief').textContent, /tempo esgotado/);
+});

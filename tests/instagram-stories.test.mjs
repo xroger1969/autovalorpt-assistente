@@ -5,6 +5,7 @@ import { BlobNotFoundError } from '@vercel/blob';
 import { createInstagramStories, storyFingerprint } from '../lib/instagram-stories.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 import { instagramVideoPath } from '../lib/instagram-video-access.js';
+import { galleryAsset } from '../lib/instagram-story-asset.js';
 import { stockFeedCsv } from '../lib/stock-source.js';
 import { stockEditPhotoUrl } from '../lib/stock-edit-photo-url.js';
 
@@ -610,4 +611,27 @@ test('a new preview versions its artwork without overwriting legacy assets or ch
   assert.equal(new URL(again.videoUrl).searchParams.get('fingerprint'), delivered);
   assert.equal(f.renders.length, 1, 'an unchanged premium preview reuses its rendered video');
   assert.equal(f.posts().length, 0);
+});
+
+test('a timed-out Story is reconciled only against an exact current cached gallery, without publishing or rewriting history', async () => {
+  const f = fixture();
+  const cover = 'https://ireland.apollo.olxcdn.com/v1/files/cover/image';
+  const side = 'https://ireland.apollo.olxcdn.com/v1/files/side/image';
+  const item = car('ID8live01', { image_link: cover, additional_image_link: side });
+  f.setRawFeed(stockFeedCsv([item, car('ID8old001')]));
+  f.setRenderHook(() => { throw Object.assign(new Error('timeout'), { code: 'video_render_timeout' }); });
+  await assert.rejects(f.stories.preview(item.id), { code: 'video_render_timeout' });
+  assert.equal((await f.stories.status()).recovery, undefined);
+  const old = f.memory.records.get(ledgerPath).text;
+  const asset = galleryAsset(item, [cover + ';s=1440x0', side + ';s=1440x0']);
+  f.memory.records.set(asset.path, { text: Buffer.alloc(2048, 1), etag: 'verified-video' });
+  const result = await f.stories.status();
+  assert.equal(result.recovery?.status, 'preview_ready');
+  assert.equal(result.recovery?.id, item.id);
+  assert.equal(result.recovery?.publicationConfirmed, false);
+  assert.equal(result.lastResult.reason, 'video_render_timeout');
+  assert.equal(f.memory.records.get(ledgerPath).text, old);
+  assert.equal(f.posts().length, 0); assert.equal(f.containers().length, 0);
+  f.setRawFeed(stockFeedCsv([{ ...item, price: '32990.00 EUR' }, car('ID8old001')]));
+  assert.equal((await f.stories.status()).recovery, undefined, 'changed price must invalidate recovery');
 });
