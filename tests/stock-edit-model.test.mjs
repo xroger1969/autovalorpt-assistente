@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId, availabilitySyncPayload } from '../stock-edit-model.js';
+import { possibleDuplicateGroups, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, validStockId, availabilitySyncPayload, batchAvailabilityPayload } from '../stock-edit-model.js';
 
 const id = 'ID8Q1n7N';
 const first = 'https://ireland.apollo.olxcdn.com/v1/files/original-one/image';
@@ -141,4 +141,18 @@ test('quick withdrawal and restoration change only availability, preserving pric
   assert.throws(() => availabilitySyncPayload(available, revision, 'delete'));
   const missingGallery = item({images:[]});
   assert.deepEqual(availabilitySyncPayload(missingGallery, revision, 'withdraw').changes, {availability:'hidden'});
+});
+
+
+test('batch selection creates a single payload and rejects mixed or duplicate choices', () => {
+  const firstItem=item();
+  const secondId='SAM'+'a'.repeat(32);
+  const secondItem=item(); secondItem.id=secondId; secondItem.source.id=secondId; secondItem.effective.id=secondId;
+  assert.deepEqual(batchAvailabilityPayload([firstItem,secondItem],revision,'withdraw'),
+    {action:'availability-batch',ids:[id,secondId],revision,availability:'hidden'});
+  assert.throws(()=>batchAvailabilityPayload([firstItem,firstItem],revision,'withdraw'));
+  secondItem.effective.availability='hidden';
+  assert.throws(()=>batchAvailabilityPayload([firstItem,secondItem],revision,'withdraw'));
+  firstItem.effective.availability='hidden';
+  assert.equal(batchAvailabilityPayload([firstItem,secondItem],revision,'restore').availability,null);
 });

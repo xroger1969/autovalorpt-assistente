@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0B2030">
   <link rel="icon" href="/avpt-icone.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/stock-editar.css?v=20261207-availability">
-  <script type="module" src="/stock-editar.js?v=20261207-availability"></script>
+  <link rel="stylesheet" href="/stock-editar.css?v=20261207-batch">
+  <script type="module" src="/stock-editar.js?v=20261207-batch"></script>
   <title>Editar viaturas · EletriGO e AutoValorPT</title>
 </head>
 <body>
@@ -45,6 +45,17 @@
           <div class="search-field"><label for="search">Procurar uma viatura</label><input id="search" type="search" placeholder="Marca ou modelo" autocomplete="off"></div>
           <div><label for="visibility">Mostrar</label><select id="visibility"><option value="all">Todas as viaturas</option><option value="available">Disponíveis</option><option value="hidden">Retiradas da sincronização</option><option value="edited">Com alterações manuais</option><option value="duplicates">Possíveis duplicados</option></select></div>
         </div>
+        <section class="card bulk-sync" aria-labelledby="bulkTitle">
+          <div class="section-heading"><h2 id="bulkTitle">Selecionar várias viaturas</h2><span id="bulkCount" class="badge" aria-live="polite">0 selecionadas</span></div>
+          <p class="help">Marca as caixas nas fichas. Retira ou repõe as selecionadas com uma única sincronização da app, do site e do WhatsApp. Nunca apaga anúncios do Standvirtual ou da Samucar.</p>
+          <p id="bulkSelection" class="help"></p>
+          <div class="button-row quick-sync-actions">
+            <button id="bulkWithdraw" class="secondary withdraw-sync" type="button" disabled>Retirar selecionadas</button>
+            <button id="bulkRestore" class="primary" type="button" disabled>Repor selecionadas</button>
+            <button id="bulkClear" class="quiet" type="button" disabled>Limpar seleção</button>
+          </div>
+          <p id="bulkStatus" class="status" role="status" aria-live="polite"></p>
+        </section>
         <p id="listStatus" class="status" role="status"></p>
         <div id="vehicleList" class="vehicle-list"></div>
         <p id="emptyList" class="card empty" hidden>Não há viaturas para esta pesquisa.</p>
@@ -119,13 +130,6 @@
             </div>
           </fieldset>
         </form>
-        <section id="syncView" class="card sync-section" aria-labelledby="syncTitle" hidden>
-          <h2 id="syncTitle">Resultado da sincronização</h2>
-          <p id="syncStatus" class="status" role="status" aria-live="polite"></p>
-          <ul id="syncDestinations" class="destinations"></ul>
-          <button id="retrySync" class="secondary" type="button" hidden>Voltar a sincronizar</button>
-          <a class="text-link" href="/rotina.html">Ver todos os resultados no painel</a>
-        </section>
         <details class="card reset-section">
           <summary>Voltar a seguir os dados da origem</summary>
           <p>Repõe o preço, os quilómetros, a descrição, as fotografias e a disponibilidade recebidos pela sincronização.</p>
@@ -136,6 +140,13 @@
           </div>
         </details>
       </section>
+        <section id="syncView" class="card sync-section" aria-labelledby="syncTitle" hidden>
+          <h2 id="syncTitle">Resultado da sincronização</h2>
+          <p id="syncStatus" class="status" role="status" aria-live="polite"></p>
+          <ul id="syncDestinations" class="destinations"></ul>
+          <button id="retrySync" class="secondary" type="button" hidden>Voltar a sincronizar</button>
+          <a class="text-link" href="/rotina.html">Ver todos os resultados no painel</a>
+        </section>
     </section>
   </main>
 </body>

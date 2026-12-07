@@ -323,3 +323,56 @@ test('confirmed Porsche and BMW keep the reviewed galleries and independent visi
   assert.deepEqual(restored.items[0].images, other.images);
   assert.deepEqual(restored.stockAliases, []);
 });
+
+
+test('bulk availability uses one conditional local write and preserves source and commercial overrides', async () => {
+  const f = fixture();
+  const before = structuredClone(f.vehicles);
+  let review = await f.edits.review(f.vehicles, context);
+  review = await f.edits.save(f.vehicles, command(own.id, review.revision, {price:15990, images:[...own.images].reverse()}), context);
+  const puts = () => f.blob.calls.filter(call => call.method === 'put').length;
+  const count = puts();
+  const batch = {action:'availability-batch',ids:[own.id,supplier.id],revision:review.revision,availability:'hidden'};
+  const hidden = await f.edits.batchAvailability(f.vehicles,batch,context);
+  assert.equal(puts(),count+1);
+  assert.deepEqual((await f.edits.project(f.vehicles,context)).items,[]);
+  assert.equal(hidden.items.length,2);
+  assert.ok(hidden.items.every(row=>row.effective.availability==='hidden'));
+  assert.equal(hidden.items[0].effective.price,15990);
+  assert.deepEqual(hidden.items[0].effective.images,[...own.images].reverse());
+  await assert.rejects(f.edits.batchAvailability(f.vehicles,batch,context),{code:'stock_edit_stale'});
+  const restored = await f.edits.batchAvailability(f.vehicles,{...batch,revision:hidden.revision,availability:null},context);
+  assert.equal(puts(),count+2);
+  assert.equal(restored.items[0].effective.price,15990);
+  assert.equal(restored.items.length,2);
+  assert.ok(restored.items.every(row=>row.effective.availability==='available'));
+  assert.deepEqual(f.vehicles,before);
+});
+
+test('bulk availability rejects invalid, mixed, stale or missing targets without partial writes', async () => {
+  const f = fixture();
+  const initial = await f.edits.review(f.vehicles,context);
+  const base = {action:'availability-batch',ids:[own.id,supplier.id],revision:initial.revision,availability:'hidden'};
+  for (const patch of [{ids:[]},{ids:[own.id,own.id]},{availability:'available'},{ids:[own.id,'ID8Qmissing']},{ids:['../invalid']}]) {
+    await assert.rejects(f.edits.batchAvailability(f.vehicles,{...base,...patch},context));
+    assert.equal((await f.edits.review(f.vehicles,context)).revision,initial.revision);
+  }
+  const hidden = await f.edits.save(f.vehicles,command(own.id,initial.revision,{availability:'hidden'}),context);
+  await assert.rejects(f.edits.batchAvailability(f.vehicles,{...base,revision:hidden.revision},context),{code:'stock_edit_stale'});
+  assert.equal((await f.edits.project(f.vehicles,context)).items.length,1);
+});
+
+test('batch endpoint requires admin, same origin and exact payload; only one write occurs', async () => {
+  const f = fixture();
+  const handle = createStockEditHandler({...f.options,ownerEdits:f.edits,authorizeAdmin:req=>req.admin===true,
+    loadCatalogue:async()=>({vehicles:f.vehicles,...context})});
+  const initial = await f.edits.review(f.vehicles,context);
+  const body = {action:'availability-batch',ids:[own.id,supplier.id],revision:initial.revision,availability:'hidden'};
+  const req = {method:'POST',admin:true,headers,body};
+  assert.equal((await call(handle,{...req,admin:false})).code,401);
+  assert.equal((await call(handle,{...req,headers:{}})).code,403);
+  assert.equal((await call(handle,{...req,body:{...body,changes:{price:1}}})).code,400);
+  assert.equal((await call(handle,req)).code,200);
+  assert.equal(f.blob.calls.filter(call=>call.method==='put').length,1);
+  assert.equal((await call(handle,req)).code,409);
+});
