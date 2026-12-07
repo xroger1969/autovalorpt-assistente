@@ -108,7 +108,7 @@
     if (previous?.revision !== next.revision) edit('');
     const n = next.pending.length;
     let summary = n ? (n === 1 ? '1 anúncio novo aguarda' : n + ' anúncios novos aguardam') +
-      ' a tua escolha para o catálogo WhatsApp e a app iOS.' : 'Sem anúncios novos por escolher.';
+      ' a tua escolha para a app, o site EletriGO e o catálogo WhatsApp.' : 'Sem anúncios novos por escolher.';
     const included = next.defaultIds.length;
     if (n > included) summary += included ? ' «Sincronizar tudo» inclui ' + included +
       (included === 1 ? ' viatura' : ' viaturas') + ' após retirar duplicados confirmados.' : 'Estas viaturas já constam do catálogo.';
@@ -133,6 +133,11 @@
     return read;
   }
   function resultText(result) {
+    switch (result.sync?.status) {
+      case 'running': return 'Escolha guardada. A sincronizar a app, o site EletriGO e o catálogo Meta / WhatsApp.';
+      case 'busy': return 'Escolha guardada. Já havia uma sincronização em curso. A confirmação desta escolha nos três canais fica pendente.';
+      case 'unverified': return 'Escolha guardada. O início da sincronização dos três canais ficou por confirmar. Consulta «Sincronizar agora».';
+    }
     switch (result.whatsapp?.status) {
       case 'catalog_matches': case 'matched': case 'synced': return 'Escolha guardada. O catálogo WhatsApp foi conferido.';
       case 'import_requested': case 'upload_requested': case 'import_pending': case 'upload_pending':
@@ -145,13 +150,14 @@
     submitting = true; const current = ++version; read = null;
     const body = { revision: review.revision, mode: decision };
     if (decision === 'choose') body.selectedIds = [...selected];
-    let outcome;
+    let outcome, sync;
     controls(); $('stockPickResult').textContent = 'A guardar a escolha…';
     try {
       const result = await request(endpoint, { method: 'POST', body: JSON.stringify(body) }, 290000);
       if (version !== current) return;
       if (!result.ok) throw Error('selection_unconfirmed');
       outcome = resultText(result);
+      sync = result.sync;
     } catch (error) {
       if (version !== current) return;
       if (error.status === 401) { expire(); return; }
@@ -161,7 +167,7 @@
     if (version !== current) return;
     review = null; edit(''); submitting = false;
     $('stockPickResult').textContent = outcome;
-    await Promise.all([refresh(), refreshDashboard?.()]);
+    await Promise.all([refresh(), refreshDashboard?.(sync)]);
   }
   $('stockPickAll').addEventListener('click', () => {
     if (submitting || !review?.pending.length) return;

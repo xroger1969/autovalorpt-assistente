@@ -78,6 +78,16 @@
     }).finally(() => { if (current === version) { reading = null; button(); } });
     return reading;
   }
+  function follow(sync) {
+    if (!request || submitting) return;
+    if (!running && ['running', 'busy'].includes(sync.status)) {
+      followUntil = 0;
+      render({ status: 'running' });
+    }
+    // A status read started before the selection was saved cannot report its work.
+    if (reading) { version++; reading = null; }
+    return refresh();
+  }
   async function start() {
     if (!request || submitting || running || $('syncNow').disabled) return;
     const current = ++version;
@@ -107,5 +117,5 @@
     await refresh();
   }
   $('syncNow').addEventListener('click', start);
-  globalThis.AutoValorCatalogSync = { setSession, refresh, poll };
+  globalThis.AutoValorCatalogSync = { setSession, refresh, follow, poll };
 })();
