@@ -86,3 +86,14 @@ export function stockEditPayload(draft, revision) {
   if (typeof changes.description === 'string') changes.description = changes.description.replace(/\r\n/g, '\n').normalize('NFC').trim();
   return { action: 'save', id: draft.item.id, revision, changes };
 }
+
+// Quick actions change only availability; a withdrawal must remain possible
+// even when the problem being investigated is an invalid or missing gallery.
+export function availabilitySyncPayload(item, revision, action) {
+  if (!validStockId(item?.id) || !/^[a-f0-9]{64}$/.test(revision || '')) throw new Error('invalid_vehicle_or_revision');
+  if (action === 'withdraw' && item.effective?.availability === 'available')
+    return { action: 'save', id: item.id, revision, changes: { availability: 'hidden' } };
+  if (action === 'restore' && item.effective?.availability === 'hidden')
+    return { action: 'save', id: item.id, revision, changes: { availability: null } };
+  throw new Error('invalid_availability_action');
+}
