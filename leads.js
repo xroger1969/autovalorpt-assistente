@@ -98,7 +98,8 @@
     const config = model.configuration || {};
     box.replaceChildren();
     const disabled = config.outboundEnabled === false;
-    const whatsappMissing = config.whatsapp && !config.whatsapp.configured;
+    // WhatsApp is optional: missing credentials are actionable only when enabled.
+    const whatsappMissing = config.whatsapp?.enabled === true && !config.whatsapp.configured;
     box.hidden = !disabled && !whatsappMissing;
     if (disabled) {
       box.appendChild(node('p', '', 'Ambiente de revisão: os avisos externos estão desativados. Os pedidos de teste ficam identificados separadamente.'));
