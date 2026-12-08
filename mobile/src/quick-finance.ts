@@ -66,3 +66,10 @@ export function fullSimulatorUrl(price: number, term: QuickTerm, year: number | 
   const catalogue = fields.map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join('');
   return `https://xroger1969.github.io/CREDICARROS/?tema=eletrigo&pvp=${cleanPrice}&entrada=0&prazo=${term}&tipo=used${cleanYear}&utm_source=autovalorpt-app${catalogue}`;
 }
+
+/** Let the marketplace resolve the current seller and financing destination. */
+export function financeListingUrl(id: unknown, term: number): string{
+  if(typeof id!=="string"||! /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(id))return "https://eletrigo.pt/anuncios";
+  const months=[60,72,84,120].includes(term)?term:84;
+  return "https://eletrigo.pt/?viatura="+encodeURIComponent(id)+"&prazo="+months+"#financiamento";
+}
