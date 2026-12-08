@@ -1,0 +1,17 @@
+appId: pt.autovalor.catalogo
+---
+# Executar com a sessão do portal terminada para ver as duas opções de registo.
+- launchApp
+- tapOn: "Anunciar"
+- extendedWaitUntil:
+    visible: "Anunciar viatura"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Anunciar como particular"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Registar o meu stand"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Entrar e gerir os meus anúncios"
+    direction: DOWN
