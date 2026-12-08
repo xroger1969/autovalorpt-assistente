@@ -28,7 +28,7 @@ import { useStockAlerts } from './src/useStockAlerts';
 import { alertTypes, type AlertType } from './src/stock-alerts';
 import { technicalSheet } from './src/technical';
 import guides from './assets/guias.json';
-import { financeListingUrl, type QuickTerm } from './src/quick-finance';
+import { listingContactUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
 import { PRICE_NOTE_FALLBACK } from './src/price-notes';
 import { useCataloguePriceNotes } from './src/useCataloguePriceNotes';
@@ -53,7 +53,7 @@ const TABS: { id: Tab | 'advertise'; label: string; icon: IconName; selectedIcon
 ];
 const TOOLS: { title: string; description: string; url: string; icon: IconName }[] = [
   { title: 'Avaliar o meu usado', description: 'Envia os dados da tua viatura para pedir uma avaliação.', url: BIO_LINKS.valuation, icon: 'car-sport-outline' },
-  { title: 'Simular crédito', description: 'Explora o valor, a entrada e o prazo de financiamento.', url: BIO_LINKS.credit, icon: 'calculator-outline' },
+  { title: 'Planeador de orçamento', description: 'Calcula um objetivo de poupança mensal para compra a pronto.', url: BIO_LINKS.credit, icon: 'calculator-outline' },
   { title: 'Simular carregamento', description: 'Compara custos de carregamento e de utilização de um elétrico.', url: BIO_LINKS.charging, icon: 'flash-outline' },
 ];
 const SORTS: { id: SortOrder; label: string }[] = [
@@ -441,8 +441,8 @@ function CatalogueApp() {
               <Text style={s.detailNote}>Fotografias da viatura. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
           </ScrollView>
-          <View style={s.modalFooter}><Button title="Pedir contacto / Financiamento" icon="chatbubbles-outline" onPress={() => void openFinancePortal(financeListingUrl(selected.id, months))} />
-            <Text style={s.whatsappHint}>Consulta o destinatário do pedido e as condições indicativas na ficha oficial. O envio é feito por ti.</Text></View>
+          <View style={s.modalFooter}><Button title="Contactar anunciante" icon="chatbubbles-outline" onPress={() => void openFinancePortal(listingContactUrl(selected.id))} />
+            <Text style={s.whatsappHint}>Consulta o contacto do anunciante na ficha oficial.</Text></View>
         </> : <EmptyState loading={catalogue.isLoading} title={catalogue.isLoading ? 'A consultar a viatura' : 'Viatura indisponível'}
           message={catalogue.isLoading ? 'Estamos a atualizar o catálogo.' : 'Esta viatura já não consta do stock disponível ou não foi possível confirmar os seus dados.'}
           action="Voltar ao catálogo" onAction={closeVehicle} />}
