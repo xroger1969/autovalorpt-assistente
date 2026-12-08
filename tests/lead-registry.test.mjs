@@ -164,3 +164,62 @@ test('um cursor após entradas removidas reinicia a volta e a recuperação é i
   await separate.releaseRecoveryScan(independent);
   await repo.releaseRecoveryScan(next);
 });
+
+test('alterar estados usa ETag forte mesmo quando a leitura devolve um validador fraco', async () => {
+  const memory = memoryBlob();
+  const repository = createLeadRepository({ storage: memory.storage, namespace: 'test' });
+  const lead = await repository.saveSubmission({ requestId: randomUUID(), lead: validLead() });
+  const originalGet = memory.storage.get;
+  memory.storage.get = async (path, options) => {
+    const result = await originalGet(path, options);
+    if (result && path.includes('/records/')) {
+      result.blob.etag = 'W/' + result.blob.etag;
+    }
+    return result;
+  };
+  assert.equal((await repository.setStatus(lead.id, 'contacted')).status, 'contacted');
+  assert.equal((await repository.setStatus(lead.id, 'closed')).status, 'closed');
+  const saved = await repository.loadRecord(lead.id);
+  assert.equal(saved.status, 'closed');
+  assert.equal(saved.name, lead.name);
+  assert.equal(saved.fingerprint, lead.fingerprint);
+  assert.deepEqual(saved.photos, lead.photos);
+  const writes = memory.calls.filter(c => c.method === 'put' && c.path.includes('/records/') && c.options.allowOverwrite);
+  assert.equal(writes.length, 2);
+  assert.ok(writes.every(c => c.options.ifMatch && !c.options.ifMatch.startsWith('W/')));
+});
+
+test('alterar estado relê o pedido quando GET e HEAD pertencem a versões diferentes', async () => {
+  const memory = memoryBlob();
+  const repository = createLeadRepository({ storage: memory.storage, namespace: 'test' });
+  const lead = await repository.saveSubmission({ requestId: randomUUID(), lead: validLead() });
+  const originalHead = memory.storage.head;
+  let changed = false;
+  memory.storage.head = async (path, options) => {
+    if (!changed && path.includes('/records/')) {
+      changed = true;
+      const previous = memory.records.get(path);
+      await memory.storage.put(path, JSON.stringify({ ...JSON.parse(previous.text), observations: 'Atualização concorrente' }), {
+        access: 'private', allowOverwrite: true, ifMatch: previous.etag
+      });
+    }
+    return originalHead(path, options);
+  };
+  const saved = await repository.setStatus(lead.id, 'contacted');
+  assert.equal(saved.observations, 'Atualização concorrente');
+  assert.equal(saved.status, 'contacted');
+  assert.equal((await repository.loadRecord(lead.id)).observations, 'Atualização concorrente');
+});
+
+test('não altera um pedido quando não é possível confirmar a versão forte', async () => {
+  const memory = memoryBlob();
+  const repository = createLeadRepository({ storage: memory.storage, namespace: 'test' });
+  const lead = await repository.saveSubmission({ requestId: randomUUID(), lead: validLead() });
+  const originalHead = memory.storage.head;
+  memory.storage.head = async (path, options) => {
+    const metadata = await originalHead(path, options);
+    return { ...metadata, etag: 'W/' + metadata.etag };
+  };
+  await assert.rejects(repository.setStatus(lead.id, 'closed'), { code: 'blob_read_version_changed' });
+  assert.equal((await repository.loadRecord(lead.id)).status, 'new');
+});
