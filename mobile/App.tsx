@@ -28,7 +28,7 @@ import { useStockAlerts } from './src/useStockAlerts';
 import { alertTypes, type AlertType } from './src/stock-alerts';
 import { technicalSheet } from './src/technical';
 import guides from './assets/guias.json';
-import { fullSimulatorUrl, type QuickTerm } from './src/quick-finance';
+import { financeListingUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
 import { PRICE_NOTE_FALLBACK } from './src/price-notes';
 import { useCataloguePriceNotes } from './src/useCataloguePriceNotes';
@@ -65,6 +65,10 @@ const PRICES = [15000, 20000, 25000, 30000, 40000];
 async function openExternal(url: string) {
   try { await Linking.openURL(url); }
   catch { Alert.alert('Não foi possível abrir', 'Tenta novamente ou telefona para +351 965 637 736.'); }
+}
+async function openFinancePortal(url:string) {
+  try { await WebBrowser.openBrowserAsync(url); }
+  catch { Alert.alert('Não foi possível abrir', 'Tenta novamente na ficha do EletriGO.'); }
 }
 async function openAdvertiserPortal() {
   try { await WebBrowser.openBrowserAsync(ADVERTISE_URL); }
@@ -321,6 +325,7 @@ function CatalogueApp() {
         <Text style={s.lead}>As ferramentas da AutoValorPT para preparares a tua próxima escolha.</Text>
         <ExternalLink title="Gerir o meu stock" description="Área de gestão: editar viaturas com o teu acesso privado."
           icon="create-outline" onPress={() => void openExternal(stockManagementUrl())} />
+        <Button title="Ver todos os anúncios EletriGO" icon="car-outline" variant="secondary" onPress={() => void openFinancePortal('https://eletrigo.pt/anuncios')} />
         <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
         <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
         {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
@@ -427,7 +432,7 @@ function CatalogueApp() {
                 <Text accessibilityRole="header" style={s.sectionTitle}>Descrição</Text>
                 <Text selectable style={s.descriptionText}>{selected.description}</Text>
               </View> : null}
-              <QuickFinance key={selected.id} vehicle={selected} hasPriceNote={Boolean(selectedPriceNote)} months={months} onChangeTerm={setMonths} onOpenFull={url => void openExternal(url)} />
+              <QuickFinance key={selected.id} vehicle={selected} hasPriceNote={Boolean(selectedPriceNote)} months={months} onChangeTerm={setMonths} onOpenFull={url => void openFinancePortal(url)} />
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
                 <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
@@ -436,8 +441,8 @@ function CatalogueApp() {
               <Text style={s.detailNote}>Fotografias da viatura. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
           </ScrollView>
-          <View style={s.modalFooter}><Button title="Pedir contacto / Financiamento" icon="chatbubbles-outline" onPress={() => void openExternal(fullSimulatorUrl(selected.price, months, selected.year, selected) + '#contactOpen')} />
-            <Text style={s.whatsappHint}>A viatura e o prazo seguem para o pedido. Os anexos são opcionais.</Text></View>
+          <View style={s.modalFooter}><Button title="Pedir contacto / Financiamento" icon="chatbubbles-outline" onPress={() => void openFinancePortal(financeListingUrl(selected.id, months))} />
+            <Text style={s.whatsappHint}>Consulta o destinatário do pedido e as condições indicativas na ficha oficial. O envio é feito por ti.</Text></View>
         </> : <EmptyState loading={catalogue.isLoading} title={catalogue.isLoading ? 'A consultar a viatura' : 'Viatura indisponível'}
           message={catalogue.isLoading ? 'Estamos a atualizar o catálogo.' : 'Esta viatura já não consta do stock disponível ou não foi possível confirmar os seus dados.'}
           action="Voltar ao catálogo" onAction={closeVehicle} />}

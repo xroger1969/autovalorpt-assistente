@@ -4,7 +4,7 @@ import type { Vehicle } from './catalogue';
 import { Button, colors, Icon } from './ui';
 import { PRICE_NOTE_FINANCE } from './price-notes';
 import {
-  eligibleTerm, fullSimulatorUrl, QUICK_TERMS, referenceAmount,
+  eligibleTerm, financeListingUrl, QUICK_TERMS, referenceAmount,
   type CreditLimits, type QuickTerm,
 } from './quick-finance';
 
@@ -205,7 +205,7 @@ export function QuickFinance({ vehicle, hasPriceNote, months, onChangeTerm, onOp
         style={s.termTouch}><Text style={[s.termValue, index === position && s.termActive]}>{value}</Text></Pressable>)}
     </View>
     {result.status === 'ready' && <Text style={s.disclaimer}>
-      Simulação indicativa, sujeita a análise, aprovação e condições finais.
+      Simulação meramente indicativa, sem compromisso nem garantia de aprovação. A prestação definitiva pode ser superior ou inferior e está sujeita às condições da entidade financeira habilitada.
     </Text>}
     {result.status === 'unsupported' && <Text style={s.disclaimer}>
       O prazo ou o montante sem entrada não são aceites nesta consulta. Confirma outras condições no simulador completo.
@@ -217,8 +217,8 @@ export function QuickFinance({ vehicle, hasPriceNote, months, onChangeTerm, onOp
     <View style={s.simulatorAction}>
       <Button title="Simular financiamento" icon="calculator-outline"
         variant="secondary"
-        onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year, vehicle))} />
-      <Text style={s.simulatorHint}>Abrir o simulador completo com o preço e o prazo selecionado.</Text>
+        onPress={() => onOpenFull(financeListingUrl(vehicle.id, months))} />
+      <Text style={s.simulatorHint}>Abrir a ficha oficial do EletriGO com o prazo selecionado, o simulador e o contacto de financiamento.</Text>
     </View>
   </View>;
 }

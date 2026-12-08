@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  eligibleTerm, fullSimulatorUrl, QUICK_TERMS, referenceAmount,
+  eligibleTerm, fullSimulatorUrl, financeListingUrl, QUICK_TERMS, referenceAmount,
   type CreditLimits,
 } from '../src/quick-finance.ts';
 
@@ -71,4 +71,13 @@ test('catalogue finance link identifies the selected vehicle without including p
   assert.equal(new URL(fullSimulatorUrl(12990, 84, 2020, {...vehicle, mileage: 0})).searchParams.get('km'), '0');
   assert.equal(new URL(fullSimulatorUrl(12990, 84, 2020, {...vehicle, mileage: null})).searchParams.has('km'), false);
   assert.equal(new URL(fullSimulatorUrl(5000, 60, null)).searchParams.has('viatura_ref'), false);
+});
+
+test('finance contact uses official listing and never accepts a destination from the client',()=>{
+  assert.equal(financeListingUrl("ID8Q1pLS",84),"https://eletrigo.pt/?viatura=ID8Q1pLS&prazo=84#financiamento");
+  assert.equal(financeListingUrl("ID8Q1pLS",12),"https://eletrigo.pt/?viatura=ID8Q1pLS&prazo=84#financiamento");
+  assert.equal(financeListingUrl("SAMc5dce7d596a54538ae5659f545a6c684",120),"https://eletrigo.pt/?viatura=SAMc5dce7d596a54538ae5659f545a6c684&prazo=120#financiamento");
+  assert.equal(financeListingUrl("aabbccdd-1111-2222-3333-aabbccddeeff",60),"https://eletrigo.pt/?viatura=aabbccdd-1111-2222-3333-aabbccddeeff&prazo=60#financiamento");
+  assert.equal(financeListingUrl("https://example.invalid",84),"https://eletrigo.pt/anuncios");
+  assert.equal(financeListingUrl("ID8Q1pLS&phone=1",84),"https://eletrigo.pt/anuncios");
 });
