@@ -1069,3 +1069,44 @@ test('a verified recovered Story replaces the old timeout in the live dashboard 
   await app.get('refreshButton').handlers.click();
   assert.match(app.get('instagramBrief').textContent, /tempo esgotado/);
 });
+
+test('uma falha temporária de leitura do stock é recuperada sem avisos nem novos envios', async () => {
+  let reads = 0;
+  const app = await dashboard({ fetch: endpoint => {
+    if (endpoint.includes('integration=catalogue-app') && endpoint.includes('view=summary') && ++reads === 1)
+      return response({ ok: false, error: 'catalogue_unavailable' }, 503);
+    return null;
+  } });
+  assert.equal(reads, 2);
+  assert.equal(app.get('dashboardStatus').textContent, '');
+  assert.match(app.get('checkStatus').textContent, /36 viaturas/);
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+});
+
+test('uma falha persistente identifica o serviço e limita a repetição a uma leitura', async () => {
+  let reads = 0;
+  const app = await dashboard({ fetch: endpoint => {
+    if (endpoint.includes('integration=catalogue-app') && endpoint.includes('view=summary')) {
+      reads++;
+      return response({ ok: false, error: 'catalogue_unavailable' }, 503);
+    }
+    return null;
+  } });
+  assert.equal(reads, 2);
+  assert.match(app.get('dashboardStatus').textContent, /stock do catálogo/);
+  assert.match(app.get('checkStatus').textContent, /Stock das três origens por consultar/);
+  assert.equal(app.get('appSyncBadge').className, 'badge good');
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+});
+
+test('Story à espera da decisão manual é um estado normal, sem publicação automática', async () => {
+  const app = await dashboard({ fetch: endpoint => {
+    if (endpoint.includes('integration=instagram-sync&action=status')) return response({ configuration: { enabled: true }, lastResult: { status: 'published', at: startedAt } });
+    if (endpoint.includes('stories-status')) return response({ configuration: { enabled: true }, lastResult: { status: 'reset', at: startedAt } });
+    return null;
+  } });
+  assert.equal(app.get('instagramBrief').textContent, 'Foto publicada · Story a aguardar escolha manual');
+  assert.equal(app.get('instagramBrief').className, 'badge good');
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Story a aguardar escolha manual/);
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+});

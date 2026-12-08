@@ -235,7 +235,8 @@
     if (data.active) return data.active.phase === 'unknown'
       ? { text: 'por confirmar no Instagram', tone: 'error' } : { text: 'em curso', tone: 'pending' };
     const result = data.lastResult;
-    if (result?.status === 'reset') return { text: 'a aguardar escolha manual', tone: 'pending' };
+    // An intentional reset awaits the owner's choice, not a failed publication.
+    if (result?.status === 'reset') return { text: 'a aguardar escolha manual', tone: 'good' };
     if (storyVideoRecovered(data)) return { text: 'com vídeo pronto (publicação manual)', tone: 'good' };
     if (videoTimedOut(result)) return { text: 'por criar: tempo esgotado', tone: 'error' };
     if (result?.status === 'failed') return { text: 'com falha na última tentativa', tone: 'error' };
@@ -670,12 +671,34 @@
     $('cycleDay').max = today(); if (followingToday) $('cycleDay').value = today();
     const day = $('cycleDay').value; if (!validDay(day)) return;
     setBusy(true); lastDashboardRead = Date.now(); const version = generation; text('dashboardStatus', 'A consultar os registos…');
-    const results = await Promise.allSettled([api(url('morning-flow', 'status', day)), api(url('meta-catalog', 'status')), api(url('instagram-sync', 'status')), api(url('instagram-sync', 'stories-status')), api(url('whatsapp-status', 'status')), api(url('editorial', 'status')),
-      api('/api/stock?integration=catalogue-app&version=2&view=summary').then(data => {
+    // Dashboard status endpoints are read-only. Recheck only transient failures
+    // once, without restarting stock synchronisation or publishing any content.
+    const sections = [
+      ['rotina das 08h00', () => api(url('morning-flow', 'status', day))],
+      ['catálogo WhatsApp', () => api(url('meta-catalog', 'status'))],
+      ['fotografias do Instagram', () => api(url('instagram-sync', 'status'))],
+      ['Stories do Instagram', () => api(url('instagram-sync', 'stories-status'))],
+      ['Estado WhatsApp', () => api(url('whatsapp-status', 'status'))],
+      ['publicações criativas', () => api(url('editorial', 'status'))],
+      ['stock do catálogo', () => api('/api/stock?integration=catalogue-app&version=2&view=summary').then(data => {
         if (data.ok !== true || [data.total, data.electric, data.hybrid].some(n => !Number.isSafeInteger(n) || n < 0) ||
             data.electric + data.hybrid !== data.total) throw new Error('stock_unavailable');
         return data;
-      }), api(url('channel-sync', 'status'))]);
+      })],
+      ['sincronização do site e da app', () => api(url('channel-sync', 'status'))]
+    ];
+    const results = await Promise.allSettled(sections.map(([, read]) => read()));
+    if (version !== generation) return;
+    if (!results.some(result => result.status === 'rejected' && result.reason?.status === 401)) {
+      const retryable = result => result.status === 'rejected' &&
+        (!result.reason?.status || result.reason.status >= 500) &&
+        !['story_state_invalid', 'story_provider_binding_changed'].includes(result.reason?.code);
+      await Promise.all(results.map(async (result, index) => {
+        if (retryable(result)) {
+          [results[index]] = await Promise.allSettled([sections[index][1]()]);
+        }
+      }));
+    }
     if (version !== generation) return;
     if (results.some(r => r.status === 'rejected' && r.reason.status === 401)) { sessionView(false, 'A sessão terminou. Volte a entrar para consultar os resultados.'); return; }
     const value = index => results[index].status === 'fulfilled' ? results[index].value : null;
@@ -689,14 +712,14 @@
       cycle: currentCycle?.day === currentDay ? currentCycle.value : null,
       cycleError: currentCycle?.day !== currentDay || currentCycle.error });
     text('readAt', 'Consulta de ' + date(new Date().toISOString()) + '.');
-    text('dashboardStatus', results.some(r => r.status === 'rejected') ? 'Alguns registos não puderam ser consultados. Os resultados indisponíveis estão identificados abaixo.' : '');
+    const unavailable = sections.filter((_, index) => error(index)).map(([name]) => name);
+    text('dashboardStatus', unavailable.length ? 'Alguns registos não puderam ser consultados: ' + unavailable.join('; ') + '. Usa Atualizar para voltar a consultar.' : '');
     if (!viewedCycle || viewedCycle.day !== day || viewedCycle.current?.startedAt !== value(0)?.startedAt) {
       historyVersion++; lastSearch = null; text('latestCycle', '');
     }
     viewedCycle = { day, current: value(0) };
     void loadHistory();
-    const sections = ['rotina das 08h00', 'catálogo WhatsApp', 'fotografias do Instagram', 'Stories do Instagram', 'Estado WhatsApp', 'publicações criativas', 'stock do catálogo', 'sincronização do site e da app'];
-    return sections.filter((_, index) => error(index));
+    return unavailable;
   }
   function refreshAll() { return Promise.all([refreshManual(), refresh(), globalThis.AutoValorStockSelection.refresh(), globalThis.AutoValorCatalogSync.refresh()]); }
   $('runNow').addEventListener('click', submitManual);
