@@ -20,6 +20,7 @@ import { useSavedSearches } from './src/useSavedSearches';
 import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { ADVERTISE_URL, BIO_LINKS } from './src/links';
+import { PORTAL_URLS, portalCatalogueUrl, portalListingUrl, portalNoticeUrl } from './src/portal';
 import {
   formatMileage, formatPrice, vehicleFuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, stockManagementUrl, WHATSAPP_NUMBER, listingContactUrl, sellerLabel, findVehicle, isFavorite,
@@ -59,9 +60,14 @@ const FINANCE_ENABLED = false;
 const TOOLS: { title: string; description: string; url: string; icon: IconName }[] = [
   { title: 'Avaliar o meu usado', description: 'Envia os dados da tua viatura para pedir uma avaliação.', url: BIO_LINKS.valuation, icon: 'car-sport-outline' },
   ...(FINANCE_ENABLED ? [{ title: 'Simular crédito', description: 'Explora o valor, a entrada e o prazo de financiamento.', url: BIO_LINKS.credit, icon: 'calculator-outline' as const }] : []),
-  { title: 'Simular carregamento', description: 'Compara custos de carregamento e de utilização de um elétrico.', url: BIO_LINKS.charging, icon: 'flash-outline' },
+  { title: 'Elétrico ou combustão?', description: 'Compara o custo mensal da eletricidade, gasolina ou gasóleo.', url: BIO_LINKS.charging, icon: 'flash-outline' },
+  { title: 'Simular carregamento', description: 'Calcula o custo de uma sessão com os preços do teu tarifário.', url: PORTAL_URLS.charging, icon: 'battery-charging-outline' },
+  { title: 'SalesFriend · App Store', description: 'Gestão de stock, reservas e equipas de stands no iPhone.', url: PORTAL_URLS.salesFriend, icon: 'car-sport-outline' },
 ];
 const SORTS: { id: SortOrder; label: string }[] = [
+  { id: 'portal', label: 'Elétricos primeiro · ordem do portal' },
+  { id: 'range-desc', label: 'Maior autonomia WLTP' },
+  { id: 'battery-desc', label: 'Maior bateria' },
   { id: 'price-asc', label: 'Preço: menor primeiro' }, { id: 'price-desc', label: 'Preço: maior primeiro' },
   { id: 'year-desc', label: 'Mais recentes' }, { id: 'mileage-asc', label: 'Menos quilómetros' },
 ];
@@ -121,7 +127,7 @@ function CatalogueApp() {
   const [fuel, setFuel] = useState<CatalogueFuelFilter>('all');
   const [brand, setBrand] = useState('all');
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
-  const [sort, setSort] = useState<SortOrder>('price-asc');
+  const [sort, setSort] = useState<SortOrder>('portal');
   const [filtersVisible, setFiltersVisible] = useState(false);
   const [savedVisible, setSavedVisible] = useState(false);
   const [chatVisible, setChatVisible] = useState(false);
@@ -193,7 +199,7 @@ function CatalogueApp() {
   const catalogueHeader = (<View style={[s.catalogueHeader, { maxWidth: 1180 }]}>
           <View style={s.headingRow}><View style={s.flex}><View style={s.heroKicker}><View style={s.orangeRule} /><Text style={s.heroEyebrow}>{tab === 'favorites' ? 'A TUA SELEÇÃO' : 'ESCOLHE COM CONFIANÇA'}</Text></View>
             <Text accessibilityRole="header" style={s.heroTitle}>{tab === 'favorites' ? 'Os teus favoritos' : <>O teu próximo <Text style={s.heroAccent}>automóvel</Text></>}</Text>
-            {tab === 'stock' && <Text style={s.heroLead}>Pesquisa, compara e escolhe com confiança.</Text>}</View>
+            {tab === 'stock' && <Text style={s.heroLead}>O teu próximo carro começa aqui.</Text>}</View>
             <View style={s.countBadge}><Text style={s.countText}>{tab === 'favorites' ? favorites.length : items.length}</Text></View></View>
           <View style={s.searchRow}>
             <View style={s.searchBox}><Icon name="search-outline" size={20} color={colors.muted} />
@@ -228,9 +234,9 @@ function CatalogueApp() {
             <Pressable onPress={() => void catalogue.refresh()} accessibilityRole="button" accessibilityLabel="Atualizar stock" style={s.refreshButton}>
               <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing ? 'A atualizar…' : 'Consulta: '+dateLabel(catalogue.lastChecked)}</Text>
             </Pressable></View>
-          {tab === 'stock' && <Pressable onPress={() => changeTab('contact')} accessibilityRole="button"
-            accessibilityLabel="Abrir simuladores e avaliação do usado" style={({ pressed }) => [s.toolsShortcut, pressed && { opacity: 0.7 }]}>
-            <Icon name="calculator-outline" size={20} color={colors.teal} /><Text style={s.toolsShortcutText}>Simuladores e avaliação do usado</Text>
+          {tab === 'stock' && <Pressable onPress={() => void openFinancePortal(PORTAL_URLS.tools)} accessibilityRole="button"
+            accessibilityLabel="Abrir ferramentas e simulações do EletriGO" style={({ pressed }) => [s.toolsShortcut, pressed && { opacity: 0.7 }]}>
+            <Icon name="calculator-outline" size={20} color={colors.teal} /><Text style={s.toolsShortcutText}>Ferramentas e simulações</Text>
             <Icon name="chevron-forward" size={18} color={colors.teal} />
           </Pressable>}
         </View>);
@@ -344,11 +350,16 @@ function CatalogueApp() {
         <ExternalLink title="Gerir o meu stock" description="Área de gestão do anunciante, na mesma conta EletriGO."
           icon="create-outline" onPress={() => void openFinancePortal('https://eletrigo.pt/conta')} />
         <ExternalLink title="Gestão AutoValorPT" description="Área privada de stock sincronizado para a administração." icon="create-outline" onPress={() => void openExternal(stockManagementUrl())} />
-        <Button title="Ver todos os anúncios EletriGO" icon="car-outline" variant="secondary" onPress={() => void openFinancePortal('https://eletrigo.pt/anuncios')} />
-        <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
+        <Button title="Abrir o portal EletriGO completo" icon="open-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.home)} />
+        <Button title="Ver todos os anúncios EletriGO" icon="car-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.catalogue)} />
+        <Button title="Para stands" icon="car-sport-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.stands)} />
+        <Button title="Ferramentas e simulações do portal" icon="calculator-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.tools)} />
+        <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.news)} />
+        <Button title="Guias de compra" icon="book-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.guides)} />
+        <Button title="Guias disponíveis neste dispositivo" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
         <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
         {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
-          icon={tool.icon} onPress={() => void openExternal(tool.url)} />)}
+          icon={tool.icon} onPress={() => void (tool.url===PORTAL_URLS.salesFriend?openExternal(tool.url):openFinancePortal(tool.url))} />)}
         <Text style={s.externalHint}>Os simuladores e a avaliação abrem no navegador e precisam de Internet.</Text>
         <Button title="Pesquisas guardadas" icon="bookmark-outline" variant="secondary" onPress={() => setSavedVisible(true)} />
         <Text accessibilityRole="header" style={s.sectionTitle}>Fala connosco</Text>
@@ -365,7 +376,9 @@ function CatalogueApp() {
         <View style={s.infoCard}><Icon name="sync-outline" size={26} color={colors.green} /><View style={s.flex}>
           <Text style={s.infoTitle}>Stock atualizado</Text><Text style={s.infoCopy}>A app consulta o stock ao abrir e enquanto a utilizas. Última consulta: {dateLabel(catalogue.lastChecked)}. Data da origem: {dateLabel(catalogue.snapshot?.sourceUpdatedAt)}.</Text></View></View>
         <Button title="Pedir apagamento da conta" icon="trash-outline" variant="secondary" onPress={() => void openFinancePortal('https://eletrigo.pt/apagar-conta')} />
-        <Button title="Privacidade" icon="lock-closed-outline" variant="secondary" onPress={() => void openExternal('https://eletrigo.pt/privacidade')} />
+        <Button title="Privacidade" icon="lock-closed-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.privacy)} />
+        <Button title="Condições de utilização" icon="document-text-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.terms)} />
+        <Button title="Notificar conteúdo ilícito" icon="flag-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.notice)} />
         <Button title="Ajuda e suporte" icon="help-circle-outline" variant="secondary" onPress={() => void openExternal(`${ORIGIN}/app/apoio.html`)} />
         <Text style={s.listFooter}>EletriGO · by AutoValorPT · Versão {APP_VERSION}{`\n`}Preços e disponibilidade sujeitos a confirmação.</Text>
       </ScrollView>}
@@ -423,6 +436,8 @@ function CatalogueApp() {
               <Text style={s.sortLabel}>{value.label}</Text><Icon name={sort === value.id ? 'radio-button-on' : 'radio-button-off'} color={sort === value.id ? colors.navy : colors.muted} />
             </Pressable>)}</View>
           <Button title="Limpar filtros" variant="secondary" onPress={resetFilters} />
+          <Text style={s.infoCopy}>Para aplicar todos os filtros do site (modelo, intervalo de preço e ano, quilómetros, localidade, anunciante, bateria e autonomia), abre a pesquisa oficial com os critérios atuais.</Text>
+          <Button title="Pesquisa avançada do EletriGO" icon="options-outline" variant="secondary" onPress={() => void openFinancePortal(portalCatalogueUrl(currentSearch))} />
         </ScrollView>
         <View style={s.modalFooter}><Button title={`Mostrar ${filtered.length} ${filtered.length === 1 ? 'viatura' : 'viaturas'}`} onPress={() => setFiltersVisible(false)} /></View>
       </SafeAreaView></SafeAreaProvider>
@@ -451,6 +466,7 @@ function CatalogueApp() {
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
                 <Spec icon="battery-charging-outline" label="Bateria" value={selected.batteryKwh!=null?selected.batteryKwh+' kWh':'Não indicada'} />
                 <Spec icon="speedometer-outline" label="Autonomia WLTP" value={selected.rangeKm!=null?selected.rangeKm+' km':'Não indicada'} />
+                {!!selected.location && <Spec icon="location-outline" label="Localidade" value={selected.location} />}
               </View>
               {selected.description ? <View style={s.descriptionBlock}>
                 <Text accessibilityRole="header" style={s.sectionTitle}>Descrição</Text>
@@ -462,7 +478,9 @@ function CatalogueApp() {
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
               <Button title={selected.whatsapp&&!catalogue.isStale&&!catalogue.error?'WhatsApp do anunciante':'Consultar contacto do anunciante'} icon="chatbubbles-outline" variant="secondary" onPress={() => void openExternal(listingContactUrl(selected,!catalogue.isStale&&!catalogue.error))} />
               {!!selected.phone&&!catalogue.isStale&&!catalogue.error&&<Button title="Telefonar ao anunciante" icon="call-outline" variant="secondary" onPress={() => void openExternal('tel:'+selected.phone)} />}
-              <Button title="Ver anúncio no EletriGO" icon="open-outline" variant="secondary" onPress={() => void openExternal(selected.url)} />
+              <Button title="Ver anúncio no EletriGO" icon="open-outline" variant="secondary" onPress={() => void openFinancePortal(portalListingUrl(selected.id))} />
+              <Button title="Comunicar problema com o anúncio" icon="flag-outline" variant="secondary" onPress={() => Alert.alert('Comunicar um problema','Abre a ficha oficial e escolhe «Comunicar um problema com o anúncio». A denúncia é dirigida à equipa EletriGO, não ao vendedor.',[{text:'Cancelar',style:'cancel'},{text:'Abrir ficha',onPress:()=>void openFinancePortal(portalListingUrl(selected.id))}])} />
+              <Button title="Notificar conteúdo ilícito" variant="secondary" onPress={() => void openFinancePortal(portalNoticeUrl(selected.id))} />
               <Button title="Comunicar problema com este anúncio" icon="flag-outline" variant="secondary" onPress={() => void openFinancePortal(vehicleShareUrl(selected))} />
               <Text style={s.detailNote}>Fotografias da viatura. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
