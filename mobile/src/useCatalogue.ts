@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { CATALOGUE_ENDPOINT, isSnapshotStale, normalizeInventory, reconcileCatalogueSnapshot, type Snapshot } from './catalogue';
+import { ELETRIGO_ENDPOINT, isSnapshotStale, normalizeInventory, reconcileCatalogueSnapshot, type Snapshot } from './catalogue';
 import { readCachedCatalogue, saveCachedCatalogue } from './storage';
 
 const REFRESH_INTERVAL_MS = 60_000;
@@ -56,13 +56,13 @@ export function useCatalogue(): CatalogueState {
 
     const promise = Promise.resolve().then(async () => {
       try {
-        const response = await fetch(CATALOGUE_ENDPOINT, {
+        const response = await fetch(ELETRIGO_ENDPOINT, {
           method: 'GET', credentials: 'omit', signal: controller.signal,
           headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
         });
         if (!response.ok) throw new PublicCatalogueError('O catálogo está temporariamente indisponível. Tente atualizar dentro de instantes.');
         let next: Snapshot;
-        try { next = normalizeInventory(await response.json()); }
+        try { next = normalizeInventory(await response.json()); if(next.schema!=='eletrigo-marketplace-v1')throw Error('wrong catalogue'); }
         catch { throw new PublicCatalogueError('Não foi possível confirmar os dados do catálogo. Tente atualizar novamente.'); }
         if (!mounted.current || requestSequence !== sequence.current) return;
         const checkedAt = new Date().toISOString();

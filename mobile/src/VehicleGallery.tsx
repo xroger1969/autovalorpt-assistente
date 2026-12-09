@@ -19,6 +19,7 @@ export function VehicleGallery({ vehicle }: { vehicle: Vehicle }) {
   // return to the first photo instead of retaining an out-of-range page number.
   const index = Math.max(0, vehicle.images.indexOf(selectedUri));
   const select = (next: number) => setSelectedUri(vehicle.images[next]);
+  if(!vehicle.images.length)return <VehicleImage uri="" title={vehicle.title} />;
   return <View>
     <PhotoPager images={vehicle.images} title={vehicle.title} index={index}
       onSelect={select} onOpen={() => setViewerVisible(true)} />

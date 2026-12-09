@@ -24,13 +24,15 @@ const reviewed: Record<string, Specification> = {
     values: { battery: '54 kWh (nominal)', motor: '115 kW · 156 cv',
       time: 'Cerca de 30 min de 20 a 80%, num posto DC de 100 kW (referência da marca)' } },
 };
-export function technicalSheet(vehicle: Pick<Vehicle, 'id' | 'brand' | 'title' | 'year'>) {
+export function technicalSheet(vehicle: Pick<Vehicle, 'id' | 'brand' | 'title' | 'year' | 'seller' | 'batteryKwh' | 'rangeKm'>) {
   const candidate = reviewed[vehicle.id];
   const spec = candidate && candidate.title === vehicle.title && candidate.brand === vehicle.brand && candidate.year === vehicle.year ? candidate : null;
+  const values={...spec?.values};
+  if(vehicle.seller){values.battery=vehicle.batteryKwh!=null?vehicle.batteryKwh+' kWh (anunciada)':'Por confirmar';values.range=vehicle.rangeKm!=null?vehicle.rangeKm+' km':'Por confirmar';}
   return {
     source: spec?.source ?? null,
     rows: (Object.keys(technicalLabels) as (keyof typeof technicalLabels)[]).map(key => ({
-      key, label: technicalLabels[key], value: spec?.values[key] ?? 'Por confirmar',
+      key, label: technicalLabels[key], value: values[key] ?? 'Por confirmar',
     })),
   };
 }

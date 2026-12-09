@@ -5,8 +5,9 @@ import {
   type Snapshot,
 } from './catalogue';
 
-const SNAPSHOT_KEY = 'autovalor.native.catalogue.snapshot.v3';
-const LEGACY_SNAPSHOT_KEYS = ['autovalor.native.catalogue.snapshot.v2', 'autovalor.native.catalogue.snapshot.v1'];
+const SNAPSHOT_KEY = 'eletrigo.native.marketplace.snapshot.v1';
+// Legacy dealer-only catalogues must never masquerade as the full moderated marketplace.
+const LEGACY_SNAPSHOT_KEYS: string[] = [];
 const PREFERENCES_KEY = 'autovalor.native.catalogue.preferences.v1';
 const MAX_CACHE_BYTES = 4 * 1024 * 1024;
 
@@ -37,9 +38,10 @@ export async function readCachedCatalogue(): Promise<CachedCatalogue | null> {
       if (record.version !== 1 || !record.snapshot || typeof record.snapshot !== 'object' || Array.isArray(record.snapshot)) continue;
       const saved = record.snapshot as Record<string, unknown>;
       const snapshot = normalizeInventory({
-        ok: true, updatedAt: saved.updatedAt, revision: saved.revision,
+        ok: true, schema:saved.schema, sourceUpdatedAt:saved.sourceUpdatedAt, updatedAt: saved.updatedAt, revision: saved.revision,
         total: Array.isArray(saved.items) ? saved.items.length : -1, items: saved.items,
       });
+      if(snapshot.schema!=='eletrigo-marketplace-v1')continue;
       return { snapshot, lastChecked: normalizeTimestamp(record.lastChecked) };
     } catch { /* Try the previous app version's saved catalogue. */ }
   }
@@ -50,6 +52,7 @@ export function saveCachedCatalogue(snapshot: Snapshot, lastChecked: string): Pr
   let value: string;
   try {
     const clean = normalizeInventory({ ok: true, total: snapshot.items.length, ...snapshot });
+    if(clean.schema!=='eletrigo-marketplace-v1')return Promise.resolve(false);
     value = JSON.stringify({ version: 1, snapshot: clean, lastChecked: normalizeTimestamp(lastChecked) });
     if (value.length > MAX_CACHE_BYTES) return Promise.resolve(false);
   } catch {
@@ -106,7 +109,7 @@ export interface CataloguePreferences {
   comparisonIds: string[];
   isReady: boolean;
   storageError: string | null;
-  toggleFavorite: (id: string) => void;
+  toggleFavorite: (id: string, aliases?:readonly string[]) => void;
   /** Returns false if hydration is pending, the ID is invalid, or three are already selected. */
   toggleComparison: (id: string) => boolean;
   clearComparison: () => void;
@@ -147,11 +150,12 @@ export function usePreferences(): CataloguePreferences {
     });
   }, []);
 
-  const toggleFavorite = useCallback((id: string) => {
+  const toggleFavorite = useCallback((id: string,aliases:readonly string[]=[]) => {
     if (!ready.current || !cleanVehicleIds([id]).length) return;
     const previous = state.current;
-    const favorites = previous.favorites.includes(id)
-      ? previous.favorites.filter(value => value !== id)
+    const refs=new Set([id,...aliases]);
+    const favorites = previous.favorites.some(value=>refs.has(value))
+      ? previous.favorites.filter(value => !refs.has(value))
       : cleanVehicleIds([...previous.favorites, id]);
     update({ ...previous, favorites });
   }, [update]);

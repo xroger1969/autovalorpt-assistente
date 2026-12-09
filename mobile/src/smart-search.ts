@@ -83,6 +83,7 @@ export function smartCriteriaLabel(criteria: SmartCriteria, priceLabel: (value: 
 }
 
 export function technicalRequestUrl(vehicle: Vehicle, number: string): string {
+  if(vehicle.seller){if(!vehicle.whatsapp)return vehicle.url;const recipient=new URL(vehicle.whatsapp).pathname.slice(1);if(!/^[1-9]\d{7,14}$/.test(recipient))return vehicle.url;number=recipient;}
   const category = fuelCategory(vehicle.fuel);
   const fields = category === 'electric'
     ? 'capacidade da bateria, autonomia WLTP, potência de carregamento e estado de saúde da bateria (SOH)'

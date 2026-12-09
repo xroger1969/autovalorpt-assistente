@@ -57,7 +57,7 @@ export function VehicleImage({ uri, title, style, contentFit = 'contain' }: {
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [uri]);
   return <View style={[s.imageFrame, style]}>
-    {failed ? <View style={s.imageFallback}><Icon name="image-outline" size={34} color={colors.muted} />
+    {failed || !uri ? <View style={s.imageFallback}><Icon name="image-outline" size={34} color={colors.muted} />
       <Text style={s.imageFallbackText}>Fotografia indisponível</Text>
       <Pressable onPress={event => { event.stopPropagation(); setFailed(false); }} accessibilityRole="button" style={s.imageRetry}>
         <Text style={s.imageRetryText}>Tentar novamente</Text>

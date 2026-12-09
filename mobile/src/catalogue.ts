@@ -1,6 +1,9 @@
 /** Public catalogue data only. This module cannot update stock or publish messages. */
 export const CATALOGUE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=3';
 const MANAGEMENT_ORIGIN = 'https://autovalorpt-assistente.vercel.app';
+export const ELETRIGO_ENDPOINT = 'https://eletrigo.pt/api/app-catalogo';
+const PORTAL_ORIGIN='https://eletrigo.pt';
+const MARKET_ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const WHATSAPP_NUMBER = '351965637736';
 export const MAX_COMPARISON_VEHICLES = 3;
 export const STOCK_STALE_AFTER_MS = 36 * 60 * 60 * 1000;
@@ -21,6 +24,15 @@ export interface Vehicle {
   price: number;
   fuel: string;
   description?: string;
+  seller?: 'own'|'stand'|'particular';
+  contactName?: string;
+  whatsapp?: string;
+  phone?: string;
+  location?: string;
+  batteryKwh?: number|null;
+  rangeKm?: number|null;
+  priceNote?: string|null;
+  aliases?: string[];
   image: string;
   images: string[];
   url: string;
@@ -30,6 +42,8 @@ export interface Snapshot {
   items: Vehicle[];
   updatedAt: string;
   revision: string;
+  schema?: 'eletrigo-marketplace-v1';
+  sourceUpdatedAt?: string|null;
 }
 
 export type FuelCategory = 'electric' | 'hybrid' | 'diesel' | 'petrol' | 'other';
@@ -81,14 +95,20 @@ export function normalizeTimestamp(value: unknown): string {
   return new Date(millis).toISOString();
 }
 
-export function isVehicleId(value: unknown): value is string {
+function isStockId(value: unknown): value is string {
   return typeof value === 'string' && (STANDVIRTUAL_ID.test(value) || SAMUCAR_ID.test(value));
 }
+export function isVehicleId(value: unknown): value is string {
+  return isStockId(value)||typeof value==='string'&&MARKET_ID.test(value);
+}
+export function findVehicle(items:readonly Vehicle[],id:string|null):Vehicle|undefined{return id?items.find(v=>v.id===id)||items.find(v=>v.aliases?.includes(id)):undefined;}
+export function isFavorite(item:Vehicle,ids:readonly string[]):boolean{return ids.includes(item.id)||Boolean(item.aliases?.some(id=>ids.includes(id)));}
+export function sellerLabel(item:Vehicle):string{return item.seller==='stand'?'Stand / empresa':item.seller==='particular'?'Particular':'AutoValorPT';}
 
 /** Opens the existing protected web editor; it never includes a credential. */
 export function stockManagementUrl(id: string | null = null): string {
   if (id === null) return `${MANAGEMENT_ORIGIN}/stock-editar.html`;
-  if (!isVehicleId(id)) throw new Error('Viatura inválida.');
+  if (!isStockId(id)) throw new Error('Viatura inválida.');
   return `${MANAGEMENT_ORIGIN}/stock-editar.html?id=${encodeURIComponent(id)}`;
 }
 
@@ -144,6 +164,7 @@ function normalizeImages(value: unknown, cover: string, id: string): string[] {
 
 /** Reject the complete response if a row, count or identifier is invalid. */
 export function normalizeInventory(payload: unknown): Snapshot {
+  if(isRecord(payload)&&payload.schema==='eletrigo-marketplace-v1')return normalizeMarketplaceInventory(payload);
   if (!isRecord(payload) || payload.ok !== true || typeof payload.revision !== 'string' ||
       !REVISION.test(payload.revision) || !Array.isArray(payload.items) ||
       typeof payload.total !== 'number' || !Number.isSafeInteger(payload.total) ||
@@ -154,7 +175,7 @@ export function normalizeInventory(payload: unknown): Snapshot {
   const ids = new Set<string>();
   const maximumYear = new Date().getUTCFullYear() + 1;
   const items: Vehicle[] = payload.items.map((item: unknown) => {
-    if (!isRecord(item) || !isVehicleId(item.id) || ids.has(item.id) ||
+    if (!isRecord(item) || !isStockId(item.id) || ids.has(item.id) ||
         typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price <= 0 || item.price > 9_999_999.99 ||
         !(item.year === null || typeof item.year === 'number' && Number.isSafeInteger(item.year) && item.year >= 1900 && item.year <= maximumYear) ||
         !(item.mileage === null || typeof item.mileage === 'number' && Number.isSafeInteger(item.mileage) && item.mileage >= 0 && item.mileage <= 3_000_000)) {
@@ -175,10 +196,72 @@ export function normalizeInventory(payload: unknown): Snapshot {
   return { updatedAt, revision: payload.revision, items: items.filter(isElectrifiedVehicle) };
 }
 
+
+function portalPhoto(value:unknown,id:string,seller:Vehicle['seller']):string{
+ if(typeof value!=='string'||value.length>4096||/[\s\\]/.test(value))throw invalidInventory();
+ const u=new URL(value);
+ if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)throw invalidInventory();
+ if(seller==='own'){
+  if(u.origin===PORTAL_ORIGIN&&u.pathname.startsWith('/media/viaturas/'+id+'/')&&/^[a-f0-9]{16}\.webp$/.test(u.pathname.slice(('/media/viaturas/'+id+'/').length))&&!u.search)return u.href;
+  if(u.origin===MANAGEMENT_ORIGIN&&u.pathname==='/api/stock'&&u.searchParams.size===3&&u.searchParams.get('integration')==='stock-edit-image'&&u.searchParams.get('id')===id&&/^[a-f0-9]{64}$/.test(u.searchParams.get('photo')||''))return u.href;
+ }else if(u.origin===PORTAL_ORIGIN&&u.pathname==='/api/fotos-anuncio'&&u.searchParams.size===2&&u.searchParams.get('anuncio')===id&&MARKET_ID.test(u.searchParams.get('foto')||''))return u.href;
+ throw invalidInventory();
+}
+const optionalNumber=(value:unknown,min:number,max:number,integer=false):number|null=>{
+ if(value===null)return null;
+ if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max||integer&&!Number.isSafeInteger(value))throw invalidInventory();
+ return value;
+};
+function safePortalUrl(value:unknown,id:string):string{
+ const url=PORTAL_ORIGIN+'/?'+new URLSearchParams({viatura:id});
+ if(value!==url)throw invalidInventory();return url;
+}
+function safeWhatsApp(value:unknown):string{
+ if(value==='')return '';
+ if(typeof value!=='string'||!/^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(value))throw invalidInventory();
+ return value;
+}
+export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
+ if(!isRecord(payload)||payload.schema!=='eletrigo-marketplace-v1'||payload.ok!==true||payload.partial||typeof payload.revision!=='string'||!REVISION.test(payload.revision)||
+ !Array.isArray(payload.items)||payload.total!==payload.items.length||payload.items.length>MAX_VEHICLES)throw invalidInventory();
+ const ids=new Set<string>(),allRefs=new Set<string>();
+ const items:Vehicle[]=payload.items.map((row:unknown)=>{
+  if(!isRecord(row)||!isVehicleId(row.id)||ids.has(row.id)||!['own','stand','particular'].includes(String(row.seller)))throw invalidInventory();
+  const id=row.id,seller=row.seller as NonNullable<Vehicle['seller']>;
+  if((seller!=='own')!==MARKET_ID.test(id))throw invalidInventory();
+  ids.add(id);
+  const fuel=text(row.fuel,100);if(!isElectrifiedVehicle({fuel}))throw invalidInventory();
+  const price=optionalNumber(row.price,.01,9999999.99);if(price===null)throw invalidInventory();
+  if(!Array.isArray(row.images)||row.images.length>MAX_VEHICLE_IMAGES)throw invalidInventory();
+  const images=[...new Set(row.images.map(p=>portalPhoto(p,id,seller)))];
+  if(row.image!==(images[0]||''))throw invalidInventory();
+  if(!Array.isArray(row.aliases)||row.aliases.length>10||row.aliases.some(a=>!isStockId(a)||a===id)||seller!=='own'&&row.aliases.length)throw invalidInventory();
+  const aliases=[...new Set(row.aliases as string[])];
+  if(typeof row.phone!=='string'||row.phone!==''&&!/^\+[1-9]\d{7,14}$/.test(row.phone))throw invalidInventory();
+  const description=vehicleDescription(row.description);
+  return {id,seller,title:text(row.title,500),brand:text(row.brand,100),year:optionalNumber(row.year,1886,2100,true),
+   mileage:optionalNumber(row.mileage,0,10000000,true),price,fuel,...(description!==undefined?{description}:{}),
+   images,image:images[0]||'',url:safePortalUrl(row.url,id),contactName:text(row.contactName,100,true),whatsapp:safeWhatsApp(row.whatsapp),phone:row.phone,
+   location:text(row.location,100,true),batteryKwh:optionalNumber(row.batteryKwh,.01,1000),rangeKm:optionalNumber(row.rangeKm,1,2000,true),
+   priceNote:row.priceNote===null?null:text(row.priceNote,280,true)||null,aliases};
+ });
+ for(const car of items)for(const id of [car.id,...car.aliases||[]]){if(allRefs.has(id))throw invalidInventory();allRefs.add(id);}
+ return {schema:'eletrigo-marketplace-v1',updatedAt:normalizeTimestamp(payload.updatedAt),sourceUpdatedAt:payload.sourceUpdatedAt===null?null:normalizeTimestamp(payload.sourceUpdatedAt),revision:payload.revision,items};
+}
+export function listingContactUrl(item:Vehicle,confirmed:boolean,technical=false):string{
+ if(item.seller){
+  if(!confirmed||!item.whatsapp)return vehicleShareUrl(item);
+  const message=(technical?'Olá, gostaria de confirmar os dados técnicos desta viatura: ':'Olá, tenho interesse nesta viatura: ')+item.title+' ('+formatPrice(item.price)+').\n'+vehicleShareUrl(item);
+  return safeWhatsApp(item.whatsapp)+'?text='+encodeURIComponent(message);
+ }
+ return whatsappUrl(item);
+}
+
 /** Reuse an unchanged validated snapshot without keeping an older client's partial cache. */
 export function reconcileCatalogueSnapshot(previous: Snapshot | null, next: Snapshot): Snapshot {
   if (!previous || previous.revision !== next.revision || previous.updatedAt !== next.updatedAt ||
       previous.items.length !== next.items.length) return next;
+  if(previous.schema||next.schema){return JSON.stringify(previous)===JSON.stringify(next)?previous:next;}
   // A pre-gallery app can have saved the current server revision while dropping
   // images. Compare the represented content as well as the server metadata so
   // the first successful refresh after an app upgrade restores every photograph.
@@ -223,7 +306,7 @@ export function filterVehicles(items: readonly Vehicle[], {
     if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
     if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
     if (limit !== null && Number.isFinite(limit) && item.price > limit) return false;
-    if (favoritesOnly && !favorites.has(item.id)) return false;
+    if (favoritesOnly && !favorites.has(item.id) && !item.aliases?.some(id=>favorites.has(id))) return false;
     const searchable = fold(`${item.title} ${item.brand} ${item.fuel} ${item.year ?? ''} ${item.id}`);
     return words.every(word => searchable.includes(word));
   });
@@ -273,7 +356,7 @@ export function formatMileage(value: unknown): string {
 
 /** The original advert is already public and opens without the native app. */
 export function vehicleShareUrl(item: Vehicle): string {
-  return publicUrl(item.url, 'advert', item.id);
+  return item.seller?safePortalUrl(item.url,item.id):publicUrl(item.url, 'advert', item.id);
 }
 
 export function vehicleShareMessage(item: Vehicle): string {
@@ -282,6 +365,7 @@ export function vehicleShareMessage(item: Vehicle): string {
 
 /** Only prepares a link. Linking.openURL and the final send remain user actions. */
 export function whatsappUrl(item: Vehicle | null = null): string {
+  if(item?.seller)return listingContactUrl(item,true);
   const message = item
     ? `Olá, tenho interesse nesta viatura: ${text(item.title, 500)} (${formatPrice(item.price)}). Pode dar-me mais informações?\n${vehicleShareUrl(item)}`
     : 'Olá, gostaria de saber mais sobre as viaturas da AutoValorPT.';

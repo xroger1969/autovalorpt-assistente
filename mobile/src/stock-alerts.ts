@@ -13,7 +13,7 @@ export type StockAlert = { key: string; id: string; kind: AlertType; title: stri
 export interface AlertState {
   version: 1;
   enabled: Record<AlertType, boolean>;
-  baseline: { revision: string; date: string; rows: StockRow[] } | null;
+  baseline: { revision: string; date: string; rows: StockRow[]; schema?:string } | null;
   events: StockAlert[];
 }
 const HISTORY_LIMIT = 60;
@@ -43,13 +43,13 @@ export function restoreAlerts(raw: string | null): AlertState {
 
 /** Only called for complete, fresh network snapshots after preferences have loaded. */
 export function observeStock(state: AlertState, stock: Snapshot, favorites: readonly string[], searches: readonly SavedSearch[]): AlertState {
-  const previous = state.baseline;
+  const previous = stock.schema&&state.baseline?.schema!==stock.schema?null:state.baseline;
   if (previous && (stock.updatedAt < previous.date ||
       stock.revision === previous.revision && stock.updatedAt === previous.date)) return state;
-  const baseline = { revision: stock.revision, date: stock.updatedAt, rows: stock.items.map(({ id, title, price }) => ({ id, title, price })) };
+  const baseline = { revision: stock.revision, date: stock.updatedAt, rows: stock.items.map(({ id, title, price }) => ({ id, title, price })),...(stock.schema?{schema:stock.schema}:{}) };
   if (!previous || previous.revision === stock.revision) return { ...state, baseline };
   const prior = new Map(previous.rows.map(r => [r.id, r]));
-  const available = new Set(stock.items.map(r => r.id));
+  const available = new Set(stock.items.flatMap(r => [r.id,...r.aliases||[]]));
   const saved = new Set(favorites);
   const events: StockAlert[] = [];
   const known = new Set(state.events.map(e => e.key));
@@ -58,13 +58,13 @@ export function observeStock(state: AlertState, stock: Snapshot, favorites: read
     if (state.enabled[kind] && !known.has(key)) events.push({ key, kind, id: row.id, title: row.title, detail, date: stock.updatedAt, unread: true });
   }
   if (state.enabled.arrival && searches.length) {
-    const entries = stock.items.filter(r => !prior.has(r.id));
+    const entries = stock.items.filter(r => !prior.has(r.id)&&!r.aliases?.some(id=>prior.has(id)));
     const matches = new Set(searches.flatMap(search => filterSmartVehicles(entries, search).map(r => r.id)));
     for (const row of entries) if (matches.has(row.id)) add('arrival', row, 'Nova entrada numa pesquisa guardada.');
   }
   for (const row of stock.items) {
-    const old = prior.get(row.id);
-    if (saved.has(row.id) && old && row.price < old.price) add('price', row, 'Baixou de ' + formatPrice(old.price) + ' para ' + formatPrice(row.price) + '.');
+    const old = prior.get(row.id)||row.aliases?.map(id=>prior.get(id)).find(Boolean);
+    if ((saved.has(row.id)||row.aliases?.some(id=>saved.has(id))) && old && row.price < old.price) add('price', row, 'Baixou de ' + formatPrice(old.price) + ' para ' + formatPrice(row.price) + '.');
   }
   for (const row of previous.rows) if (saved.has(row.id) && !available.has(row.id)) add('unavailable', row, 'Já não consta do catálogo atualizado.');
   return { ...state, baseline, events: [...events, ...state.events].slice(0, HISTORY_LIMIT) };
