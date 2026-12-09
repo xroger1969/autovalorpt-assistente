@@ -34,7 +34,7 @@ import guides from './assets/guias.json';
 import { financeListingUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
 import { PRICE_NOTE_FALLBACK } from './src/price-notes';
-import { useCataloguePriceNotes } from './src/useCataloguePriceNotes';
+// Price notes are delivered by the same validated marketplace catalogue.
 import { useAppStoreUpdate } from './src/useAppStoreUpdate';
 import { AppUpdateNotice } from './src/AppUpdateNotice';
 import { LiveChatSheet } from './src/LiveChatSheet';
@@ -99,7 +99,7 @@ export default function App() {
 
 function CatalogueApp() {
   const catalogue = useCatalogue();
-  const priceNotes = useCataloguePriceNotes(Boolean(catalogue.snapshot?.items.length), catalogue.lastChecked);
+  const priceNotes = useMemo(()=>new Map((catalogue.snapshot?.items??[]).map(v=>[v.id,v.priceNote??null])),[catalogue.snapshot]);
   const update = useAppStoreUpdate(!catalogue.isLoading, nativeApplicationVersion);
   const preferences = usePreferences();
   const savedSearches = useSavedSearches();
@@ -133,7 +133,7 @@ function CatalogueApp() {
   const contentWidth = Math.min(availableWidth, 1180);
   const cardWidth = (contentWidth - 40 - (columns - 1) * 16) / columns;
   const selected = findVehicle(items,selectedId);
-  const selectedPriceNote = selected ? selected.priceNote??priceNotes?.get(selected.id) : undefined;
+  const selectedPriceNote = selected ? priceNotes.get(selected.id) : undefined;
   useEffect(() => { setMonths(84); }, [selectedId]);
   const favorites = useMemo(() => items.filter(item => isFavorite(item,favoriteIds)), [items, favoriteIds]);
   const comparison = preferences.comparisonIds.map(id => findVehicle(items,id)).filter((item): item is Vehicle => Boolean(item));

@@ -49,7 +49,7 @@ export function sharedSearchUrl(query:string):string{
 }
 export function sharedSearchLabel(query:string):string{
  if(!validQuery(query))return 'Pesquisa guardada';
- return [...new URLSearchParams(query)].map(([k,v])=>({q:v,marca:v,motor:v==='electric'?'Elétricos':'Híbridos',precoAte:'Até '+v+' €',kmAte:'Até '+v+' km',anoDesde:'Desde '+v}[k]||k+': '+v)).join(' · ');
+ return [...new URLSearchParams(query)].map(([k,v])=>(({q:v,marca:v,motor:v==='electric'?'Elétricos':'Híbridos',precoAte:'Até '+v+' €',kmAte:'Até '+v+' km',anoDesde:'Desde '+v} as Record<string,string>)[k]||k+': '+v)).join(' · ');
 }
 export async function cloudRequest({mode='',token,body,request=fetch}: {mode?:''|'start'|'disconnect';token?:string;body?:object;request?:typeof fetch}={}):Promise<unknown>{
  if(!['','start','disconnect'].includes(mode)||token!==undefined&&!tokenPattern.test(token))throw Error('Ligação inválida.');

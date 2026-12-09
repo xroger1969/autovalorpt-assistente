@@ -24,7 +24,7 @@ export function useCloudGuardados(){
    if(g!==generation.current)return;apply(value);setPairing(null);
    if(value.searches.some(s=>s.enabled)){
     try{value=normalizeShared(await cloudRequest({token:t,body:{version:value.version,action:'refresh'}}));if(g===generation.current)apply(value);}
-    catch(e){if(g===generation.current){if(e instanceof CloudError&&e.status===409){apply(normalizeShared(await cloudRequest({token:t})));}else throw e;}}
+    catch(e){if(g===generation.current){if(e instanceof CloudError&&e.status===409){const next=normalizeShared(await cloudRequest({token:t}));if(g===generation.current)apply(next);}else throw e;}}
    }
   });
  }
@@ -33,7 +33,7 @@ export function useCloudGuardados(){
   return perform(async g=>{
    const t=token.current!,version=current.current!.version;
    try{const value=normalizeShared(await cloudRequest({token:t,body:{version,...action}}));if(g===generation.current)apply(value);}
-   catch(e){if(g===generation.current&&e instanceof CloudError&&e.status===409){apply(normalizeShared(await cloudRequest({token:t})));}throw e;}
+   catch(e){if(g===generation.current&&e instanceof CloudError&&e.status===409){const next=normalizeShared(await cloudRequest({token:t}));if(g===generation.current)apply(next);}throw e;}
   });
  }
  async function disconnect(){
