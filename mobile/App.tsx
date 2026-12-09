@@ -51,9 +51,11 @@ const TABS: { id: Tab | 'advertise'; label: string; icon: IconName; selectedIcon
   { id: 'advertise', label: 'Anunciar', icon: 'add-circle-outline', selectedIcon: 'add-circle' },
   { id: 'contact', label: 'Mais', icon: 'grid-outline', selectedIcon: 'grid' },
 ];
+// Temporarily suspended at the operator's request; preserve the original component and calculation.
+const FINANCE_ENABLED = false;
 const TOOLS: { title: string; description: string; url: string; icon: IconName }[] = [
   { title: 'Avaliar o meu usado', description: 'Envia os dados da tua viatura para pedir uma avaliação.', url: BIO_LINKS.valuation, icon: 'car-sport-outline' },
-  { title: 'Simular crédito', description: 'Explora o valor, a entrada e o prazo de financiamento.', url: BIO_LINKS.credit, icon: 'calculator-outline' },
+  ...(FINANCE_ENABLED ? [{ title: 'Simular crédito', description: 'Explora o valor, a entrada e o prazo de financiamento.', url: BIO_LINKS.credit, icon: 'calculator-outline' as const }] : []),
   { title: 'Simular carregamento', description: 'Compara custos de carregamento e de utilização de um elétrico.', url: BIO_LINKS.charging, icon: 'flash-outline' },
 ];
 const SORTS: { id: SortOrder; label: string }[] = [
@@ -432,7 +434,7 @@ function CatalogueApp() {
                 <Text accessibilityRole="header" style={s.sectionTitle}>Descrição</Text>
                 <Text selectable style={s.descriptionText}>{selected.description}</Text>
               </View> : null}
-              <QuickFinance key={selected.id} vehicle={selected} hasPriceNote={Boolean(selectedPriceNote)} months={months} onChangeTerm={setMonths} onOpenFull={url => void openFinancePortal(url)} />
+              {FINANCE_ENABLED && <QuickFinance key={selected.id} vehicle={selected} hasPriceNote={Boolean(selectedPriceNote)} months={months} onChangeTerm={setMonths} onOpenFull={url => void openFinancePortal(url)} />}
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
                 <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
@@ -441,8 +443,8 @@ function CatalogueApp() {
               <Text style={s.detailNote}>Fotografias da viatura. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
           </ScrollView>
-          <View style={s.modalFooter}><Button title="Pedir contacto / Financiamento" icon="chatbubbles-outline" onPress={() => void openFinancePortal(financeListingUrl(selected.id, months))} />
-            <Text style={s.whatsappHint}>Consulta o destinatário do pedido e as condições indicativas na ficha oficial. O envio é feito por ti.</Text></View>
+          <View style={s.modalFooter}><Button title={FINANCE_ENABLED ? "Pedir contacto / Financiamento" : "Contactar anunciante"} icon="chatbubbles-outline" onPress={() => void openFinancePortal(FINANCE_ENABLED ? financeListingUrl(selected.id, months) : 'https://eletrigo.pt/?viatura='+encodeURIComponent(selected.id))} />
+            <Text style={s.whatsappHint}>{FINANCE_ENABLED ? 'Consulta o destinatário do pedido e as condições indicativas na ficha oficial. O envio é feito por ti.' : 'Consulta o contacto do anunciante na ficha oficial.'}</Text></View>
         </> : <EmptyState loading={catalogue.isLoading} title={catalogue.isLoading ? 'A consultar a viatura' : 'Viatura indisponível'}
           message={catalogue.isLoading ? 'Estamos a atualizar o catálogo.' : 'Esta viatura já não consta do stock disponível ou não foi possível confirmar os seus dados.'}
           action="Voltar ao catálogo" onAction={closeVehicle} />}
