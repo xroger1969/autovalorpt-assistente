@@ -1,0 +1,1 @@
+EletriGO 1.1.6 — suspensão temporária da apresentação de mensalidades e dos acessos ao simulador de crédito. Mantém o catálogo, contactos comerciais e demais ferramentas. Cálculos originais preservados. Sem alterações nativas nem novos serviços. Base iOS 1.1.5 (22); numeração de build automática pelo Expo. Não iniciar compilação paga sem autorização específica.
