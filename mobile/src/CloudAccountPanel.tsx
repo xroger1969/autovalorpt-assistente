@@ -41,6 +41,7 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
    <Button title="Desligar conta neste dispositivo" variant="secondary" onPress={()=>void cloud.disconnect()}/>
   </>}
   <Button title="Abrir a minha conta no portal" variant="secondary" onPress={()=>open('https://eletrigo.pt/conta')}/>
+  <Button title="Apagar a minha conta EletriGO" variant="secondary" onPress={()=>open('https://eletrigo.pt/apagar-conta')}/>
   <Button title="Gerir guardados no site" variant="secondary" onPress={()=>open(GUARDADOS_URL)}/>
  </View>;
 }

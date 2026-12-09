@@ -5,7 +5,7 @@ export function useCloudGuardados(){
  const [pairing,setPairing]=useState<Pick<Pairing,'id'|'url'|'code'|'expiresIn'>|null>(null),[selection,setSelection]=useState<SharedSelection|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
  // Scope-limited bearer never enters AsyncStorage, a URL, or React state.
  const token=useRef<string|null>(null),current=useRef<SharedSelection|null>(null),lock=useRef(false),generation=useRef(0),mounted=useRef(true);
- function apply(value:SharedSelection|null){current.current=value;if(mounted.current)setSelection(value);}
+ function apply(value:SharedSelection|null){if(value&&(!value.account.expiresAt||Date.parse(value.account.expiresAt)<=Date.now()))throw new CloudError(401,'A ligação à conta expirou.');current.current=value;if(mounted.current)setSelection(value);}
  function clear(){generation.current++;token.current=null;apply(null);if(mounted.current)setPairing(null);}
  function failure(e:unknown){if(e instanceof CloudError&&e.status===401)clear();if(mounted.current)setError(e instanceof Error?e.message:'A ligação à conta falhou.');}
  const perform=async(fn:(g:number)=>Promise<void>)=>{
@@ -43,6 +43,7 @@ export function useCloudGuardados(){
   catch{if(mounted.current)setError('A ligação local foi encerrada. Podes revogar as ligações remanescentes na conta do portal.');}
  }
  const refreshRef=useRef(refresh);refreshRef.current=refresh;
+ useEffect(()=>{const expires=selection?.account.expiresAt;if(!expires)return;const timeout=setTimeout(()=>{clear();setError('A ligação à conta expirou. Podes voltar a ligá-la.');},Math.max(0,Date.parse(expires)-Date.now()));return()=>clearTimeout(timeout);},[selection?.account.expiresAt]);
  useEffect(()=>{
   mounted.current=true;
   const sub=AppState.addEventListener('change',state=>{if(state==='active'&&current.current&&token.current)void refreshRef.current();});

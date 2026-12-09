@@ -136,7 +136,7 @@ function CatalogueApp() {
   const selectedPriceNote = selected ? priceNotes.get(selected.id) : undefined;
   useEffect(() => { setMonths(84); }, [selectedId]);
   const favorites = useMemo(() => items.filter(item => isFavorite(item,favoriteIds)), [items, favoriteIds]);
-  const comparison = preferences.comparisonIds.map(id => findVehicle(items,id)).filter((item): item is Vehicle => Boolean(item));
+  const comparison = [...new Map(preferences.comparisonIds.map(id => findVehicle(items,id)).filter((item): item is Vehicle => Boolean(item)).map(item=>[item.id,item])).values()];
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
   const filtered = useMemo(() => filterSmartVehicles(items, {
     query, fuel, brand, maxPrice, sort, favoritesOnly: tab === 'favorites', favoriteIds,
@@ -177,7 +177,9 @@ function CatalogueApp() {
   };
   const compareVehicle = (vehicle: Vehicle) => {
     if (!preferences.isReady) return;
-    const wasSelected = preferences.comparisonIds.includes(vehicle.id);
+    const existing=preferences.comparisonIds.filter(id=>id===vehicle.id||vehicle.aliases?.includes(id));
+    const wasSelected=existing.length>0;
+    if(wasSelected){for(const id of existing)preferences.toggleComparison(id);setToast('Viatura retirada da comparação');return;}
     if (!preferences.toggleComparison(vehicle.id)) {
       Alert.alert('Compara até 3 viaturas', 'Retira uma viatura da comparação para adicionar outra.'); return;
     }
@@ -224,7 +226,7 @@ function CatalogueApp() {
           </ScrollView>
           <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? ' encontradas' : ' em stock'}</Text>
             <Pressable onPress={() => void catalogue.refresh()} accessibilityRole="button" accessibilityLabel="Atualizar stock" style={s.refreshButton}>
-              <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing ? 'A atualizar…' : dateLabel(catalogue.snapshot?.updatedAt)}</Text>
+              <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing ? 'A atualizar…' : 'Consulta: '+dateLabel(catalogue.lastChecked)}</Text>
             </Pressable></View>
           {tab === 'stock' && <Pressable onPress={() => changeTab('contact')} accessibilityRole="button"
             accessibilityLabel="Abrir simuladores e avaliação do usado" style={({ pressed }) => [s.toolsShortcut, pressed && { opacity: 0.7 }]}>
@@ -263,7 +265,7 @@ function CatalogueApp() {
             </View>}
           </View>}
           renderItem={({ item }) => <VehicleCard vehicle={item} priceNote={priceNotes?.get(item.id)} width={cardWidth} favorite={isFavorite(item,favoriteIds)}
-            comparing={preferences.comparisonIds.includes(item.id)} preferencesReady={favoriteReady&&preferences.isReady}
+            comparing={isFavorite(item,preferences.comparisonIds)} preferencesReady={favoriteReady&&preferences.isReady}
             onOpen={() => openVehicle(item)} onFavorite={() => toggleFavorite(item)} onCompare={() => compareVehicle(item)} />}
           ListEmptyComponent={<EmptyState loading={catalogue.isLoading}
             icon={tab === 'favorites' ? 'heart-outline' : 'search-outline'}
@@ -286,7 +288,7 @@ function CatalogueApp() {
             {comparison.map(item => <View key={item.id} style={[s.comparisonCard, { width: Math.max(235, Math.min(300, contentWidth - 65)) }]}>
               <VehicleImage uri={item.image} title={item.title} contentFit="cover" />
               <View style={s.compareBody}><View style={s.compareTitleRow}><Text style={s.compareBrand}>{item.brand.toUpperCase()}</Text>
-                <IconButton name="close" label={`Retirar ${item.title} da comparação`} onPress={() => preferences.toggleComparison(item.id)} /></View>
+                <IconButton name="close" label={`Retirar ${item.title} da comparação`} onPress={() => compareVehicle(item)} /></View>
                 <Text style={s.compareTitle} numberOfLines={3}>{item.title}</Text>
                 <CompareRow label="Preço" value={formatPrice(item.price)} strong />
                 {priceNotes?.get(item.id) && <Text style={s.priceNote}>{priceNotes.get(item.id)}</Text>}
@@ -361,7 +363,8 @@ function CatalogueApp() {
         <View style={s.infoCard}><Icon name="shield-checkmark-outline" size={26} color={colors.green} /><View style={s.flex}>
           <Text style={s.infoTitle}>A tua seleção, no teu dispositivo</Text><Text style={s.infoCopy}>Podes consultar o catálogo, guardar favoritos e pesquisas e comparar viaturas sem criar uma conta.</Text></View></View>
         <View style={s.infoCard}><Icon name="sync-outline" size={26} color={colors.green} /><View style={s.flex}>
-          <Text style={s.infoTitle}>Stock atualizado</Text><Text style={s.infoCopy}>A app consulta o stock ao abrir e enquanto a utilizas. Última atualização do stock: {dateLabel(catalogue.snapshot?.updatedAt)}.</Text></View></View>
+          <Text style={s.infoTitle}>Stock atualizado</Text><Text style={s.infoCopy}>A app consulta o stock ao abrir e enquanto a utilizas. Última consulta: {dateLabel(catalogue.lastChecked)}. Data da origem: {dateLabel(catalogue.snapshot?.sourceUpdatedAt)}.</Text></View></View>
+        <Button title="Pedir apagamento da conta" icon="trash-outline" variant="secondary" onPress={() => void openFinancePortal('https://eletrigo.pt/apagar-conta')} />
         <Button title="Privacidade" icon="lock-closed-outline" variant="secondary" onPress={() => void openExternal('https://eletrigo.pt/privacidade')} />
         <Button title="Ajuda e suporte" icon="help-circle-outline" variant="secondary" onPress={() => void openExternal(`${ORIGIN}/app/apoio.html`)} />
         <Text style={s.listFooter}>EletriGO · by AutoValorPT · Versão {APP_VERSION}{`\n`}Preços e disponibilidade sujeitos a confirmação.</Text>
@@ -455,11 +458,12 @@ function CatalogueApp() {
               </View> : null}
               {FINANCE_ENABLED && <QuickFinance key={selected.id} vehicle={selected} hasPriceNote={Boolean(selectedPriceNote)} months={months} onChangeTerm={setMonths} onOpenFull={url => void openFinancePortal(url)} />}
               <View style={s.wrap}><Button title="Partilhar" icon="share-outline" variant="secondary" onPress={() => void shareVehicle(selected)} style={s.flex} />
-                <Button title={preferences.comparisonIds.includes(selected.id) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
+                <Button title={isFavorite(selected,preferences.comparisonIds) ? 'Na comparação' : 'Comparar'} icon="swap-horizontal-outline" variant="secondary"
                   disabled={!preferences.isReady} onPress={() => compareVehicle(selected)} style={s.flex} /></View>
               <Button title={selected.whatsapp&&!catalogue.isStale&&!catalogue.error?'WhatsApp do anunciante':'Consultar contacto do anunciante'} icon="chatbubbles-outline" variant="secondary" onPress={() => void openExternal(listingContactUrl(selected,!catalogue.isStale&&!catalogue.error))} />
               {!!selected.phone&&!catalogue.isStale&&!catalogue.error&&<Button title="Telefonar ao anunciante" icon="call-outline" variant="secondary" onPress={() => void openExternal('tel:'+selected.phone)} />}
               <Button title="Ver anúncio no EletriGO" icon="open-outline" variant="secondary" onPress={() => void openExternal(selected.url)} />
+              <Button title="Comunicar problema com este anúncio" icon="flag-outline" variant="secondary" onPress={() => void openFinancePortal(vehicleShareUrl(selected))} />
               <Text style={s.detailNote}>Fotografias da viatura. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
           </ScrollView>

@@ -17,3 +17,8 @@ Base da última compilação iOS 1.1.6 (23): `1ea55c3b3ef3a9da40c4b057c5b48ef83f
 
 ## Distribuição
 Compilar apenas o commit exato aprovado da candidata, perfil production, sem submissão automática. A versão 1.1.6 (23) não contém as novas funções da fase 9.
+
+
+## Complemento de validação final
+
+Acesso direto a pedidos de apagamento de conta, dependente da publicação do complemento 027 do portal; denúncias de anúncios acessíveis da ficha, desduplicação por identidade na comparação, distinção de data de consulta e data de origem, expiração local da vinculação à conta. Não enviar à Apple enquanto o apagamento não estiver publicado e validado, nem enquanto os dados de privacidade e moderação não tiverem sido revistos. A app e os identificadores originais são preservados. Não executar build, submit ou OTA nesta preparação.
