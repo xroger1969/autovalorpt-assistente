@@ -117,7 +117,7 @@ test('clients expecting Samucar keep their complete saved catalogue if that snap
   assert.equal(legacy.body.total, 1);
 });
 
-test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or dropping ambiguous matches', async () => {
+test('catalogue v2 keeps separate cars even when model, year and odometer coincide, preserving legacy clients', async () => {
   const image = 'https://www.samucar.pt/api/images/migrated/421045219/1.jpg';
   const samucarVehicle = (suffix, fields = {}) => ({
     id: `SAM${suffix.padStart(32, '0')}`, title: 'BMW X1 1.5 xDrive25e', brand: 'BMW',
@@ -144,8 +144,8 @@ test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or
   assert.equal(merged.code, 200);
   assert.equal(merged.body.updatedAt, snapshotTime);
   assert.notEqual(legacy.body.revision, merged.body.revision);
-  assert.deepEqual(merged.body.items, [...legacy.body.items, different, second, third]);
-  assert.equal(merged.body.total, 5);
+  assert.deepEqual(merged.body.items, [...legacy.body.items, match, different, second, third]);
+  assert.equal(merged.body.total, 6);
   assert.equal(hybridReads, 1);
   assert.deepEqual((await call(handler, 'GET', { version: ['2'] })).body, legacy.body);
 });
