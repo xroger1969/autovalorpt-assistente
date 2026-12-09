@@ -2,7 +2,7 @@
   "expo": {
     "name": "EletriGO",
     "slug": "autovalorpt-catalogo",
-    "version": "1.1.6",
+    "version": "1.1.7",
     "scheme": "autovalorpt",
     "orientation": "default",
     "userInterfaceStyle": "light",
