@@ -48,7 +48,7 @@ export interface Snapshot {
 }
 
 export type FuelCategory = 'electric' | 'hybrid' | 'diesel' | 'petrol' | 'other';
-export type SortOrder = 'price-asc' | 'price-desc' | 'year-desc' | 'mileage-asc' | 'title';
+export type SortOrder = 'portal' | 'price-asc' | 'price-desc' | 'year-desc' | 'mileage-asc' | 'range-desc' | 'battery-desc' | 'title';
 export interface VehicleFilters {
   query?: string;
   fuel?: CatalogueFuelFilter;
@@ -316,6 +316,9 @@ export function filterVehicles(items: readonly Vehicle[], {
   });
   const title = (a: Vehicle, b: Vehicle): number => collator.compare(a.title, b.title) || collator.compare(a.id, b.id);
   const comparators: Record<SortOrder, (a: Vehicle, b: Vehicle) => number> = {
+    portal: () => 0,
+    'range-desc': (a, b) => (b.rangeKm ?? -Infinity) - (a.rangeKm ?? -Infinity),
+    'battery-desc': (a, b) => (b.batteryKwh ?? -Infinity) - (a.batteryKwh ?? -Infinity),
     'price-asc': (a, b) => a.price - b.price,
     'price-desc': (a, b) => b.price - a.price,
     'year-desc': (a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity),
@@ -324,7 +327,7 @@ export function filterVehicles(items: readonly Vehicle[], {
   };
   const compare = comparators[sort] || comparators['price-asc'];
   return filtered.sort((a, b) => Number(vehicleFuelCategory(b) === 'electric') - Number(vehicleFuelCategory(a) === 'electric')
-    || compare(a, b) || title(a, b));
+    || compare(a, b) || (sort === 'portal' || sort === 'range-desc' || sort === 'battery-desc' ? 0 : title(a, b)));
 }
 
 export function cleanVehicleIds(value: unknown, limit = MAX_VEHICLES): string[] {
