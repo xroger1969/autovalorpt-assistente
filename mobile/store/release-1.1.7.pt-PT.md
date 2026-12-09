@@ -22,3 +22,9 @@ Compilar apenas o commit exato aprovado da candidata, perfil production, sem sub
 ## Complemento de validação final
 
 Acesso direto a pedidos de apagamento de conta, dependente da publicação do complemento 027 do portal; denúncias de anúncios acessíveis da ficha, desduplicação por identidade na comparação, distinção de data de consulta e data de origem, expiração local da vinculação à conta. Não enviar à Apple enquanto o apagamento não estiver publicado e validado, nem enquanto os dados de privacidade e moderação não tiverem sido revistos. A app e os identificadores originais são preservados. Não executar build, submit ou OTA nesta preparação.
+
+## Complemento de paridade solicitado antes de compilar
+- Ordem inicial igual à do portal e ordenação nativa de bateria/autonomia, com campos desconhecidos no fim de cada grupo.
+- Pesquisa avançada abre o portal oficial com critérios atuais; filtros adicionais são geridos no próprio site. Ferramentas, SalesFriend, carregamento, guias/notícias atuais, stands, termos e comunicações de problemas acessíveis a partir da app. Mantém guias offline e restantes funções nativas.
+- O site integrado é a página real do EletriGO, não uma cópia estática. As vistas nativas mantêm apresentação própria. Favoritos da conta são partilhados mediante ligação explícita; seleção local e comparação não são sincronizadas automaticamente entre dispositivos. Crédito continua suspenso.
+- Auditoria do consumidor nativo contra os dados reais: workflow dedicado em ramo QA; aprovação em dispositivo depende de uma compilação e de teste físico.
