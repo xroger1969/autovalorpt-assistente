@@ -24,7 +24,7 @@ test('manual video catalogue shares iOS/WhatsApp selection and electric-first or
   const options = { env: { VERCEL_ENV: 'production' }, storage: memoryBlob().storage, source };
   const load = createManualStoryCatalogue({ ...options, samucar: { latest: async () => ({ items: hybrids }) } });
   assert.deepEqual(await load(), catalogueVehicles(rows, hybrids));
-  assert.deepEqual((await load()).map(item => item.id), [electric.id, duplicate.id, other.id]);
+  assert.deepEqual((await load()).map(item => item.id), [electric.id, duplicate.id, hybrid.id, other.id]);
   const missing = createManualStoryCatalogue({ ...options, samucar: { latest: async () => null } });
   await assert.rejects(missing(), { code: 'stock_not_synchronized' });
 });
