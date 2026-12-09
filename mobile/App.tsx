@@ -79,7 +79,7 @@ async function openExternal(url: string) {
 }
 async function openFinancePortal(url:string) {
   try { await WebBrowser.openBrowserAsync(url); }
-  catch { Alert.alert('Não foi possível abrir', 'Tenta novamente na ficha do EletriGO.'); }
+  catch { await openExternal(url); }
 }
 async function openAdvertiserPortal() {
   try { await WebBrowser.openBrowserAsync(ADVERTISE_URL); }
