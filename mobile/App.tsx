@@ -21,7 +21,7 @@ import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { ADVERTISE_URL, BIO_LINKS } from './src/links';
 import {
-  formatMileage, formatPrice, fuelCategory, FUEL_LABELS, incomingVehicleId,
+  formatMileage, formatPrice, vehicleFuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, stockManagementUrl, WHATSAPP_NUMBER, listingContactUrl, sellerLabel, findVehicle, isFavorite,
   type CatalogueFuelFilter, type SortOrder, type Vehicle,
 } from './src/catalogue';
@@ -69,7 +69,7 @@ const PRICES = [15000, 20000, 25000, 30000, 40000];
 
 async function openExternal(url: string) {
   try { await Linking.openURL(url); }
-  catch { Alert.alert('Não foi possível abrir', 'Tenta novamente ou telefona para +351 965 637 736.'); }
+  catch { Alert.alert('Não foi possível abrir', 'Tenta novamente ou consulta o contacto na ficha oficial.'); }
 }
 async function openFinancePortal(url:string) {
   try { await WebBrowser.openBrowserAsync(url); }
@@ -253,7 +253,7 @@ function CatalogueApp() {
             {tab === 'stock' && update.version && <AppUpdateNotice version={update.version} onDismiss={update.dismiss} />}
             {catalogueHeader}
             {catalogue.error && <Notice warning message={catalogue.snapshot ? `${catalogue.error} A mostrar o último stock guardado.` : catalogue.error} />}
-            {!catalogue.error && catalogue.isStale && <Notice warning message="O stock precisa de confirmação. Atualiza a lista e confirma a disponibilidade connosco." />}
+            {!catalogue.error && catalogue.isStale && <Notice warning message="O stock precisa de confirmação. Atualiza a lista e confirma a disponibilidade com o anunciante." />}
             {preferences.storageError && <Notice warning message={preferences.storageError} />}
             {cloud.error && <Notice warning message={cloud.error} />}
             {tab === 'stock' && savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
@@ -440,7 +440,7 @@ function CatalogueApp() {
               <View style={s.detailBrandRow}><Text style={s.eyebrow}>{selected.brand.toUpperCase()}</Text><Text style={s.fuelText}>{selected.fuel || 'Combustível por confirmar'}</Text></View>
               <Text accessibilityRole="header" style={s.detailTitle}>{selected.title}</Text><Text style={s.articleMeta}>{sellerLabel(selected)}{selected.contactName?' · '+selected.contactName:''}</Text><Text style={s.detailPrice}>{formatPrice(selected.price)}</Text>
               {selectedPriceNote !== null && <Text style={s.priceNote}>{selectedPriceNote ?? PRICE_NOTE_FALLBACK}</Text>}
-              {catalogue.isStale && <Notice warning message="Estes dados estão guardados no dispositivo. Confirma o preço e a disponibilidade connosco." />}
+              {catalogue.isStale && <Notice warning message="Estes dados estão guardados no dispositivo. Confirma o preço e a disponibilidade com o anunciante." />}
               <View style={s.specsGrid}>
                 <Spec icon="calendar-outline" label="Ano" value={selected.year?.toString() ?? 'Por confirmar'} />
                 <Spec icon="speedometer-outline" label="Quilómetros" value={formatMileage(selected.mileage)} />
@@ -487,7 +487,7 @@ function ExternalLink({ title, description, icon, onPress }: { title: string; de
 function VehicleCard({ vehicle, priceNote, width, favorite, comparing, preferencesReady, onOpen, onFavorite, onCompare }: {
   vehicle: Vehicle; priceNote?: string | null; width: number; favorite: boolean; comparing: boolean; preferencesReady: boolean; onOpen: () => void; onFavorite: () => void; onCompare: () => void;
 }) {
-  const category = fuelCategory(vehicle.fuel);
+  const category = vehicleFuelCategory(vehicle);
   return <View style={[s.card, { width }]}>
     <View><Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Ver ${vehicle.title}`}><VehicleImage uri={vehicle.image} title={vehicle.title} contentFit="cover" /></Pressable>
       <View style={[s.cardFuel, category === 'electric' && s.cardFuelElectric, category === 'hybrid' && s.cardFuelHybrid]}><Text style={s.cardFuelText}>{category === 'electric' ? 'Elétrico' : category === 'hybrid' ? 'Híbrido' : vehicle.fuel || 'Viatura'}</Text></View>
@@ -513,13 +513,13 @@ function VehicleCard({ vehicle, priceNote, width, favorite, comparing, preferenc
 function ComparisonTechnical({ vehicle,confirmed }: { vehicle: Vehicle;confirmed:boolean }) {
   const [expanded, setExpanded] = useState(false);
   const { rows, source } = technicalSheet(vehicle);
-  const confirmed = rows.filter(row => row.value !== 'Por confirmar');
+  const confirmedRows = rows.filter(row => row.value !== 'Por confirmar');
   return <View style={s.compareTechnical}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={s.compareTechnicalToggle}>
       <Text style={s.sourceLink}>Dados técnicos</Text><Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={colors.tealInk} size={18} />
     </Pressable>
     {expanded && <>
-      {confirmed.length ? confirmed.map(row => <CompareRow key={row.key} label={row.label} value={row.value} />) :
+      {confirmedRows.length ? confirmedRows.map(row => <CompareRow key={row.key} label={row.label} value={row.value} />) :
         <Text style={s.infoCopy}>Dados desta versão por confirmar.</Text>}
       {source && <Button title={source.name} icon="open-outline" variant="secondary" onPress={() => void openExternal(source.url)} />}
       <Button title="Pedir dados técnicos" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(confirmed?technicalRequestUrl(vehicle, WHATSAPP_NUMBER):vehicleShareUrl(vehicle))} />

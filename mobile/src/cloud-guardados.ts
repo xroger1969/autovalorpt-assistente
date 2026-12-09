@@ -56,7 +56,7 @@ export async function cloudRequest({mode='',token,body,request=fetch}: {mode?:''
  const url=ENDPOINT+(mode?'?modo='+mode:''),controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),15000);
  try{
-  const response=await request(url,{method:body===undefined?'GET':'POST',credentials:'omit',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const response=await request(url,{method:body===undefined?'GET':'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new CloudError(response.status,record(data)&&typeof data.error==='string'?data.error:'Não foi possível consultar a conta.');
   return data;

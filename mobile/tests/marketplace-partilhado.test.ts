@@ -8,9 +8,9 @@ import {initialAlerts,observeStock} from '../src/stock-alerts.ts';
 const id='IDQA12345',external='00000000-0000-4000-8000-000000000001',photo='00000000-0000-4000-8000-000000000021',alias='IDQA12346';
 const car=(id:string,seller:Vehicle['seller'],extra:Partial<Vehicle>={}):Vehicle=>{
  const image=seller==='own'?'https://eletrigo.pt/media/viaturas/'+id+'/abcdef0123456789.webp':'https://eletrigo.pt/api/fotos-anuncio?anuncio='+id+'&foto='+photo;
- return {id,seller,title:'Fiat 500 QA',brand:'Fiat',year:2022,mileage:10000,price:16000,fuel:'Elétrico',image,images:[image],url:'https://eletrigo.pt/?viatura='+id,description:'Ensaio.',contactName:seller==='own'?'AutoValorPT':'Anunciante QA',whatsapp:seller==='own'?'https://wa.me/351965637736':'https://wa.me/351910000001',phone:seller==='own'?'':'+351910000001',batteryKwh:null,rangeKm:null,location:'Almada',priceNote:null,aliases:[],...extra};
+ return {id,seller,title:'Fiat 500 QA',brand:'Fiat',year:2022,mileage:10000,price:16000,fuel:'Elétrico',fuelGroup:'electric',image,images:[image],url:'https://eletrigo.pt/?viatura='+id,description:'Ensaio.',contactName:seller==='own'?'AutoValorPT':'Anunciante QA',whatsapp:seller==='own'?'https://wa.me/351965637736':'https://wa.me/351910000001',phone:seller==='own'?'':'+351910000001',batteryKwh:null,rangeKm:null,location:'Almada',priceNote:null,aliases:[],...extra};
 };
-const own=car(id,'own',{aliases:[alias]}),seller=car(external,'particular',{fuel:'Híbrido Plug-in',price:12000});
+const own=car(id,'own',{aliases:[alias]}),seller=car(external,'particular',{fuel:'Híbrido Plug-in',fuelGroup:'hybrid',price:12000});
 const payload=(items:Vehicle[]=[own,seller])=>({schema:'eletrigo-marketplace-v1',ok:true,total:items.length,items,revision:'a'.repeat(64),updatedAt:'2026-12-09T20:00:00.000Z',sourceUpdatedAt:'2026-12-09T12:00:00.000Z'});
 test('marketplace snapshot includes private and professional sellers, approved galleries, optional data and no private fields',()=>{
  const snapshot=normalizeInventory(payload([own,{...seller,plate:'AA-00-00',email:'private@example.invalid'} as Vehicle]));
@@ -60,3 +60,5 @@ test('account linking token never appears in portal URL and shared queries prese
  assert.equal(calls[0].url,'https://eletrigo.pt/api/guardados');assert.equal((calls[0].options?.headers as Record<string,string>).Authorization,'Bearer '+token);assert.equal(calls[0].options?.credentials,'omit');
  await assert.rejects(cloudRequest({token,request:async()=>new Response(JSON.stringify({error:'Conflito'}),{status:409})}),{status:409});
 });
+
+test('fuel classification follows the published catalogue even for range extenders',()=>{const reev={...seller,fuel:'Elétrico com extensor de autonomia',fuelGroup:'hybrid' as const};const snap=normalizeInventory(payload([own,reev]));assert.deepEqual(filterVehicles(snap.items,{fuel:'electric'}).map(x=>x.id),[id]);assert.deepEqual(filterVehicles(snap.items,{fuel:'hybrid'}).map(x=>x.id),[external]);});

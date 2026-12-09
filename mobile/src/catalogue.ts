@@ -23,6 +23,7 @@ export interface Vehicle {
   mileage: number | null;
   price: number;
   fuel: string;
+  fuelGroup?: 'electric' | 'hybrid';
   description?: string;
   seller?: 'own'|'stand'|'particular';
   contactName?: string;
@@ -230,7 +231,8 @@ export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
   const id=row.id,seller=row.seller as NonNullable<Vehicle['seller']>;
   if((seller!=='own')!==MARKET_ID.test(id))throw invalidInventory();
   ids.add(id);
-  const fuel=text(row.fuel,100);if(!isElectrifiedVehicle({fuel}))throw invalidInventory();
+  const fuel=text(row.fuel,100);if(!isElectrifiedVehicle({fuel})||!(row.fuelGroup==='electric'||row.fuelGroup==='hybrid'))throw invalidInventory();
+  const fuelGroup=row.fuelGroup;
   const price=optionalNumber(row.price,.01,9999999.99);if(price===null)throw invalidInventory();
   if(!Array.isArray(row.images)||row.images.length>MAX_VEHICLE_IMAGES)throw invalidInventory();
   const images=[...new Set(row.images.map(p=>portalPhoto(p,id,seller)))];
@@ -240,7 +242,7 @@ export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
   if(typeof row.phone!=='string'||row.phone!==''&&!/^\+[1-9]\d{7,14}$/.test(row.phone))throw invalidInventory();
   const description=vehicleDescription(row.description);
   return {id,seller,title:text(row.title,500),brand:text(row.brand,100),year:optionalNumber(row.year,1886,2100,true),
-   mileage:optionalNumber(row.mileage,0,10000000,true),price,fuel,...(description!==undefined?{description}:{}),
+   mileage:optionalNumber(row.mileage,0,10000000,true),price,fuel,fuelGroup,...(description!==undefined?{description}:{}),
    images,image:images[0]||'',url:safePortalUrl(row.url,id),contactName:text(row.contactName,100,true),whatsapp:safeWhatsApp(row.whatsapp),phone:row.phone,
    location:text(row.location,100,true),batteryKwh:optionalNumber(row.batteryKwh,.01,1000),rangeKm:optionalNumber(row.rangeKm,1,2000,true),
    priceNote:row.priceNote===null?null:text(row.priceNote,280,true)||null,aliases};
@@ -293,6 +295,8 @@ function isElectrifiedVehicle({ fuel }: Pick<Vehicle, 'fuel'>): boolean {
   return category === 'electric' || category === 'hybrid';
 }
 
+export function vehicleFuelCategory(item: Pick<Vehicle,'fuel'|'fuelGroup'>): FuelCategory { return item.fuelGroup ?? fuelCategory(item.fuel); }
+
 export function filterVehicles(items: readonly Vehicle[], {
   query = '', fuel = 'all', brand = 'all', maxPrice = null,
   sort = 'price-asc', favoritesOnly = false, favoriteIds = [],
@@ -302,7 +306,7 @@ export function filterVehicles(items: readonly Vehicle[], {
   const favorites = new Set(favoriteIds);
   const limit = maxPrice === null || maxPrice === '' ? null : Number(maxPrice);
   const filtered = items.filter(item => {
-    const category = fuelCategory(item.fuel);
+    const category = vehicleFuelCategory(item);
     if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
     if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
     if (limit !== null && Number.isFinite(limit) && item.price > limit) return false;
@@ -319,7 +323,7 @@ export function filterVehicles(items: readonly Vehicle[], {
     title,
   };
   const compare = comparators[sort] || comparators['price-asc'];
-  return filtered.sort((a, b) => Number(fuelCategory(b.fuel) === 'electric') - Number(fuelCategory(a.fuel) === 'electric')
+  return filtered.sort((a, b) => Number(vehicleFuelCategory(b) === 'electric') - Number(vehicleFuelCategory(a) === 'electric')
     || compare(a, b) || title(a, b));
 }
 
