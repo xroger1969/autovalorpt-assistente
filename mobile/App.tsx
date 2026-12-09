@@ -13,6 +13,9 @@ import Constants from 'expo-constants';
 import { nativeApplicationVersion } from 'expo-application';
 import { useCatalogue } from './src/useCatalogue';
 import { usePreferences } from './src/storage';
+import {useCloudGuardados} from './src/useCloudGuardados';
+import {CloudAccountPanel} from './src/CloudAccountPanel';
+import {sharedQuery} from './src/cloud-guardados';
 import { useSavedSearches } from './src/useSavedSearches';
 import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
@@ -100,14 +103,19 @@ function CatalogueApp() {
   const update = useAppStoreUpdate(!catalogue.isLoading, nativeApplicationVersion);
   const preferences = usePreferences();
   const savedSearches = useSavedSearches();
+  const cloud=useCloudGuardados();
+  const favoriteIds=cloud.selection?.favorites??preferences.favorites;
+  const favoriteReady=cloud.selection?!cloud.busy:preferences.isReady;
+  const toggleFavorite=(item:Vehicle)=>{if(cloud.selection){void cloud.change({action:'favorite',id:item.id,saved:!isFavorite(item,favoriteIds)});}else preferences.toggleFavorite(item.id,item.aliases);};
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Vehicle>>(null);
   const [tab, setTab] = useState<Tab>('stock');
-  const [morePage, setMorePage] = useState<'menu' | 'alerts' | 'guides'>('menu');
+  const [morePage, setMorePage] = useState<'menu' | 'alerts' | 'guides' | 'account'>('menu');
   const alerts = useStockAlerts(preferences.isReady && savedSearches.isReady && !catalogue.isStale && !catalogue.error
     ? catalogue.snapshot : null, preferences.favorites, savedSearches.items);
-  const unread = alerts.state.events.filter(e => e.unread).length;
+  const cloudUnread=cloud.selection?.searches.reduce((n,s)=>n+s.unread.length,0)??0;
+  const unread = alerts.state.events.filter(e => e.unread).length+cloudUnread;
   const [months, setMonths] = useState<QuickTerm>(84);
   const [query, setQuery] = useState('');
   const [fuel, setFuel] = useState<CatalogueFuelFilter>('all');
@@ -127,12 +135,12 @@ function CatalogueApp() {
   const selected = findVehicle(items,selectedId);
   const selectedPriceNote = selected ? selected.priceNote??priceNotes?.get(selected.id) : undefined;
   useEffect(() => { setMonths(84); }, [selectedId]);
-  const favorites = useMemo(() => items.filter(item => isFavorite(item,preferences.favorites)), [items, preferences.favorites]);
+  const favorites = useMemo(() => items.filter(item => isFavorite(item,favoriteIds)), [items, favoriteIds]);
   const comparison = preferences.comparisonIds.map(id => findVehicle(items,id)).filter((item): item is Vehicle => Boolean(item));
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
   const filtered = useMemo(() => filterSmartVehicles(items, {
-    query, fuel, brand, maxPrice, sort, favoritesOnly: tab === 'favorites', favoriteIds: preferences.favorites,
-  }), [items, query, fuel, brand, maxPrice, sort, tab, preferences.favorites]);
+    query, fuel, brand, maxPrice, sort, favoritesOnly: tab === 'favorites', favoriteIds,
+  }), [items, query, fuel, brand, maxPrice, sort, tab, favoriteIds]);
   const hasFilters = query.length > 0 || fuel !== 'all' || brand !== 'all' || maxPrice !== null;
   const advancedFilterCount = Number(brand !== 'all') + Number(maxPrice !== null);
   const smartCriteria = useMemo(() => parseSmartSearch(query), [query]);
@@ -197,6 +205,7 @@ function CatalogueApp() {
             </Pressable>
           </View>
           {smartLabel ? <View style={s.smartBanner}><Icon name="sparkles-outline" size={16} color={colors.teal} /><Text style={s.smartText}>{smartLabel}</Text></View> : null}
+          {tab === 'favorites' && <View style={s.savedActions}><Pressable onPress={()=>{changeTab('contact');setMorePage('account');}} style={s.savedShortcut} accessibilityRole="button"><Icon name="person-outline" size={18} color={colors.teal}/><Text style={s.savedShortcutText}>{cloud.selection?'Favoritos da conta · gerir ligação':'Favoritos deste dispositivo · ligar conta'}</Text></Pressable></View>}
           {tab === 'stock' && <View style={s.savedActions}>
             <Pressable onPress={() => setSavedVisible(true)} accessibilityRole="button" style={s.savedShortcut}>
               <Icon name="bookmark-outline" size={18} color={colors.teal} /><Text style={s.savedShortcutText}>Pesquisas guardadas{savedSearches.items.length ? ' (' + savedSearches.items.length + ')' : ''}</Text>
@@ -246,19 +255,20 @@ function CatalogueApp() {
             {catalogue.error && <Notice warning message={catalogue.snapshot ? `${catalogue.error} A mostrar o último stock guardado.` : catalogue.error} />}
             {!catalogue.error && catalogue.isStale && <Notice warning message="O stock precisa de confirmação. Atualiza a lista e confirma a disponibilidade connosco." />}
             {preferences.storageError && <Notice warning message={preferences.storageError} />}
+            {cloud.error && <Notice warning message={cloud.error} />}
             {tab === 'stock' && savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
             {(brand !== 'all' || maxPrice !== null) && <View style={s.activeFilters}>
               {brand !== 'all' && <Chip title={`${brand} ×`} selected onPress={() => setBrand('all')} />}
               {maxPrice !== null && <Chip title={`Até ${formatPrice(maxPrice)} ×`} selected onPress={() => setMaxPrice(null)} />}
             </View>}
           </View>}
-          renderItem={({ item }) => <VehicleCard vehicle={item} priceNote={priceNotes?.get(item.id)} width={cardWidth} favorite={isFavorite(item,preferences.favorites)}
-            comparing={preferences.comparisonIds.includes(item.id)} preferencesReady={preferences.isReady}
-            onOpen={() => openVehicle(item)} onFavorite={() => preferences.toggleFavorite(item.id,item.aliases)} onCompare={() => compareVehicle(item)} />}
+          renderItem={({ item }) => <VehicleCard vehicle={item} priceNote={priceNotes?.get(item.id)} width={cardWidth} favorite={isFavorite(item,favoriteIds)}
+            comparing={preferences.comparisonIds.includes(item.id)} preferencesReady={favoriteReady&&preferences.isReady}
+            onOpen={() => openVehicle(item)} onFavorite={() => toggleFavorite(item)} onCompare={() => compareVehicle(item)} />}
           ListEmptyComponent={<EmptyState loading={catalogue.isLoading}
             icon={tab === 'favorites' ? 'heart-outline' : 'search-outline'}
             title={catalogue.isLoading ? 'A carregar as viaturas' : !catalogue.snapshot ? 'Não foi possível abrir o catálogo' : tab === 'favorites' && !favorites.length ? 'Guarda as tuas preferidas' : 'Sem viaturas para mostrar'}
-            message={catalogue.isLoading ? 'Estamos a consultar todos os anúncios do EletriGO.' : !catalogue.snapshot ? 'Verifica a ligação à Internet e tenta novamente.' : tab === 'favorites' && !favorites.length ? 'Toca no coração de uma viatura para a encontrares aqui. A tua seleção fica guardada neste dispositivo.' : hasFilters ? 'Experimenta outra pesquisa ou ajusta os filtros.' : 'Volta em breve para consultar as novas entradas.'}
+            message={catalogue.isLoading ? 'Estamos a consultar todos os anúncios do EletriGO.' : !catalogue.snapshot ? 'Verifica a ligação à Internet e tenta novamente.' : tab === 'favorites' && !favorites.length ? 'Toca no coração de uma viatura para a encontrares aqui. A tua seleção fica guardada '+(cloud.selection?'na conta EletriGO.':'neste dispositivo.') : hasFilters ? 'Experimenta outra pesquisa ou ajusta os filtros.' : 'Volta em breve para consultar as novas entradas.'}
             action={!catalogue.snapshot && !catalogue.isLoading ? 'Tentar novamente' : hasFilters ? 'Limpar filtros' : tab === 'favorites' ? 'Explorar viaturas' : undefined}
             onAction={!catalogue.snapshot ? () => void catalogue.refresh() : hasFilters ? resetFilters : () => changeTab('stock')} />}
           ListFooterComponent={filtered.length > 0 ? <Text style={[s.listFooter, s.catalogueFooter]}>Disponibilidade sujeita a confirmação.{tab === 'favorites' ? '\nSó aparecem favoritos que continuam no stock atual.' : '\nDesliza para baixo para atualizar.'}</Text> : undefined}
@@ -297,9 +307,11 @@ function CatalogueApp() {
         <Pressable accessibilityRole="button" onPress={() => setMorePage('menu')} style={s.backLink}>
           <Icon name="chevron-back" color={colors.tealInk} /><Text style={s.sourceLink}>Mais</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={s.pageTitle}>{morePage === 'alerts' ? 'Alertas de stock' : 'Notícias e guias'}</Text>
-        {morePage === 'alerts' ? <>
+        <Text accessibilityRole="header" style={s.pageTitle}>{morePage === 'alerts' ? 'Alertas de stock' : morePage==='account'?'Conta e guardados':'Notícias e guias'}</Text>
+        {morePage==='account'?<CloudAccountPanel cloud={cloud} favorites={preferences.favorites} searches={savedSearches.items} items={items} open={url=>void openFinancePortal(url)} onVehicle={id=>setSelectedId(id)} currentSearch={currentSearch}/>:morePage === 'alerts' ? <>
           <Text style={s.lead}>Os avisos aparecem quando abres ou atualizas a app. Com a app fechada, não são enviadas notificações.</Text>
+          <Button title={'Avisos da conta'+(cloudUnread?' ('+cloudUnread+')':'')} variant="secondary" onPress={()=>setMorePage('account')}/>
+          <Text style={s.articleMeta}>Alertas locais neste dispositivo</Text>
           {alerts.error && <Notice warning message="O armazenamento de alertas está indisponível. As alterações ficam nesta sessão." />}
           {catalogue.isStale && <Notice warning message="A aguardar stock atualizado para verificar novos alertas." />}
           <View style={s.technicalCard}>{(Object.keys(alertTypes) as AlertType[]).map(kind =>
@@ -308,7 +320,7 @@ function CatalogueApp() {
             </View>)}</View>
           {!alerts.state.events.length ? <EmptyState loading={!alerts.ready} icon="notifications-outline" title={alerts.ready ? 'Ainda não há avisos' : 'A carregar avisos'}
             message="Guarda pesquisas ou marca favoritos para acompanhar as próximas alterações do stock." /> : <>
-            {unread > 0 && <Button title="Marcar todos como lidos" variant="secondary" onPress={alerts.markRead} />}
+            {alerts.state.events.some(e=>e.unread) && <Button title="Marcar todos como lidos" variant="secondary" onPress={alerts.markRead} />}
             {alerts.state.events.map(event => <View key={event.key} style={s.technicalCard}>
               <Text style={s.articleMeta}>{[event.unread ? 'Por ler' : '', dateLabel(event.date)].filter(Boolean).join(' · ')}</Text>
               <Text style={s.externalTitle}>{event.title}</Text><Text style={s.infoCopy}>{event.detail}</Text>
@@ -325,7 +337,8 @@ function CatalogueApp() {
       </ScrollView>}
       {tab === 'contact' && morePage === 'menu' && <ScrollView contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
         <Text style={s.eyebrow}>FERRAMENTAS E CONTACTOS</Text><Text accessibilityRole="header" style={s.pageTitle}>Tudo à mão</Text>
-        <Text style={s.lead}>As ferramentas da AutoValorPT para preparares a tua próxima escolha.</Text>
+        <Text style={s.lead}>As ferramentas do EletriGO para preparares a tua próxima escolha.</Text>
+        <Button title={cloud.selection?'Conta EletriGO ligada':'Ligar conta EletriGO'} icon="person-outline" onPress={()=>setMorePage('account')}/>
         <ExternalLink title="Gerir o meu stock" description="Área de gestão do anunciante, na mesma conta EletriGO."
           icon="create-outline" onPress={() => void openFinancePortal('https://eletrigo.pt/conta')} />
         <ExternalLink title="Gestão AutoValorPT" description="Área privada de stock sincronizado para a administração." icon="create-outline" onPress={() => void openExternal(stockManagementUrl())} />
@@ -377,6 +390,8 @@ function CatalogueApp() {
         <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Pesquisas guardadas</Text><IconButton name="close" label="Fechar pesquisas" onPress={() => setSavedVisible(false)} /></View>
         <ScrollView contentContainerStyle={s.filterContent}>
           <Text style={s.lead}>Guarda as tuas preferências e volta a pesquisar no stock atual sem configurar tudo novamente.</Text>
+          <Button title="Pesquisas e avisos da conta" variant="secondary" onPress={()=>{setSavedVisible(false);setTab('contact');setMorePage('account');}}/>
+          {cloud.selection&&sharedQuery(currentSearch)!==''&&<Button title="Guardar pesquisa atual na conta" disabled={cloud.busy} variant="secondary" onPress={()=>void cloud.change({action:'save',query:sharedQuery(currentSearch)})}/>}
           {savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
           {!savedSearches.isReady ? <EmptyState loading title="A carregar pesquisas" message="A consultar as preferências deste dispositivo." /> :
             savedSearches.items.length === 0 ? <EmptyState icon="bookmark-outline" title="Ainda não guardaste pesquisas" message="Pesquisa por uma marca, um orçamento ou uma motorização e toca em Guardar." action="Explorar viaturas" onAction={() => { setSavedVisible(false); changeTab('stock'); }} /> :
@@ -414,9 +429,9 @@ function CatalogueApp() {
       <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style="dark" />
         <View style={s.modalHeader}><Text style={s.modalTitle}>A tua próxima viatura</Text><View style={s.inlineActions}>
-          {selected && <IconButton name={isFavorite(selected,preferences.favorites) ? 'heart' : 'heart-outline'}
-            selected={isFavorite(selected,preferences.favorites)} disabled={!preferences.isReady}
-            label={isFavorite(selected,preferences.favorites) ? 'Retirar dos favoritos' : 'Guardar nos favoritos'} onPress={() => preferences.toggleFavorite(selected.id,selected.aliases)} />}
+          {selected && <IconButton name={isFavorite(selected,favoriteIds) ? 'heart' : 'heart-outline'}
+            selected={isFavorite(selected,favoriteIds)} disabled={!favoriteReady}
+            label={isFavorite(selected,favoriteIds) ? 'Retirar dos favoritos' : 'Guardar nos favoritos'} onPress={() => toggleFavorite(selected)} />}
           <IconButton name="close" label="Fechar viatura" onPress={closeVehicle} /></View></View>
         {selected ? <>
           <ScrollView contentContainerStyle={s.detailContent}>

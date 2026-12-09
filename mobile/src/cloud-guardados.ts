@@ -1,0 +1,64 @@
+import { isVehicleId, cleanVehicleIds, normalizeTimestamp } from './catalogue.ts';
+import { parseSmartSearch } from './smart-search.ts';
+import type { SavedSearch } from './saved-searches.ts';
+export const GUARDADOS_URL='https://eletrigo.pt/guardados';
+const ENDPOINT='https://eletrigo.pt/api/guardados';
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const tokenPattern=/^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/;
+const record=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
+const queryKeys=new Set(['q','motor','marca','modelo','precoAte','precoDesde','anoDesde','anoAte','kmAte','combustivel','local','vendedor','autonomiaDesde','bateriaDesde','dadosTecnicos']);
+export type SharedSearch={query:string;enabled:boolean;unread:string[]};
+export type SharedSelection={version:number;favorites:string[];searches:SharedSearch[];account:{name:string;expiresAt?:string}};
+export type Pairing={id:string;token:string;code:string;url:string;expiresIn:number};
+export type SharedAction={action:'favorite';id:string;saved:boolean}|{action:'save'|'remove'|'enable'|'disable'|'read';query:string}|{action:'refresh'|'clear'}|{action:'import';favorites:string[];searches:string[]};
+export class CloudError extends Error{status:number;constructor(status:number,message:string){super(message);this.status=status;}}
+function validQuery(value:unknown):value is string{
+ if(typeof value!=='string'||value.length>1500||!value||/[\u0000-\u001f\u007f<>]/.test(value))return false;
+ const p=new URLSearchParams(value);
+ for(const [key,v] of p)if(!queryKeys.has(key)||p.getAll(key).length!==1||!v||v.length>200||/[\u0000-\u001f\u007f<>]/.test(v))return false;
+ return true;
+}
+export function normalizeShared(value:unknown):SharedSelection{
+ if(!record(value)||!Number.isSafeInteger(value.version)||Number(value.version)<0||!Array.isArray(value.favorites)||value.favorites.length>2000||!value.favorites.every(isVehicleId)||!Array.isArray(value.searches)||value.searches.length>12||!record(value.account)||typeof value.account.name!=='string'||value.account.name.length>100)throw Error('Seleção da conta inválida.');
+ const searches:SharedSearch[]=value.searches.map(s=>{
+  if(!record(s)||!validQuery(s.query)||typeof s.enabled!=='boolean'||!Array.isArray(s.unread)||s.unread.length>2000||!s.unread.every(isVehicleId))throw Error('Pesquisa da conta inválida.');
+  return {query:s.query,enabled:s.enabled,unread:cleanVehicleIds(s.unread)};
+ });
+ if(new Set(searches.map(s=>s.query)).size!==searches.length)throw Error('Pesquisa repetida.');
+ return {version:Number(value.version),favorites:cleanVehicleIds(value.favorites),searches,account:{name:value.account.name,...(value.account.expiresAt?{expiresAt:normalizeTimestamp(value.account.expiresAt)}:{})}};
+}
+export function normalizePairing(value:unknown):Pairing{
+ if(!record(value)||typeof value.id!=='string'||!uuid.test(value.id)||typeof value.token!=='string'||!tokenPattern.test(value.token)||!value.token.startsWith(value.id+'.')||typeof value.code!=='string'||!/^\d{8}$/.test(value.code)||value.expiresIn!==600||value.url!=='https://eletrigo.pt/ligar-app?pedido='+value.id)throw Error('Não foi possível confirmar o pedido de ligação.');
+ return {id:value.id,token:value.token,code:value.code,url:value.url,expiresIn:600};
+}
+export function sharedQuery(search:SavedSearch):string{
+ const parsed=parseSmartSearch(search.query),p=new URLSearchParams();
+ if(parsed.fuel!=='all'&&search.fuel!=='all'&&parsed.fuel!==search.fuel)return '';
+ const fuel=search.fuel==='all'?parsed.fuel:search.fuel;
+ if(fuel!=='all')p.set('motor',fuel);
+ if(search.brand!=='all')p.set('marca',search.brand);
+ if(parsed.query)p.set('q',parsed.query);
+ const price=Math.min(search.maxPrice??Infinity,parsed.maxPrice??Infinity);if(Number.isFinite(price))p.set('precoAte',String(price));
+ if(parsed.minYear!==null)p.set('anoDesde',String(parsed.minYear));
+ if(parsed.maxMileage!==null)p.set('kmAte',String(parsed.maxMileage));
+ p.sort();const q=p.toString();return validQuery(q)?q:'';
+}
+export function sharedSearchUrl(query:string):string{
+ if(!validQuery(query))throw Error('Pesquisa inválida.');
+ return 'https://eletrigo.pt/?'+new URLSearchParams(query)+'#catalogo';
+}
+export function sharedSearchLabel(query:string):string{
+ if(!validQuery(query))return 'Pesquisa guardada';
+ return [...new URLSearchParams(query)].map(([k,v])=>({q:v,marca:v,motor:v==='electric'?'Elétricos':'Híbridos',precoAte:'Até '+v+' €',kmAte:'Até '+v+' km',anoDesde:'Desde '+v}[k]||k+': '+v)).join(' · ');
+}
+export async function cloudRequest({mode='',token,body,request=fetch}: {mode?:''|'start'|'disconnect';token?:string;body?:object;request?:typeof fetch}={}):Promise<unknown>{
+ if(!['','start','disconnect'].includes(mode)||token!==undefined&&!tokenPattern.test(token))throw Error('Ligação inválida.');
+ const url=ENDPOINT+(mode?'?modo='+mode:''),controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await request(url,{method:body===undefined?'GET':'POST',credentials:'omit',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new CloudError(response.status,record(data)&&typeof data.error==='string'?data.error:'Não foi possível consultar a conta.');
+  return data;
+ }finally{clearTimeout(timeout);}
+}

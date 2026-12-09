@@ -13,5 +13,5 @@ test('commercial contact and charging tool remain available',()=>{
   assert.ok(app.includes('Contactar anunciante'));
   assert.ok(app.includes("https://eletrigo.pt/?viatura="));
   assert.ok(app.includes("title: 'Simular carregamento'"));
-  assert.ok(app.includes('whatsappUrl(selected)'));
+  assert.ok(app.includes('listingContactUrl(selected,!catalogue.isStale&&!catalogue.error)'));
 });
