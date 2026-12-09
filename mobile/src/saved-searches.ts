@@ -2,7 +2,7 @@ import type { CatalogueFuelFilter, SortOrder } from './catalogue';
 
 export const MAX_SAVED_SEARCHES = 12;
 const fuels = ['all', 'electric', 'hybrid'] as const;
-const sorts = ['price-asc', 'price-desc', 'year-desc', 'mileage-asc', 'title'] as const;
+const sorts = ['portal', 'price-asc', 'price-desc', 'year-desc', 'mileage-asc', 'range-desc', 'battery-desc', 'title'] as const;
 export interface SavedSearch {
   query: string;
   fuel: CatalogueFuelFilter;
