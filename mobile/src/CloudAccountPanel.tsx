@@ -2,6 +2,7 @@ import React from 'react';
 import {Alert,StyleSheet,Text,View} from 'react-native';
 import {Button,Notice,colors} from './ui';
 import {GUARDADOS_URL,sharedQuery,sharedSearchLabel,sharedSearchUrl} from './cloud-guardados';
+import {PORTAL_ACCOUNT_ROUTES} from './portal';
 import type {CloudGuardados} from './useCloudGuardados';
 import type {SavedSearch} from './saved-searches';
 import type {Vehicle} from './catalogue';
@@ -10,12 +11,12 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
 }){
  const selection=cloud.selection,q=currentSearch?sharedQuery(currentSearch):'';
  return <View style={s.card}>
-  <Text accessibilityRole="header" style={s.title}>A tua conta EletriGO</Text>
-  <Text style={s.text}>Liga a conta para partilhar favoritos e pesquisas com o site. Não precisas de conta para consultar os anúncios ou usar os guardados locais.</Text>
+  <Text accessibilityRole="header" style={s.title}>Favoritos e pesquisas partilhados</Text>
+  <Text style={s.text}>Liga os teus guardados ao site EletriGO. Esta ligação não dá acesso à administração nem à gestão de anúncios. Podes consultar e comparar viaturas sem conta.</Text>
   {cloud.error&&<Notice warning message={cloud.error}/>}
-  {!selection&&!cloud.pairing&&<Button title="Ligar conta EletriGO" disabled={cloud.busy} onPress={()=>void cloud.begin()}/>}
+  {!selection&&!cloud.pairing&&<Button title="Ligar os meus guardados" disabled={cloud.busy} onPress={()=>void cloud.begin()}/>}
   {!selection&&cloud.pairing&&<>
-   <Text style={s.text}>Código de ligação (válido por 10 minutos). Introduz este código apenas no portal oficial.</Text>
+   <Text style={s.text}>1. Autoriza no portal com este código (válido por 10 minutos). 2. Regressa à aplicação e confirma a ligação.</Text>
    <Text selectable accessibilityLabel="Código de ligação" style={s.code}>{cloud.pairing.code}</Text>
    <Button title="Autorizar no portal" onPress={()=>open(cloud.pairing!.url)} disabled={cloud.busy}/>
    <Button title="Confirmar ligação" variant="secondary" onPress={()=>void cloud.refresh()} disabled={cloud.busy}/>
@@ -38,10 +39,9 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
      {search.unread.length>0&&<Button title="Marcar novidades como vistas" variant="secondary" disabled={cloud.busy} onPress={()=>void cloud.change({action:'read',query:search.query})}/>}
      <Button title="Retirar pesquisa da conta" variant="secondary" disabled={cloud.busy} onPress={()=>void cloud.change({action:'remove',query:search.query})}/>
    </View>)}
-   <Button title="Desligar conta neste dispositivo" variant="secondary" onPress={()=>void cloud.disconnect()}/>
+   <Button title="Desligar guardados neste dispositivo" variant="secondary" onPress={()=>void cloud.disconnect()}/>
   </>}
-  <Button title="Abrir a minha conta no portal" variant="secondary" onPress={()=>open('https://eletrigo.pt/conta')}/>
-  <Button title="Apagar a minha conta EletriGO" variant="secondary" onPress={()=>open('https://eletrigo.pt/apagar-conta')}/>
+  <Button title="Áreas EletriGO e gestão da conta" variant="secondary" onPress={()=>open(PORTAL_ACCOUNT_ROUTES.entry)}/>
   <Button title="Gerir guardados no site" variant="secondary" onPress={()=>open(GUARDADOS_URL)}/>
  </View>;
 }
