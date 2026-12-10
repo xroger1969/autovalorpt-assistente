@@ -1,4 +1,4 @@
-import { isVehicleId, cleanVehicleIds, normalizeTimestamp } from './catalogue.ts';
+import { isVehicleId, cleanVehicleIds, normalizeTimestamp,SELLER_LABELS,isSellerFilter } from './catalogue.ts';
 import { parseSmartSearch } from './smart-search.ts';
 import type { SavedSearch } from './saved-searches.ts';
 export const GUARDADOS_URL='https://eletrigo.pt/guardados';
@@ -45,6 +45,7 @@ export function sharedQuery(search:SavedSearch):string{
  const fuel=search.fuel==='all'?parsed.fuel:search.fuel;
  if(fuel!=='all')p.set('motor',fuel);
  if(search.brand!=='all')p.set('marca',search.brand);
+ if(search.seller&&search.seller!=='all'&&isSellerFilter(search.seller))p.set('vendedor',search.seller);
  if(parsed.query)p.set('q',parsed.query);
  const price=Math.min(search.maxPrice??Infinity,parsed.maxPrice??Infinity);if(Number.isFinite(price))p.set('precoAte',String(price));
  if(parsed.minYear!==null)p.set('anoDesde',String(parsed.minYear));
@@ -57,7 +58,7 @@ export function sharedSearchUrl(query:string):string{
 }
 export function sharedSearchLabel(query:string):string{
  if(!validQuery(query))return 'Pesquisa guardada';
- return [...new URLSearchParams(query)].map(([k,v])=>(({q:v,marca:v,motor:v==='electric'?'Elétricos':'Híbridos',precoAte:'Até '+v+' €',kmAte:'Até '+v+' km',anoDesde:'Desde '+v} as Record<string,string>)[k]||k+': '+v)).join(' · ');
+ return [...new URLSearchParams(query)].map(([k,v])=>(({vendedor:isSellerFilter(v)?SELLER_LABELS[v]:v,q:v,marca:v,motor:v==='electric'?'Elétricos':'Híbridos',precoAte:'Até '+v+' €',kmAte:'Até '+v+' km',anoDesde:'Desde '+v} as Record<string,string>)[k]||k+': '+v)).join(' · ');
 }
 export async function cloudRequest({mode='',token,body,request=fetch}: {mode?:''|'start'|'disconnect';token?:string;body?:object;request?:typeof fetch}={}):Promise<unknown>{
  if(!['','start','disconnect'].includes(mode)||token!==undefined&&!tokenPattern.test(token))throw Error('Ligação inválida.');

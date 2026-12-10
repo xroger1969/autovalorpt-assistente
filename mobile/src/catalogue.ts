@@ -49,10 +49,14 @@ export interface Snapshot {
 
 export type FuelCategory = 'electric' | 'hybrid' | 'diesel' | 'petrol' | 'other';
 export type SortOrder = 'portal' | 'price-asc' | 'price-desc' | 'year-desc' | 'mileage-asc' | 'range-desc' | 'battery-desc' | 'title';
+export const SELLER_LABELS = {all:'Todos os anunciantes',own:'Stock AutoValorPT',stand:'Stands / empresas',particular:'Particulares'} as const;
+export type SellerFilter=keyof typeof SELLER_LABELS;
+export function isSellerFilter(value:unknown):value is SellerFilter{return typeof value==='string'&&Object.hasOwn(SELLER_LABELS,value);}
 export interface VehicleFilters {
   query?: string;
   fuel?: CatalogueFuelFilter;
   brand?: string;
+  seller?: SellerFilter;
   maxPrice?: number | string | null;
   sort?: SortOrder;
   favoritesOnly?: boolean;
@@ -298,7 +302,7 @@ function isElectrifiedVehicle({ fuel }: Pick<Vehicle, 'fuel'>): boolean {
 export function vehicleFuelCategory(item: Pick<Vehicle,'fuel'|'fuelGroup'>): FuelCategory { return item.fuelGroup ?? fuelCategory(item.fuel); }
 
 export function filterVehicles(items: readonly Vehicle[], {
-  query = '', fuel = 'all', brand = 'all', maxPrice = null,
+  query = '', fuel = 'all', brand = 'all', seller = 'all', maxPrice = null,
   sort = 'price-asc', favoritesOnly = false, favoriteIds = [],
 }: VehicleFilters = {}): Vehicle[] {
   const words = fold(query).split(' ').filter(Boolean);
@@ -309,9 +313,10 @@ export function filterVehicles(items: readonly Vehicle[], {
     const category = vehicleFuelCategory(item);
     if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
     if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
+    if(seller!=='all'&&(item.seller!==seller||(seller==='own'&&item.contactName!=='AutoValorPT')))return false;
     if (limit !== null && Number.isFinite(limit) && item.price > limit) return false;
     if (favoritesOnly && !favorites.has(item.id) && !item.aliases?.some(id=>favorites.has(id))) return false;
-    const searchable = fold(`${item.title} ${item.brand} ${item.fuel} ${item.year ?? ''} ${item.id}`);
+    const searchable = fold(`${item.title} ${item.brand} ${item.fuel} ${item.year ?? ''} ${item.id} ${item.location??''} ${item.contactName??''} ${item.seller?SELLER_LABELS[item.seller]:''}`);
     return words.every(word => searchable.includes(word));
   });
   const title = (a: Vehicle, b: Vehicle): number => collator.compare(a.title, b.title) || collator.compare(a.id, b.id);

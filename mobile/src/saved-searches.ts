@@ -1,4 +1,4 @@
-import type { CatalogueFuelFilter, SortOrder } from './catalogue';
+import {isSellerFilter,SELLER_LABELS,type CatalogueFuelFilter,type SortOrder,type SellerFilter} from './catalogue.ts';
 
 export const MAX_SAVED_SEARCHES = 12;
 const fuels = ['all', 'electric', 'hybrid'] as const;
@@ -8,6 +8,7 @@ export interface SavedSearch {
   fuel: CatalogueFuelFilter;
   brand: string;
   maxPrice: number | null;
+  seller?: SellerFilter;
   sort: SortOrder;
 }
 
@@ -22,13 +23,15 @@ export function sanitizeSearch(value: unknown): SavedSearch | null {
   if (query.length > 200 || !brand || brand.length > 100 || /[\u0000-\u001f\u007f<>]/.test(query + brand)) return null;
   const maxPrice = r.maxPrice;
   if (maxPrice !== null && (typeof maxPrice !== 'number' || !Number.isFinite(maxPrice) || maxPrice <= 0 || maxPrice > 9_999_999)) return null;
-  if (!query && r.fuel === 'all' && brand === 'all' && maxPrice === null) return null;
-  return { query, fuel: r.fuel as CatalogueFuelFilter, brand, maxPrice: maxPrice as number | null, sort: r.sort as SortOrder };
+  if(r.seller!==undefined&&!isSellerFilter(r.seller))return null;
+  const seller=r.seller??'all';
+  if (!query && r.fuel === 'all' && brand === 'all' && maxPrice === null&&seller==='all') return null;
+  return { query, fuel: r.fuel as CatalogueFuelFilter, brand, maxPrice: maxPrice as number | null, ...(seller!=='all'?{seller}:{}), sort: r.sort as SortOrder };
 }
 
 export function savedSearchKey(search: SavedSearch): string {
   const fold = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  return JSON.stringify([fold(search.query), search.fuel, fold(search.brand), search.maxPrice, search.sort]);
+  return JSON.stringify([fold(search.query), search.fuel, fold(search.brand), search.maxPrice, search.sort,search.seller??'all']);
 }
 
 export function cleanSavedSearches(value: unknown): SavedSearch[] {
@@ -52,6 +55,7 @@ export function savedSearchTitle(search: SavedSearch, priceLabel: (value: number
     search.fuel === 'electric' ? 'Elétricos' : search.fuel === 'hybrid' ? 'Híbridos' : '',
     search.brand === 'all' ? '' : search.brand,
     search.maxPrice === null ? '' : 'Até ' + priceLabel(search.maxPrice),
+    search.seller&&search.seller!=='all'?SELLER_LABELS[search.seller]:'',
   ].filter(Boolean).join(' · ');
 }
 

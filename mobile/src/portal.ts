@@ -1,5 +1,5 @@
 import type { SavedSearch } from './saved-searches.ts';
-import {isVehicleId} from './catalogue.ts';
+import {isVehicleId,isSellerFilter} from './catalogue.ts';
 
 const ORIGIN='https://eletrigo.pt';
 export const PORTAL_URLS={
@@ -11,6 +11,7 @@ export const PORTAL_URLS={
   guides:ORIGIN+'/guias',
   stands:ORIGIN+'/stands',
   account:ORIGIN+'/conta',
+  advertise:ORIGIN+'/anunciar',
   saved:ORIGIN+'/guardados',
   terms:ORIGIN+'/termos',
   privacy:ORIGIN+'/privacidade',
@@ -35,6 +36,7 @@ export function portalCatalogueUrl(search:SavedSearch):string{
   if(search.query.trim())p.set('q',search.query.trim().slice(0,200));
   if(search.fuel==='electric'||search.fuel==='hybrid')p.set('motor',search.fuel);
   if(search.brand!=='all'&&search.brand.trim())p.set('marca',search.brand.trim().slice(0,100));
+  if(search.seller&&search.seller!=='all'&&isSellerFilter(search.seller))p.set('vendedor',search.seller);
   if(typeof search.maxPrice==='number'&&Number.isFinite(search.maxPrice)&&search.maxPrice>0)p.set('precoAte',String(search.maxPrice));
   const order:Partial<Record<SavedSearch['sort'],string>>={'price-asc':'preco','mileage-asc':'km','year-desc':'ano','range-desc':'autonomia','battery-desc':'bateria'};
   const sort=order[search.sort];if(sort)p.set('ordem',sort);

@@ -57,7 +57,7 @@ export function useCatalogue(): CatalogueState {
     const promise = Promise.resolve().then(async () => {
       try {
         const response = await fetch(ELETRIGO_ENDPOINT, {
-          method: 'GET', credentials: 'omit', signal: controller.signal,
+          method: 'GET', credentials: 'omit', redirect:'error', signal: controller.signal,
           headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
         });
         if (!response.ok) throw new PublicCatalogueError('O catálogo está temporariamente indisponível. Tente atualizar dentro de instantes.');
