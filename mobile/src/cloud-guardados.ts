@@ -18,6 +18,14 @@ function validQuery(value:unknown):value is string{
  for(const [key,v] of p)if(!queryKeys.has(key)||p.getAll(key).length!==1||!v||v.length>200||/[\u0000-\u001f\u007f<>]/.test(v))return false;
  return true;
 }
+// PostgreSQL may send up to six fractional digits; truncate, never extend the expiry.
+export function normalizeAccountExpiry(value:unknown):string{
+ if(typeof value!=='string')throw Error('Não foi possível confirmar a validade da ligação à conta.');
+ const m=/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+ if(!m)throw Error('Não foi possível confirmar a validade da ligação à conta.');
+ try{return normalizeTimestamp(m[1]+'.'+(m[2]||'').padEnd(3,'0').slice(0,3)+m[3]);}
+ catch{throw Error('Não foi possível confirmar a validade da ligação à conta.');}
+}
 export function normalizeShared(value:unknown):SharedSelection{
  if(!record(value)||!Number.isSafeInteger(value.version)||Number(value.version)<0||!Array.isArray(value.favorites)||value.favorites.length>2000||!value.favorites.every(isVehicleId)||!Array.isArray(value.searches)||value.searches.length>12||!record(value.account)||typeof value.account.name!=='string'||value.account.name.length>100)throw Error('Seleção da conta inválida.');
  const searches:SharedSearch[]=value.searches.map(s=>{
@@ -25,7 +33,7 @@ export function normalizeShared(value:unknown):SharedSelection{
   return {query:s.query,enabled:s.enabled,unread:cleanVehicleIds(s.unread)};
  });
  if(new Set(searches.map(s=>s.query)).size!==searches.length)throw Error('Pesquisa repetida.');
- return {version:Number(value.version),favorites:cleanVehicleIds(value.favorites),searches,account:{name:value.account.name,...(value.account.expiresAt?{expiresAt:normalizeTimestamp(value.account.expiresAt)}:{})}};
+ return {version:Number(value.version),favorites:cleanVehicleIds(value.favorites),searches,account:{name:value.account.name,...(value.account.expiresAt!==undefined?{expiresAt:normalizeAccountExpiry(value.account.expiresAt)}:{})}};
 }
 export function normalizePairing(value:unknown):Pairing{
  if(!record(value)||typeof value.id!=='string'||!uuid.test(value.id)||typeof value.token!=='string'||!tokenPattern.test(value.token)||!value.token.startsWith(value.id+'.')||typeof value.code!=='string'||!/^\d{8}$/.test(value.code)||value.expiresIn!==600||value.url!=='https://eletrigo.pt/ligar-app?pedido='+value.id)throw Error('Não foi possível confirmar o pedido de ligação.');
