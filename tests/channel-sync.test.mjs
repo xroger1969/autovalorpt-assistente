@@ -14,7 +14,7 @@ const car = (id = 'ID8Qapp01', overrides = {}) => ({
 const appPayload = (items = [car()], overrides = {}) => ({ ok: true, updatedAt, revision: 'a'.repeat(64), total: items.length, items, ...overrides });
 const siteCar = (item = car(), overrides = {}) => ({
   id: item.id, title: item.title, make: item.brand, year: item.year, km: item.mileage,
-  price: item.price, fuelLabel: item.fuel, fuelGroup: 'electric', ...overrides,
+  price: item.price, fuelLabel: item.fuel, fuelGroup: 'electric', photos: ['/media/viaturas/'+item.id+'/0123456789abcdef.webp'], ...overrides,
 });
 const sitePayload = (vehicles = [siteCar()], overrides = {}) => ({ vehicles, updatedAt: '2026-12-03T10:40:00.000Z', ...overrides });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
@@ -88,7 +88,7 @@ test('equal totals cannot hide a missing car, an extra car or a changed price', 
 
 test('independent marketplace ads and authorised photo exclusions do not create false stock discrepancies', async () => {
   const result = await inspectChannelSync(fixture(appPayload(), sitePayload([
-    siteCar(car(), { photos: ['/media/viaturas/cover.webp'] }),
+    siteCar(car(), { photos: ['/media/viaturas/'+car().id+'/0123456789abcdef.webp'] }),
     { id: 'ad_12345678-1234-1234-1234-123456789012', sellerName: 'Outro stand' },
   ])));
   assert.equal(result.site.status, 'synced');
@@ -185,4 +185,32 @@ test('dashboard endpoint requires an admin session, accepts only read-only statu
   const anonymous = response();
   await stockRoute({ method: 'GET', query: { integration: 'channel-sync', action: 'status' }, headers: {} }, anonymous);
   assert.equal(anonymous.code, 401);
+});
+
+
+test('matching data with missing galleries is a partial sync, not complete', async () => {
+  const a=car('ID8Qapp01'), b=car('ID8Qapp02');
+  const result=await inspectChannelSync(fixture(appPayload([a,b]),sitePayload([siteCar(a,{photos:[]}),siteCar(b)])));
+  assert.equal(result.site.matchedCount,2);
+  assert.equal(result.site.dataConfirmed,true);
+  assert.equal(result.site.photoReferencesChecked,true);
+  assert.equal(result.site.missingPhotoCount,1);
+  assert.equal(result.site.unknownPhotoCount,0);
+  assert.equal(result.site.status,'unverified');
+  assert.equal(result.site.reason,'photos_pending');
+});
+test('unknown, foreign and duplicate photo references do not count as gallery confirmation', async () => {
+  const a=car();
+  for(const photos of [undefined,null,['/media/viaturas/ID8Qapp02/0123456789abcdef.webp'],['https://example.invalid/a.jpg'],['/media/viaturas/'+a.id+'/0123456789abcdef.webp','/media/viaturas/'+a.id+'/0123456789abcdef.webp']]){
+    const result=await inspectChannelSync(fixture(appPayload([a]),sitePayload([siteCar(a,{photos})])));
+    assert.equal(result.site.status,'unverified');
+    assert.equal(result.site.unknownPhotoCount,1);
+  }
+});
+test('an authorised shortened gallery does not falsely fail stock synchronization', async () => {
+  const a=car();
+  a.images=[a.image,'https://ireland.apollo.olxcdn.com/v1/files/additional/image'];
+  const result=await inspectChannelSync(fixture(appPayload([a]),sitePayload([siteCar(a)])));
+  assert.equal(result.site.status,'synced');
+  assert.equal(result.site.shorterGalleryCount,1);
 });

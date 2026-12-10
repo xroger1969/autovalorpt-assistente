@@ -11,7 +11,7 @@ const snapshot = { ok: true, revision: 'a'.repeat(64), updatedAt: time, total: 1
 const receipt = { ok: true, status: 'synchronized', count: 1, sourceRevision: snapshot.revision,
   sourceUpdatedAt: time, checkedAt: time, removedCount: 1 };
 const visible = { updatedAt: time, vehicles: [{ id: vehicle.id, title: vehicle.title, make: vehicle.brand,
-  year: vehicle.year, km: vehicle.mileage, price: vehicle.price, fuelLabel: vehicle.fuel, fuelGroup: 'electric' }] };
+  year: vehicle.year, km: vehicle.mileage, price: vehicle.price, fuelLabel: vehicle.fuel, fuelGroup: 'electric', photos: ['/media/viaturas/'+vehicle.id+'/0123456789abcdef.webp'] }] };
 const json = value => new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } });
 function fixture() {
   const calls = []; const data = { receipt, visible };
@@ -83,4 +83,16 @@ test('invalid, oversized or non-JSON upstream responses remain unconfirmed witho
     const sync = createEletrigoSync({ env: { AUTOVALOR_SYNC_SECRET: secret }, fetchImpl: async () => response });
     await assert.rejects(sync(snapshot), error => /^site_sync_(unavailable|invalid_response)$/.test(error.code) && !error.message.includes('private provider error'));
   }
+});
+
+
+test('successful import receipt plus empty public gallery never means complete synchronization', async () => {
+ const f=fixture();
+ f.data.visible={...visible,vehicles:[{...visible.vehicles[0],photos:[]}]};
+ const result=await f.sync(snapshot);
+ assert.equal(result.status,'unverified');
+ assert.equal(result.confirmed,false);
+ assert.equal(result.dataConfirmed,true);
+ assert.equal(result.reason,'site_sync_photos_pending');
+ assert.equal(result.missingPhotoCount,1);
 });

@@ -48,7 +48,11 @@
       if (names.length) changes.push(label + ': ' + names.slice(0, 8).join('; ') + (names.length > 8 ? '; e mais ' + (names.length - 8) : '') + '.');
     }
     if (data.status === 'partial') {
-      if (data.site?.status !== 'synced') changes.push('Site EletriGO: atualização por confirmar.');
+      if (data.site?.reason === 'site_sync_photos_pending' && data.site?.dataConfirmed === true) {
+        const missing = validCount(data.site.missingPhotoCount) ? data.site.missingPhotoCount : 0;
+        const unknown = validCount(data.site.unknownPhotoCount) ? data.site.unknownPhotoCount : 0;
+        changes.push('Site EletriGO: dados atualizados; ' + missing + ' viatura(s) sem fotografias e ' + unknown + ' galeria(s) por confirmar. Rever a galeria antes de considerar a sincronização concluída.');
+      } else if (data.site?.status !== 'synced') changes.push('Site EletriGO: atualização por confirmar.');
       if (data.catalog?.catalogConfirmed !== true) changes.push('Catálogo Meta / WhatsApp: atualização por confirmar.');
     }
     $('syncChanges').textContent = changes.join(' ');
