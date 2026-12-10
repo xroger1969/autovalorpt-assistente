@@ -18,6 +18,16 @@ export const PORTAL_URLS={
   salesFriend:'https://apps.apple.com/pt/app/salesfriend/id6822905424',
 } as const;
 
+// These areas share one authenticated web portal. Native guardados tokens
+// never grant administrator or advertiser permissions.
+export const PORTAL_ACCOUNT_ROUTES={
+  entry:PORTAL_URLS.account,
+  administrator:ORIGIN+'/admin',
+  stand:ORIGIN+'/conta?area=stand',
+  particular:ORIGIN+'/conta?area=particular',
+  deletion:ORIGIN+'/apagar-conta',
+} as const;
+
 // Reuse the official search rather than implementing a second version of its
 // advanced rules. Pass only public search criteria; never tokens or user IDs.
 export function portalCatalogueUrl(search:SavedSearch):string{
