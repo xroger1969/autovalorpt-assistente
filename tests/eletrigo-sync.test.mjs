@@ -90,3 +90,11 @@ test('successful receipt cannot turn a photo-less listing into confirmed synchro
  const result=await f.sync(snapshot);
  assert.equal(result.confirmed,false);assert.equal(result.status,'unverified');assert.equal(result.reason,'photos_pending');assert.equal(result.noPhotoCount,1);
 });
+
+test('new private gallery review is reported separately from successful stock reconciliation',async()=>{
+ const f=fixture();f.data.receipt={...receipt,photoReview:{pending:10,prepared:5,failed:1}};
+ const result=await f.sync(snapshot);
+ assert.equal(result.confirmed,false);assert.equal(result.reason,'photos_review_pending');assert.equal(result.photoReviewPending,10);assert.equal(result.photoReviewPrepared,5);assert.equal(result.photoReviewFailed,1);
+ const good=fixture();good.data.receipt={...receipt,photoReview:{pending:0,prepared:0,failed:0}};assert.equal((await good.sync(snapshot)).confirmed,true);
+ const invalid=fixture();invalid.data.receipt={...receipt,photoReview:{pending:0,prepared:3,failed:0}};await assert.rejects(invalid.sync(snapshot),{code:'site_sync_unverified'});
+});

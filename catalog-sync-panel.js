@@ -49,7 +49,9 @@
     }
     if (data.status === 'partial') {
       if (data.site?.reason === 'photos_pending' && validCount(data.site.noPhotoCount)) changes.push('Site EletriGO: '+data.site.noPhotoCount+' viatura(s) sem fotografias. A revisão/importação de fotografias está pendente; repetir a sincronização de stock não resolve.');
-      else if (data.site?.status !== 'synced') changes.push('Site EletriGO: atualização por confirmar.');
+      else if (data.site?.reason!=='photos_review_pending' && data.site?.status !== 'synced') changes.push('Site EletriGO: atualização por confirmar.');
+      if(Number.isSafeInteger(data.site?.photoReviewPending)&&data.site.photoReviewPending>0) changes.push(data.site.photoReviewPending+' fotografia(s) novas por preparar/rever no EletriGO. Abre Administração → Qualidade do catálogo → Fotografias de stock por rever.');
+      if(Number.isSafeInteger(data.site?.photoReviewFailed)&&data.site.photoReviewFailed>0) changes.push(data.site.photoReviewFailed+' descarga(s) de fotografias falharam neste ciclo.');
       if (data.catalog?.catalogConfirmed !== true) changes.push('Catálogo Meta / WhatsApp: atualização por confirmar.');
     }
     $('syncChanges').textContent = changes.join(' ');
