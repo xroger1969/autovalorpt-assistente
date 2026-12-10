@@ -14,7 +14,7 @@ const car = (id = 'ID8Qapp01', overrides = {}) => ({
 const appPayload = (items = [car()], overrides = {}) => ({ ok: true, updatedAt, revision: 'a'.repeat(64), total: items.length, items, ...overrides });
 const siteCar = (item = car(), overrides = {}) => ({
   id: item.id, title: item.title, make: item.brand, year: item.year, km: item.mileage,
-  price: item.price, fuelLabel: item.fuel, fuelGroup: 'electric', ...overrides,
+  price: item.price, fuelLabel: item.fuel, fuelGroup: 'electric', photos: ['/media/viaturas/'+item.id+'/0123456789abcdef.webp'], ...overrides,
 });
 const sitePayload = (vehicles = [siteCar()], overrides = {}) => ({ vehicles, updatedAt: '2026-12-03T10:40:00.000Z', ...overrides });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
@@ -185,4 +185,21 @@ test('dashboard endpoint requires an admin session, accepts only read-only statu
   const anonymous = response();
   await stockRoute({ method: 'GET', query: { integration: 'channel-sync', action: 'status' }, headers: {} }, anonymous);
   assert.equal(anonymous.code, 401);
+});
+
+test('matching cars and prices with missing photos are not a completed sync', async () => {
+  const cars=[car(),car('ID8Qapp02')];
+  const result=await inspectChannelSync(fixture(appPayload(cars),sitePayload([siteCar(cars[0]),siteCar(cars[1],{photos:[]})])));
+  assert.equal(result.site.matchedCount,2);
+  assert.equal(result.site.status,'unverified');
+  assert.equal(result.site.reason,'photos_pending');
+  assert.equal(result.site.photoCoverageChecked,true);
+  assert.equal(result.site.noPhotoCount,1);
+  assert.deepEqual(result.site.noPhotoIds,[cars[1].id]);
+  assert.equal(result.site.photosCompared,false);
+  for(const photos of [undefined,null,[''],[123]]){
+    const bad=await inspectChannelSync(fixture(appPayload(),sitePayload([siteCar(car(),{photos})])));
+    assert.equal(bad.site.status,'unverified');
+    assert.equal(bad.site.reason,'photo_coverage_unverified');
+  }
 });

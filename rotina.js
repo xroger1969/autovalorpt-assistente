@@ -645,6 +645,8 @@
     text('siteSyncSummary', siteStatus === 'synced' ? 'Viaturas, preços e dados principais comparados com o catálogo da app. O stock coincide.'
       : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.'
       : siteStatus === 'stale' ? 'A última atualização do stock precisa de ser confirmada antes de dar a sincronização como concluída.'
+      : siteStatus === 'unverified' && site.reason === 'photos_pending' && validCount(site.noPhotoCount) ? count(site.noPhotoCount)+' viatura(s) sem fotografias no site. Rever/importar as galerias; não apagar e voltar a sincronizar.'
+      : siteStatus === 'unverified' && site.reason === 'photo_coverage_unverified' ? 'Não foi possível verificar as referências de fotografias do site.'
       : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
       : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.');
     text('siteSyncTime', times(site, 'Dados do site atualizados em '));
