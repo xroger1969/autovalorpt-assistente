@@ -20,10 +20,10 @@ import { useSavedSearches } from './src/useSavedSearches';
 import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { ADVERTISE_URL, BIO_LINKS } from './src/links';
-import { PORTAL_URLS, portalCatalogueUrl, portalListingUrl, portalNoticeUrl } from './src/portal';
+import { PORTAL_URLS, PORTAL_ACCOUNT_ROUTES, portalCatalogueUrl, portalListingUrl, portalNoticeUrl } from './src/portal';
 import {
   formatMileage, formatPrice, vehicleFuelCategory, FUEL_LABELS, incomingVehicleId,
-  whatsappUrl, vehicleShareMessage, vehicleShareUrl, stockManagementUrl, WHATSAPP_NUMBER, listingContactUrl, sellerLabel, findVehicle, isFavorite,
+  whatsappUrl, vehicleShareMessage, vehicleShareUrl, WHATSAPP_NUMBER, listingContactUrl, sellerLabel, findVehicle, isFavorite,
   type CatalogueFuelFilter, type SortOrder, type Vehicle,
 } from './src/catalogue';
 import { BrandMark, Button, Chip, colors, EmptyState, Icon, IconButton, Notice, VehicleImage, type IconName } from './src/ui';
@@ -315,7 +315,7 @@ function CatalogueApp() {
         <Pressable accessibilityRole="button" onPress={() => setMorePage('menu')} style={s.backLink}>
           <Icon name="chevron-back" color={colors.tealInk} /><Text style={s.sourceLink}>Mais</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={s.pageTitle}>{morePage === 'alerts' ? 'Alertas de stock' : morePage==='account'?'Conta e guardados':'Notícias e guias'}</Text>
+        <Text accessibilityRole="header" style={s.pageTitle}>{morePage === 'alerts' ? 'Alertas de stock' : morePage==='account'?'Favoritos e pesquisas partilhados':'Notícias e guias'}</Text>
         {morePage==='account'?<CloudAccountPanel cloud={cloud} favorites={preferences.favorites} searches={savedSearches.items} items={items} open={url=>void openFinancePortal(url)} onVehicle={id=>setSelectedId(id)} currentSearch={currentSearch}/>:morePage === 'alerts' ? <>
           <Text style={s.lead}>Os avisos aparecem quando abres ou atualizas a app. Com a app fechada, não são enviadas notificações.</Text>
           <Button title={'Avisos da conta'+(cloudUnread?' ('+cloudUnread+')':'')} variant="secondary" onPress={()=>setMorePage('account')}/>
@@ -344,24 +344,27 @@ function CatalogueApp() {
         </View>)}
       </ScrollView>}
       {tab === 'contact' && morePage === 'menu' && <ScrollView contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
-        <Text style={s.eyebrow}>FERRAMENTAS E CONTACTOS</Text><Text accessibilityRole="header" style={s.pageTitle}>Tudo à mão</Text>
-        <Text style={s.lead}>As ferramentas do EletriGO para preparares a tua próxima escolha.</Text>
-        <Button title={cloud.selection?'Conta EletriGO ligada':'Ligar conta EletriGO'} icon="person-outline" onPress={()=>setMorePage('account')}/>
-        <ExternalLink title="Gerir o meu stock" description="Área de gestão do anunciante, na mesma conta EletriGO."
-          icon="create-outline" onPress={() => void openFinancePortal('https://eletrigo.pt/conta')} />
-        <ExternalLink title="Gestão AutoValorPT" description="Área privada de stock sincronizado para a administração." icon="create-outline" onPress={() => void openExternal(stockManagementUrl())} />
-        <Button title="Abrir o portal EletriGO completo" icon="open-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.home)} />
-        <Button title="Ver todos os anúncios EletriGO" icon="car-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.catalogue)} />
-        <Button title="Para stands" icon="car-sport-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.stands)} />
-        <Button title="Ferramentas e simulações do portal" icon="calculator-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.tools)} />
-        <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.news)} />
-        <Button title="Guias de compra" icon="book-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.guides)} />
-        <Button title="Guias disponíveis neste dispositivo" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
+        <Text style={s.eyebrow}>ELETRIGO</Text><Text accessibilityRole="header" style={s.pageTitle}>Tudo à mão</Text>
+        <Text style={s.lead}>O teu próximo carro começa aqui.</Text>
+        <Text accessibilityRole="header" style={s.sectionTitle}>Conta e anúncios</Text>
+        <ExternalLink title="Áreas EletriGO" description="Administração, stands e particulares. Entra no portal oficial para aceder apenas à área autorizada da tua conta."
+          icon="person-outline" onPress={() => void openFinancePortal(PORTAL_ACCOUNT_ROUTES.entry)} />
+        <Text accessibilityRole="header" style={s.sectionTitle}>Os meus guardados</Text>
+        <Button title={cloud.selection?'Guardados ligados ao site':'Ligar favoritos e pesquisas ao site'} icon="heart-outline" onPress={()=>setMorePage('account')}/>
+        <Button title="Pesquisas guardadas" icon="bookmark-outline" variant="secondary" onPress={() => setSavedVisible(true)} />
         <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
+        <Text accessibilityRole="header" style={s.sectionTitle}>Ferramentas e informação</Text>
+        <Button title="Ferramentas e simulações do portal" icon="calculator-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.tools)} />
         {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
           icon={tool.icon} onPress={() => void (tool.url===PORTAL_URLS.salesFriend?openExternal(tool.url):openFinancePortal(tool.url))} />)}
         <Text style={s.externalHint}>Os simuladores e a avaliação abrem no navegador e precisam de Internet.</Text>
-        <Button title="Pesquisas guardadas" icon="bookmark-outline" variant="secondary" onPress={() => setSavedVisible(true)} />
+        <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.news)} />
+        <Button title="Guias de compra" icon="book-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.guides)} />
+        <Button title="Guias disponíveis neste dispositivo" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
+        <Button title="Para stands" icon="car-sport-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.stands)} />
+        <Text accessibilityRole="header" style={s.sectionTitle}>Portal oficial</Text>
+        <Button title="Abrir EletriGO.pt" icon="open-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.home)} />
+        <Button title="Catálogo do site" icon="car-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.catalogue)} />
         <Text accessibilityRole="header" style={s.sectionTitle}>Fala connosco</Text>
         <View style={s.contactCard}><BrandMark size={70} style={s.contactAvatar} />
           <Text style={s.contactName}>AutoValorPT</Text><Text style={s.contactNumber}>+351 965 637 736</Text>
@@ -375,7 +378,8 @@ function CatalogueApp() {
           <Text style={s.infoTitle}>A tua seleção, no teu dispositivo</Text><Text style={s.infoCopy}>Podes consultar o catálogo, guardar favoritos e pesquisas e comparar viaturas sem criar uma conta.</Text></View></View>
         <View style={s.infoCard}><Icon name="sync-outline" size={26} color={colors.green} /><View style={s.flex}>
           <Text style={s.infoTitle}>Stock atualizado</Text><Text style={s.infoCopy}>A app consulta o stock ao abrir e enquanto a utilizas. Última consulta: {dateLabel(catalogue.lastChecked)}. Data da origem: {dateLabel(catalogue.snapshot?.sourceUpdatedAt)}.</Text></View></View>
-        <Button title="Pedir apagamento da conta" icon="trash-outline" variant="secondary" onPress={() => void openFinancePortal('https://eletrigo.pt/apagar-conta')} />
+        <Text accessibilityRole="header" style={s.sectionTitle}>Privacidade e conta</Text>
+        <Button title="Pedir apagamento da conta" icon="trash-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_ACCOUNT_ROUTES.deletion)} />
         <Button title="Privacidade" icon="lock-closed-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.privacy)} />
         <Button title="Condições de utilização" icon="document-text-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.terms)} />
         <Button title="Notificar conteúdo ilícito" icon="flag-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.notice)} />
@@ -481,7 +485,6 @@ function CatalogueApp() {
               <Button title="Ver anúncio no EletriGO" icon="open-outline" variant="secondary" onPress={() => void openFinancePortal(portalListingUrl(selected.id))} />
               <Button title="Comunicar problema com o anúncio" icon="flag-outline" variant="secondary" onPress={() => Alert.alert('Comunicar um problema','Abre a ficha oficial e escolhe «Comunicar um problema com o anúncio». A denúncia é dirigida à equipa EletriGO, não ao vendedor.',[{text:'Cancelar',style:'cancel'},{text:'Abrir ficha',onPress:()=>void openFinancePortal(portalListingUrl(selected.id))}])} />
               <Button title="Notificar conteúdo ilícito" variant="secondary" onPress={() => void openFinancePortal(portalNoticeUrl(selected.id))} />
-              <Button title="Comunicar problema com este anúncio" icon="flag-outline" variant="secondary" onPress={() => void openFinancePortal(vehicleShareUrl(selected))} />
               <Text style={s.detailNote}>Fotografias da viatura. Disponibilidade e dados sujeitos a confirmação.</Text>
             </View>
           </ScrollView>
