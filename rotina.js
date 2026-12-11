@@ -141,7 +141,7 @@
       manualAction = 'refresh'; title = 'Ver progresso'; hint = progressText[data?.step] || 'Atualização em curso. O painel acompanha o progresso.';
     } else if (state === 'finished') {
       title = 'Verificar tudo';
-      hint = 'A atualização extra de hoje terminou. Podes consultar o stock atual e os últimos resultados dos canais. Próxima rotina às 08h00.';
+      hint = 'A atualização extra de hoje terminou. Podes consultar o stock atual e os últimos resultados dos canais. O site e o catálogo WhatsApp continuam a atualizar automaticamente.';
       const catalog = data.verification?.catalog;
       const confirmed = catalog?.catalogConfirmed === true && !catalog.active && !ISSUES.has(catalog.status);
       const detail = [['photo', 'Fotografia'], ['story', 'Story']].map(([key, name]) => {
@@ -640,12 +640,13 @@
       validTime(result?.checkedAt) ? 'Verificação de ' + date(result.checkedAt) + '.' : ''].filter(Boolean).join(' ');
     text('appSyncTime', times(app));
     const siteLabels = { synced: 'Stock conferido no site', mismatch: 'Diferenças no stock', stale: 'Stock por atualizar', unverified: 'Sincronização por confirmar', unavailable: 'Leitura indisponível' };
-    badge('siteSyncBadge', siteLabels[siteStatus], siteStatus === 'synced' ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
+    const missingSitePhotos = siteStatus === 'unverified' && siteMatches && site.reason === 'photos_pending' && validCount(site.noPhotoCount) && site.noPhotoCount > 0;
+    badge('siteSyncBadge', missingSitePhotos ? count(site.noPhotoCount) + (site.noPhotoCount === 1 ? ' viatura sem fotografias' : ' viaturas sem fotografias') : siteLabels[siteStatus], siteStatus === 'synced' ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
     text('siteSourceCount', count(site?.sourceCount)); text('siteActualCount', count(site?.actualCount)); text('siteMatchedCount', count(site?.matchedCount));
     text('siteSyncSummary', siteStatus === 'synced' ? 'Viaturas, preços e dados principais comparados com o catálogo da app. O stock coincide.'
       : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.'
       : siteStatus === 'stale' ? 'A última atualização do stock precisa de ser confirmada antes de dar a sincronização como concluída.'
-      : siteStatus === 'unverified' && site.reason === 'photos_pending' && validCount(site.noPhotoCount) ? count(site.noPhotoCount)+' viatura(s) sem fotografias no site. Rever/importar as galerias; não apagar e voltar a sincronizar.'
+      : missingSitePhotos ? 'As viaturas e os preços coincidem. ' + count(site.noPhotoCount) + (site.noPhotoCount === 1 ? ' viatura ainda tem a galeria por rever no site.' : ' viaturas ainda têm as galerias por rever no site.')
       : siteStatus === 'unverified' && site.reason === 'photo_coverage_unverified' ? 'Não foi possível verificar as referências de fotografias do site.'
       : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
       : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.');
@@ -657,7 +658,10 @@
       return state;
     };
     const appOrder = showOrder('appOrderBadge', app?.electricFirst, appEvidence && appStatus === 'available');
-    const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && ['synced', 'mismatch'].includes(siteStatus));
+    // A missing gallery does not invalidate the independently checked sequence
+    // of a complete, matching catalogue. Keep the gallery pending separately.
+    const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && (['synced', 'mismatch'].includes(siteStatus) ||
+      siteMatches && ['photos_pending', 'photo_coverage_unverified'].includes(site?.reason)));
     return { app: appStatus, site: siteStatus, appOrder, siteOrder };
   }
   function refresh() {

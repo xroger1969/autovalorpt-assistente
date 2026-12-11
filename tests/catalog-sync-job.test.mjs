@@ -21,8 +21,8 @@ function row(id, title, fuel = 'Elétrico') {
 const rows = [row('ID8Q1pLS', 'Renault Zoe'), row('ID8Q1myC', 'Tesla Model 3'), row('ID8hybr01', 'Peugeot 3008', 'Híbrido-Gasolina')];
 const app = (items, now = baseline) => ({ ok: true, updatedAt: new Date(now).toISOString(),
   revision: createHash('sha256').update(JSON.stringify(items)).digest('hex'), total: items.length, items: catalogueVehicles(items) });
-function fixture() {
-  const memory = memoryBlob(); const calls = []; let time = baseline;
+function fixture(initialTime = baseline) {
+  const memory = memoryBlob(); const calls = []; let time = initialTime;
   const stock = { committed: [...rows], live: [...rows] };
   const services = {
     async readApp() { calls.push('app'); return app(stock.committed, time); },
@@ -292,4 +292,208 @@ test('full import restores local removals only after both source refreshes are v
   calls.length=0; valid=true;
   await syncCatalogStock(stockSource,prepared,{force:true});
   assert.deepEqual(calls,[['sync',false],'samucar','audit','snapshot']);
+});
+
+test('scheduled ticks refresh stock hourly, skip confirmed destinations in between, and preserve manual on-demand refresh', async () => {
+  const f = fixture();
+  let started = await f.job.start({ scheduled: true });
+  await f.job.execute(started.jobId);
+  const first = await f.job.status();
+  f.calls.length = 0;
+  f.advance(15 * 60_000);
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+  assert.deepEqual(f.calls, []);
+  f.advance(45 * 60_000);
+  started = await f.job.start({ scheduled: true });
+  assert.equal(started.accepted, true);
+  await f.job.execute(started.jobId);
+  assert.notEqual((await f.job.status()).jobId, first.jobId);
+  assert.equal(f.calls.filter(call => Array.isArray(call) && call[0] === 'source').length, 1);
+  f.advance(1000);
+  assert.equal((await f.job.start()).accepted, true);
+});
+
+test('cron jitter from 08:00:39 to 08:15:20 and 09:00:20 does not skip recovery or hourly refresh or duplicate work', async () => {
+  const f = fixture(Date.parse('2026-12-11T08:00:39Z'));
+  f.services.runCatalog = async () => { f.calls.push('catalog'); return { status: 'import_requested', catalogConfirmed: false }; };
+  const first = await f.job.start({ scheduled: true });
+  await f.job.execute(first.jobId);
+  assert.equal((await f.job.status()).status, 'partial');
+  f.advance(14 * 60_000 + 41_000); f.calls.length = 0;
+  const recoveries = await Promise.all([f.job.start({ scheduled: true }), f.job.start({ scheduled: true })]);
+  assert.equal(recoveries.filter(value => value.accepted).length, 1);
+  const recovery = recoveries.find(value => value.accepted);
+  await Promise.all([f.job.execute(recovery.jobId), f.job.execute(recovery.jobId)]);
+  assert.deepEqual(f.calls, ['app', 'check', 'app']);
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+  f.advance(45 * 60_000); f.calls.length = 0;
+  const refreshes = await Promise.all([f.job.start({ scheduled: true }), f.job.start({ scheduled: true })]);
+  assert.equal(refreshes.filter(value => value.accepted).length, 1);
+  const hourly = refreshes.find(value => value.accepted);
+  await Promise.all([f.job.execute(hourly.jobId), f.job.execute(hourly.jobId)]);
+  assert.equal(f.calls.filter(call => Array.isArray(call) && call[0] === 'source').length, 1);
+  assert.equal(f.calls.filter(call => call === 'catalog').length, 1);
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+});
+
+test('sync diagnostics log only safe destination reasons and bounded photo counts', async () => {
+  const f = fixture(); const reports = [];
+  f.services.syncSite = async () => ({ status: 'unverified', confirmed: false, electricFirst: true,
+    reason: 'photos_review_pending', photoReviewPending: 18, noPhotoCount: 1,
+    access_token: 'private-provider-token', detail: 'private-provider-message' });
+  f.services.runCatalog = async () => ({ status: 'check_failed', catalogConfirmed: false,
+    reason: 'private-token https://untrusted.example', detail: 'private-provider-message' });
+  f.services.checkCatalog = undefined;
+  const job = createCatalogSyncJob({ ...f.options, report: entry => reports.push(entry) });
+  const started = await job.start();
+  await job.execute(started.jobId);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].siteReason, 'photos_review_pending');
+  assert.equal(reports[0].catalogReason, 'sync_unavailable');
+  assert.equal(reports[0].photoReviewPending, 18);
+  assert.equal(reports[0].noPhotoCount, 1);
+  assert.equal(JSON.stringify(reports).includes('private-'), false);
+  f.services.syncSite = async () => ({ status: 'unverified', confirmed: false,
+    photoReviewPending: 200001, noPhotoCount: -1 });
+  const next = await job.start();
+  await job.execute(next.jobId);
+  assert.equal(reports[1].photoReviewPending, undefined);
+  assert.equal(reports[1].noPhotoCount, undefined);
+});
+
+test('scheduled recovery confirms a pending Meta import without refreshing stock, repeating site sync or posting another import', async () => {
+  const f = fixture();
+  f.services.runCatalog = async () => { f.calls.push('catalog'); return { status: 'import_requested', catalogConfirmed: false }; };
+  assert.equal((await f.run()).status, 'partial');
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+  f.calls.length = 0; f.advance(15 * 60_000);
+  f.services.checkCatalog = async () => { f.calls.push('check'); return { status: 'catalog_matches', catalogConfirmed: true }; };
+  const starts = await Promise.all([f.job.start({ scheduled: true }), f.job.start({ scheduled: true })]);
+  assert.equal(starts.filter(value => value.accepted).length, 1);
+  await f.job.execute(starts.find(value => value.accepted).jobId);
+  assert.equal((await f.job.status()).status, 'finished');
+  assert.deepEqual(f.calls, ['app', 'check', 'app']);
+  assert.equal([...f.memory.records.keys()].some(path => /instagram|morning-flow/.test(path)), false);
+});
+
+test('scheduled site recovery preserves a confirmed catalogue and does not postpone the next hourly stock refresh', async () => {
+  const f = fixture(); const working = f.services.syncSite;
+  f.services.syncSite = async () => ({ status: 'unverified', confirmed: false, electricFirst: true, reason: 'photos_review_pending', photoReviewPending: 6 });
+  assert.equal((await f.run()).status, 'partial');
+  f.advance(15 * 60_000); f.calls.length = 0; f.services.syncSite = working;
+  const retry = await f.job.start({ scheduled: true });
+  await f.job.execute(retry.jobId);
+  assert.equal((await f.job.status()).status, 'finished');
+  assert.deepEqual(f.calls, ['app', ['site', 3], 'app']);
+  f.advance(45 * 60_000); f.calls.length = 0;
+  const hourly = await f.job.start({ scheduled: true });
+  assert.equal(hourly.accepted, true);
+  await f.job.execute(hourly.jobId);
+  assert.equal(f.calls.filter(call => Array.isArray(call) && call[0] === 'source').length, 1);
+});
+
+test('a catalogue deferred before import gets a fresh destination budget without repeating successful source or site work', async () => {
+  const f = fixture();
+  f.services.syncSite = async () => { f.advance(250000); return { status: 'synced', confirmed: true, electricFirst: true }; };
+  assert.equal((await f.run()).catalog.status, 'deferred');
+  f.advance(15 * 60_000); f.calls.length = 0;
+  const recovery = await f.job.start({ scheduled: true });
+  await f.job.execute(recovery.jobId);
+  assert.equal((await f.job.status()).status, 'finished');
+  assert.deepEqual(f.calls, ['app', 'catalog', 'app']);
+});
+
+test('destination recovery refuses a changed app revision before any destination action', async () => {
+  const f = fixture();
+  f.services.runCatalog = async () => ({ status: 'import_pending', catalogConfirmed: false });
+  await f.run(); f.advance(15 * 60_000); f.calls.length = 0;
+  f.stock.committed = rows.slice(1);
+  const recovery = await f.job.start({ scheduled: true });
+  await f.job.execute(recovery.jobId);
+  const state = await f.job.status();
+  assert.equal(state.status, 'partial');
+  assert.equal(state.reason, 'source_changed_during_sync');
+  assert.equal(state.app.confirmed, false); assert.equal(state.site.confirmed, false);
+  assert.deepEqual(f.calls, ['app']);
+});
+
+test('scheduled synchronization never requests restoration of locally hidden stock and preview cannot start it', async () => {
+  const f = fixture(); const seen = []; const original = f.services.syncSource;
+  f.services.syncSource = async input => { seen.push(input.fullImport); return original(input); };
+  const started = await f.job.start({ scheduled: true, fullImport: true });
+  await f.job.execute(started.jobId);
+  assert.deepEqual(seen, [undefined]);
+  f.options.env.VERCEL_ENV = 'preview';
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+});
+
+test('a scheduled source job lost before execution retries after its expired lease on the next tick', async () => {
+  const f = fixture();
+  const lost = await f.job.start({ scheduled: true });
+  f.advance(330001);
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+  f.advance(15 * 60_000 - 330001);
+  const next = await f.job.start({ scheduled: true });
+  assert.equal(next.accepted, true);
+  await f.job.execute(lost.jobId);
+  assert.deepEqual(f.calls, []);
+  await f.job.execute(next.jobId);
+  assert.equal((await f.job.status()).status, 'finished');
+  assert.equal(f.calls.filter(call => Array.isArray(call) && call[0] === 'source').length, 1);
+});
+
+test('a transient source failure retries on the next tick without repeated source reads between ticks', async () => {
+  const f = fixture(); const working = f.services.syncSource;
+  f.services.syncSource = async () => ({ valid: false, reason: 'source_timeout' });
+  assert.equal((await f.run()).status, 'failed');
+  f.services.syncSource = working;
+  f.advance(10 * 60_000);
+  assert.equal((await f.job.start({ scheduled: true })).accepted, false);
+  f.advance(5 * 60_000);
+  const next = await f.job.start({ scheduled: true });
+  assert.equal(next.accepted, true);
+  await f.job.execute(next.jobId);
+  assert.equal((await f.job.status()).status, 'finished');
+});
+
+test('scheduled endpoint requires the server credential and does not weaken session or CSRF protection for manual work', async () => {
+  const calls = []; const background = [];
+  const secret = 'synthetic-only-catalog-cron-secret-0000';
+  const handler = createCatalogSyncHandler({ env: { VERCEL_ENV: 'production', CRON_SECRET: secret }, now: () => baseline,
+    authorizeAdmin: req => req.admin === true, report() {}, waitUntil: work => background.push(work),
+    job: { start: async mode => { calls.push(mode); return { accepted: true, jobId: 'test', result: { ok: true, status: 'running' } }; },
+      execute: async () => { calls.push('execute'); } } });
+  async function invoke(action, extra = {}) {
+    const res = response(); await handler({ method: 'GET', query: { action }, headers: {}, ...extra }, res); return res;
+  }
+  assert.equal((await invoke('scheduled')).code, 401);
+  assert.equal((await invoke('scheduled', { admin: true })).code, 401);
+  assert.equal((await invoke('scheduled', { headers: { authorization: `Bearer ${'x'.repeat(secret.length)}` } })).code, 401);
+  const headers = { authorization: `Bearer ${secret}` };
+  assert.equal((await invoke('start-full', { headers })).code, 401);
+  assert.equal((await invoke('start', { admin: true, method: 'POST', headers })).code, 403);
+  assert.deepEqual(calls, []);
+  const result = await invoke('scheduled', { headers });
+  assert.equal(result.code, 202); await Promise.all(background);
+  assert.deepEqual(calls, [{ scheduled: true }, 'execute']);
+  assert.match(result.headers['Cache-Control'], /no-store/);
+  assert.equal(JSON.stringify(result.body).includes(secret), false);
+});
+
+test('automatic stock work follows 08:00–20:00 Lisbon in both seasons', async () => {
+  const secret = 'synthetic-only-catalog-cron-secret-0000';
+  for (const [iso, expected] of [
+    ['2026-12-11T07:00:00Z', false], ['2026-12-11T08:00:00Z', true],
+    ['2026-12-11T20:00:00Z', true], ['2026-12-11T20:15:00Z', false],
+    ['2026-07-11T07:00:00Z', true], ['2026-07-11T19:00:00Z', true],
+    ['2026-07-11T19:15:00Z', false],
+  ]) {
+    let runs = 0;
+    const handler = createCatalogSyncHandler({ env: { VERCEL_ENV: 'production', CRON_SECRET: secret }, now: () => Date.parse(iso),
+      report() {}, job: { start: async () => { runs++; return { accepted: false, result: { ok: true, status: 'idle' } }; } } });
+    const res = response();
+    await handler({ method: 'GET', query: { action: 'scheduled' }, headers: { authorization: `Bearer ${secret}` } }, res);
+    assert.equal(res.code, 200); assert.equal(runs, expected ? 1 : 0, iso);
+    if (!expected) assert.equal(res.body.status, 'outside_window');
+  }
 });

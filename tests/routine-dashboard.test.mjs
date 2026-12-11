@@ -875,6 +875,22 @@ test('site discrepancies remain visible alongside a healthy app and are included
   assert.ok(readOnly(app.calls));
 });
 
+test('a missing site gallery remains pending without hiding the verified electric-first order', async () => {
+  const destinations = synchronizedDestinations();
+  destinations.site = { ...destinations.site, status: 'unverified', reason: 'photos_pending', noPhotoCount: 1 };
+  const app = await dashboard({ destinations });
+  assert.equal(app.get('siteSyncBadge').textContent, '1 viatura sem fotografias');
+  assert.equal(app.get('siteSyncBadge').className, 'badge pending');
+  assert.match(app.get('siteSyncSummary').textContent, /viaturas e os preços coincidem.*galeria por rever/);
+  assert.equal(app.get('siteOrderBadge').textContent, '100% elétricos primeiro');
+  assert.equal(app.get('siteOrderBadge').className, 'badge good');
+  destinations.site.reason = 'partial_catalogue';
+  destinations.site.electricFirst = null;
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('siteOrderBadge').textContent, 'Ordem por confirmar');
+  assert.ok(readOnly(app.calls));
+});
+
 test('stale or malformed destination evidence never produces a green synchronization badge', async () => {
   const destinations = synchronizedDestinations();
   destinations.app.status = 'stale';

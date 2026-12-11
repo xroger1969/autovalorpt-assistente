@@ -144,7 +144,7 @@
   <script src="/whatsapp-editorial.js?v=20261126-4" defer></script>
   <script src="/stock-selection-panel.js?v=20261207-full-sync" defer></script>
   <script src="/catalog-sync-panel.js?v=20261207-full-sync" defer></script>
-  <script src="/rotina.js?v=20261208-status-read" defer></script>
+  <script src="/rotina.js?v=20261211-priority-sync" defer></script>
 </head>
 <body>
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
@@ -159,7 +159,7 @@
     </section>
     <section id="dashboardView" aria-labelledby="pageTitle" hidden>
       <h1 id="pageTitle">O meu stock</h1>
-      <p class="lead">Stock às <strong>08h00</strong><span id="editorialLead"></span>.</p>
+      <p class="lead">Site EletriGO e catálogo WhatsApp: atualização automática <strong>de hora a hora, das 08h00 às 20h00</strong><span id="editorialLead"></span>.</p>
       <div class="links"><a class="link" href="/stock-editar.html">Editar as minhas viaturas</a><a class="link" href="/app/index.html" target="_blank" rel="noopener">Abrir app do catálogo</a></div>
       <section class="card action" aria-label="Sincronizar stock agora">
         <button id="syncNow" class="primary" type="button" aria-describedby="syncStatus syncChanges" disabled>Sincronizar tudo</button>
@@ -308,7 +308,7 @@
       </div>
       <details class="card advanced"><summary>Mais detalhes e definições</summary>
       <div class="rows">
-        <details id="historyPanel"><summary><strong>Histórico das 08h00</strong><span id="cycleBadge" class="badge">Por consultar</span></summary>
+        <details id="historyPanel"><summary><strong>Histórico das rotinas anteriores</strong><span id="cycleBadge" class="badge">Por consultar</span></summary>
           <div class="details-body"><p id="cycleSummary" class="status"></p><p id="cycleTime" class="time"></p><p id="latestCycle" class="time"></p>
             <div class="toolbar"><label for="cycleDay">Dia da rotina <input id="cycleDay" type="date"></label><button id="todayButton" class="secondary" type="button">Hoje</button></div>
             <ol id="stepsList" class="steps" aria-label="Etapas da rotina"></ol>
@@ -331,7 +331,7 @@
         <details><summary><strong>Acessos e definições</strong></summary><div class="details-body"><ul>
           <li>No WhatsApp, podes rever ou desligar dispositivos em <strong>Definições → Dispositivos associados</strong>.</li>
           <li>Na Meta, os acessos ao catálogo estão nas definições do negócio <strong>Watermelon Auto</strong>.</li>
-          <li>O botão <strong>Sair</strong> termina a sessão neste navegador. A rotina das 08h00 continua agendada.</li>
+          <li>O botão <strong>Sair</strong> termina a sessão neste navegador. A sincronização automática do site e do catálogo WhatsApp continua no servidor.</li>
         </ul></div></details>
       </div>
       </details>

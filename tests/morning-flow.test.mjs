@@ -225,9 +225,12 @@ test('endpoint keeps status private, requires same-origin admin start and restri
   assert.equal(res.statusCode, 401);
 });
 
-test('new scheduler replaces all independent social crons and preserves unrelated lead retry', () => {
+test('stock-only scheduler preserves unrelated lead retry and never starts the social morning flow', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
-  assert.deepEqual(config.crons.filter(c => c.path.includes('morning-flow')).map(c => c.schedule), ['0 7 * * *', '0 8 * * *']);
+  assert.equal(config.crons.some(c => c.path.includes('morning-flow')), false);
+  assert.deepEqual(config.crons.filter(c => c.path.includes('catalog-sync')), [
+    { path: '/api/stock?integration=catalog-sync&action=scheduled', schedule: '*/15 7-20 * * *' },
+  ]);
   assert.equal(config.crons.some(c => /instagram-sync|meta-catalog/.test(c.path)), false);
   assert.ok(config.crons.some(c => c.path === '/api/notify-lead?action=retry-pending' && c.schedule === '0 8 * * *'));
   assert.equal(config.functions['api/stock.js'].maxDuration, 300);

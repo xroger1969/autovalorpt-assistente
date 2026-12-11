@@ -1,4 +1,14 @@
-# Sincronização imediata do stock
+# Sincronização automática e imediata do stock
+
+## Prioridade automática — 11/12/2026
+
+A prioridade automática é o site EletriGO e o catálogo Meta / WhatsApp. O cron de stock chama `GET /api/stock?integration=catalog-sync&action=scheduled` com o `CRON_SECRET` existente. Executa de 15 em 15 minutos, com janela efetiva das 08h00 às 20h00 Europe/Lisbon. Uma sincronização completa bem-sucedida volta a procurar alterações nas origens de hora a hora. Nos intervalos, um resultado confirmado não gera nova importação; um destino pendente pode ser novamente verificado, sem depender de um navegador aberto.
+
+A recuperação reutiliza apenas a revisão da app anteriormente confirmada. Uma alteração concorrente invalida a confirmação anterior; uma falha de origem ou execução interrompida pode ser repetida no tick seguinte. Os registos ETag/CAS e a proteção de 330 segundos impedem duas execuções simultâneas. A Meta é consultada para confirmar importações pendentes, preservando o seu registo contra duplicações. O modo automático preserva as escolhas e exclusões locais e nunca executa `fullImport`.
+
+Este agendamento substitui o arranque automático do fluxo antigo que incluía publicações. Os controlos manuais e o histórico continuam disponíveis. O cron próprio do portal EletriGO continua independente. Fotografias novas sujeitas à revisão existente permanecem identificadas como tal; a rotina não transforma uma revisão pendente em aprovação. A ordem elétrica é verificada separadamente das galerias.
+
+## Pedido manual
 
 O botão **Sincronizar agora** procura alterações nas duas contas Standvirtual e no site Samucar a cada novo pedido. Atualiza o catálogo da app, solicita a importação do site EletriGO no mesmo trabalho e sincroniza o catálogo Meta / WhatsApp. Não depende da rotina das 08h00 nem do cron horário do portal. Pedidos terminados podem ser repetidos no mesmo dia.
 

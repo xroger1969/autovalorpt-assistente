@@ -1,5 +1,7 @@
 # AutoValorPT — ciclo sequencial da manhã
 
+> Atualização de 11/12/2026: o arranque automático deste fluxo foi substituído pelo coordenador de stock descrito em `catalog-sync.md`. A prioridade automática é o site EletriGO e o catálogo WhatsApp. Este documento descreve o fluxo histórico e a execução manual ainda disponível; o cron já não inicia as suas etapas de publicação.
+
 A tarefa ChatGPT existente mantém a folha Google como espelho de consulta às 08h00 Europe/Lisbon. O servidor sincroniza diretamente o inventário completo Standvirtual num snapshot privado, preservando o histórico e validando a origem antes de cada operação. Seguem-se o catálogo Meta, a preservação do histórico Instagram, a publicação de fotografia e Story e a verificação. A folha deixa de bloquear a execução extraordinária. O servidor não escreve na folha: a atualização desse espelho continua a cargo da tarefa ChatGPT.
 
 O botão principal **Sincronizar agora** utiliza o [fluxo repetível de stock](catalog-sync.md), independente deste ciclo diário. A proteção de uma execução manual por dia abaixo aplica-se à atualização extra das publicações, acessível nos detalhes do painel, e não limita novas leituras do stock.
