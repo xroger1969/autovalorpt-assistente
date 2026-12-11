@@ -57,8 +57,29 @@ npx --yes @expo/agent-cli@latest export --platform ios --output-dir dist-native 
 
 O ensaio de paridade usa hashes fixos do código público; se o site mudar, exige revisão antes de executar a nova lógica. Os testes não criam contas, anúncios, pedidos de contacto ou chamadas pagas de IA.
 
-## Limite da verificação e distribuição
+## Compilação e envio efetivamente concluídos
 
-A atualização de código e os testes acima estão concluídos. A exportação JavaScript/Hermes não é uma compilação iOS assinada nem comprova instalação no TestFlight. Os percursos autenticados, câmara/fotografias nas páginas do portal, regresso do navegador e apresentação no iPhone/iPad devem ser confirmados na aplicação instalada.
+Depois da verificação do código, foi executada a única compilação iOS autorizada, com o perfil `production`, distribuição `store` e recurso `medium`. A autorização recuperada de 11/12/2026, às 00:01, permitia uma compilação até 2,50 USD após a verificação de paridade; a tentativa anterior não tinha criado nenhuma compilação. O orçamento técnico permitiu apenas um build e ficou com zero builds disponíveis.
 
-A última compilação consultada antes desta entrega é a `1.1.7 (24)`, EAS `94367db3-a23a-4ef0-a2e4-3b5a288a832e`. A build da `1.1.8` e a submissão devem ser identificadas pelo ID efetivamente devolvido pelo Expo; este documento não antecipa número, aceitação pela Apple ou publicação pública.
+| Etapa | Resultado confirmado |
+| --- | --- |
+| Código efetivamente compilado | Commit `b74d72407ab160cbf22020605dcd7fb3554b3957` |
+| Versão e número atribuídos pelo EAS | **1.1.8 (25)** |
+| Build iOS | `d0a72c29-65e5-43b6-95e6-6f8df49b2821` |
+| Resultado da compilação | `FINISHED` / `Succeeded`, sem erro |
+| Fim da compilação | 11/12/2026 às 07:38:39 UTC/Lisboa |
+| Submissão do mesmo artefacto | `79183ddb-5ad2-4552-b64d-52938682f6ca` |
+| Envio ao App Store Connect | **Succeeded**, confirmado no painel Expo; submetido às 07:39 de 11/12/2026 |
+| Disponibilidade para instalação no TestFlight | Ainda não confirmada; a sessão do App Store Connect pediu autenticação |
+| Revisão pública da App Store | Não foi iniciada nesta entrega; depende da validação no iPhone |
+
+- [Compilação concluída no Expo](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/builds/d0a72c29-65e5-43b6-95e6-6f8df49b2821)
+- [Envio concluído para a Apple](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/submissions/79183ddb-5ad2-4552-b64d-52938682f6ca)
+
+Esta atualização documental é posterior à compilação. O binário corresponde ao commit `b74d72407ab160cbf22020605dcd7fb3554b3957`, sem alterações de código posteriores nesta entrega. Não foi feita uma segunda compilação nem um segundo envio.
+
+## Limite da validação no dispositivo
+
+A atualização de código, os testes, a exportação e a compilação iOS assinada estão concluídos, assim como o envio à Apple. O resultado de envio do Expo não confirma, por si só, o fim do processamento da Apple, a atribuição ao grupo de testes ou a instalação no iPhone.
+
+Os percursos autenticados de particular, stand e administrador, câmara/fotografias nas páginas do portal, regresso do navegador e apresentação no iPhone/iPad devem ser confirmados na aplicação instalada. Estes testes não foram apresentados como concluídos. O catálogo público e as respetivas funções nativas foram verificados por código e pelos ensaios descritos acima.
