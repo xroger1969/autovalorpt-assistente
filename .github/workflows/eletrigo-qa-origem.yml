@@ -1,0 +1,20 @@
+name: EletriGO QA - identidade da origem
+on:
+  push:
+    branches:
+      - 'qa/run-eletrigo-fase-06-*'
+permissions:
+  contents: read
+jobs:
+  source-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: node --test tests/catalogue-app-feed.test.mjs tests/stock-source-policy.test.mjs tests/stock-owner-edits.test.mjs tests/catalog-sync-job.test.mjs tests/stock-source.test.mjs tests/samucar-stock-cache.test.mjs
