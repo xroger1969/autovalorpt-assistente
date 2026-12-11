@@ -1,0 +1,103 @@
+{
+  "buildId": "89ab10fc-5bb3-4657-8dfd-2b88d86c0267",
+  "gitCommit": "534cb8350ad7543aea8286cb66717e49bc0e5c8e",
+  "siteCommit": "e7a9fd3034a8214dd9ba8061d0b788517831d2f2",
+  "appVersion": "1.1.8",
+  "appBuildVersion": "1",
+  "sessionId": "01a264fc-1466-761f-8656-c122a2eaaf08",
+  "startedAt": "2026-12-11T12:03:09.459Z",
+  "scenarios": [
+    {
+      "id": "R01",
+      "scope": "catalogue",
+      "status": "passed",
+      "observed": "27 viaturas carregadas na nova build."
+    },
+    {
+      "id": "R02",
+      "issue": "I06",
+      "status": "passed-in-scenario",
+      "observed": "Chat geral aberto durante a mudança da consulta de 12:03 para 12:04. Ao fechar, o bloco inicial permaneceu em y148, sem o acréscimo de cerca de 60 pontos.",
+      "evidence": [
+        "profiles_shot_01_initial",
+        "profiles_shot_03_chat_after_refresh",
+        "profiles_shot_04_return_general_chat"
+      ]
+    },
+    {
+      "id": "R03",
+      "issue": "I05",
+      "status": "passed",
+      "observed": "Marca Peugeot e preço máximo de 18 000 euros. Concluir permanece visível com o teclado numérico e fecha o painel, aplicando diretamente os filtros.",
+      "evidence": [
+        "profiles_shot_08_keyboard_done",
+        "profiles_shot_09_filtered_single"
+      ]
+    },
+    {
+      "id": "R04",
+      "issue": "I01",
+      "status": "passed-in-scenario",
+      "observed": "Resultado singular: 1 viatura encontrada.",
+      "evidence": [
+        "profiles_shot_09_filtered_single"
+      ]
+    },
+    {
+      "id": "R05",
+      "issue": "I04",
+      "status": "passed",
+      "observed": "A ficha conserva a posição após chat e formulário de problema; a galeria continua na fotografia2/17.",
+      "evidence": [
+        "profiles_shot_18_actions_anchor",
+        "profiles_shot_20_return_internal_chat",
+        "profiles_shot_23_return_report",
+        "profiles_shot_25_gallery_after_overlays"
+      ]
+    },
+    {
+      "id": "R06",
+      "issue": "I02",
+      "status": "passed-in-scenario",
+      "observed": "Subtítulo da ficha própria mostra AutoValorPT uma única vez.",
+      "evidence": [
+        "profiles_shot_10_vehicle_initial",
+        "profiles_shot_25_gallery_after_overlays"
+      ]
+    },
+    {
+      "id": "R07",
+      "issue": "I03",
+      "status": "passed-in-scenario",
+      "observed": "Contactar AutoValorPT, Chat sobre esta viatura e Comunicar problema com o anúncio resolvidos por nome acessível exato sem glifo.",
+      "limitation": "Não é uma auditoria integral VoiceOver."
+    },
+    {
+      "id": "R08",
+      "scope": "external-contact",
+      "status": "passed-open-only",
+      "observed": "Botão de contacto abriu página WhatsApp do anunciante EletrigoAutovalor com referência da viatura; retorno manteve foto/posição. Não foi enviada mensagem.",
+      "evidence": [
+        "profiles_shot_14_external_contact",
+        "profiles_shot_15_return_external_contact"
+      ]
+    },
+    {
+      "id": "R09",
+      "scope": "more-menu",
+      "status": "passed-in-scenario",
+      "observed": "Menu Mais apresenta Para stands, Ferramentas, Notícias e guias, A minha conta, Favoritos e pesquisas, Ajuda e informação.",
+      "evidence": [
+        "profiles_shot_26_more",
+        "profiles_shot_27_access_menu"
+      ]
+    }
+  ],
+  "authenticated": {
+    "administrator": "pending",
+    "stand": "pending",
+    "particular": "pending"
+  },
+  "observedThrough": "2026-12-11 12:09 UTC",
+  "status": "Em curso; autenticação nativa pendente."
+}
