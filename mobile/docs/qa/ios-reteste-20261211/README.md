@@ -48,3 +48,7 @@ A sessão web externa e a sessão do navegador integrado da app são distintas. 
 Mantêm-se por executar os percursos privados nativos, a gestão de anúncios existentes, guardados com conteúdo, importação/carregamento de ficheiros, processamento por IA, notificações e validação no iPhone físico. As contas de stand e particular estavam vazias na referência web. Nenhum anúncio real foi alterado.
 
 As imagens são capturas da nova build e mostram apenas páginas públicas, antes de introduzir identificadores de conta. Os testes posteriores serão registados com a sua própria identificação de sessão.
+
+## Sessão posterior de acessos
+
+A tentativa iniciada às 13:31 está documentada num [registo próprio](../ios-acessos-20261211-1331.md), incluindo o bloqueio do preview, a paragem da sessão e os testes privados ainda pendentes.
