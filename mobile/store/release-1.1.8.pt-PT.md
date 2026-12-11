@@ -2,6 +2,18 @@
 
 Preparação de 11/12/2026. A autorização abrange uma única compilação iOS até 2,50 USD e o envio para validação no TestFlight. A revisão pública da Apple fica para depois do teste do titular. A condição confirmada pelo titular é ter as mesmas funções e informação do site, mantendo o aspeto da app.
 
+**Atualização posterior:** essa autorização foi utilizada na `1.1.8 (25)`, já enviada à Apple. O titular identificou depois uma discrepância no separador Mais. O complemento descrito abaixo está desenvolvido e testado por código, mas ainda não foi compilado nem enviado; exige uma nova autorização de compilação. Ver `mobile/docs/correcao-menu-mais-20261211.md`.
+
+## Complemento do separador Mais — por compilar
+
+- Menu com os mesmos rótulos do site: Para stands, Ferramentas, Notícias e guias e A minha conta.
+- Acessos EletriGO com cartões separados de administração, stand e particular, incluindo os registos correspondentes.
+- Quatro ferramentas com os títulos, descrições e destinos publicados no site.
+- Favoritos, pesquisas, alertas e ligação à conta agrupados na respetiva área; apoio, contactos e guias offline numa área secundária.
+- 88 testes e TypeScript aprovados; 15 verificações contra produção e 15 cliques em componentes renderizados aprovados; exportação iOS/Hermes de 694 módulos concluída.
+
+No próximo teste instalado, abrir Mais → A minha conta, confirmar os três acessos, testar apenas a própria conta e regressar à app. Repetir em Mais → Ferramentas e confirmar os quatro cartões. Verificar também favoritos, alertas, guias offline e legibilidade com texto aumentado.
+
 ## Novidades
 
 O catálogo EletriGO acompanha a informação publicada no site, mantendo a navegação própria do iPhone e do iPad.

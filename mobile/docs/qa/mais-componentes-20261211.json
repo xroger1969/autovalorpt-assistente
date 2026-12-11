@@ -1,0 +1,93 @@
+{
+  "method": "Actual React Native components rendered through React Native Web in jsdom; no native iOS runtime or visual/layout verification",
+  "passed": 15,
+  "failed": 0,
+  "errors": [],
+  "sourceHashes": {
+    "MorePortalPages.tsx": "a069e7d0f5b82be9f4029f5343e6c427dfda1297e0753c6120f81f27d8b16039",
+    "portal-menu.ts": "7530c8ccc2cc37df2571c89a0f7ba66f85e2a3fd1d3b0704baeaf7f5ff8376b1",
+    "ui.tsx": "17eb0ca12b87c6cc7db7aa8a0beedec9563359ee6b7d72fb78b0d1f53c6d01d1",
+    "portal.ts": "22b75d23a608856dfa0848818b7f994724c8e18827c18215256e2701ad929190"
+  },
+  "results": [
+    {
+      "id": "more-stands",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/stands"
+    },
+    {
+      "id": "more-news",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/atualidade"
+    },
+    {
+      "id": "more-tools",
+      "result": "pass",
+      "destination": "native tools page"
+    },
+    {
+      "id": "more-access",
+      "result": "pass",
+      "destination": "native access page"
+    },
+    {
+      "id": "account-administrator-enter",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/admin"
+    },
+    {
+      "id": "account-stand-enter",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/conta?area=stand"
+    },
+    {
+      "id": "account-stand-register",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/conta?area=stand&acao=registar"
+    },
+    {
+      "id": "account-particular-enter",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/conta?area=particular"
+    },
+    {
+      "id": "account-particular-register",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/conta?area=particular&acao=registar"
+    },
+    {
+      "id": "buyer-tool-valuation",
+      "result": "pass",
+      "destination": "https://xroger1969.github.io/autovalorpt-avaliacao-v2/",
+      "external": false
+    },
+    {
+      "id": "buyer-tool-running-costs",
+      "result": "pass",
+      "destination": "https://xroger1969.github.io/CARREGADOR/",
+      "external": false
+    },
+    {
+      "id": "buyer-tool-charging",
+      "result": "pass",
+      "destination": "https://eletrigo.pt/carregamento",
+      "external": false
+    },
+    {
+      "id": "buyer-tool-salesfriend",
+      "result": "pass",
+      "destination": "https://apps.apple.com/pt/app/salesfriend/id6822905424",
+      "external": true
+    },
+    {
+      "id": "more-saved",
+      "result": "pass",
+      "destination": "Favoritos e pesquisas"
+    },
+    {
+      "id": "more-support",
+      "result": "pass",
+      "destination": "Ajuda e informação"
+    }
+  ]
+}

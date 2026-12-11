@@ -22,6 +22,8 @@ import { sanitizeSearch, savedSearchKey, savedSearchTitle, savedSearchIntervalEr
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { ADVERTISE_URL, BIO_LINKS } from './src/links';
 import { PORTAL_URLS, PORTAL_ACCOUNT_ROUTES, portalCatalogueUrl, portalListingUrl, portalNoticeUrl, portalSortSupported } from './src/portal';
+import { PORTAL_ACCESS_TITLE, type PortalMenuDestination } from './src/portal-menu';
+import { MoreMenu, PortalAccess, BuyerTools } from './src/MorePortalPages';
 import {
   formatMileage, formatPrice, vehicleFuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, WHATSAPP_NUMBER, listingContactUrl, sellerLabel, findVehicle, isFavorite,
@@ -50,6 +52,12 @@ const APP_BUILD = Platform.OS === 'ios'
   : Constants.platform?.android?.versionCode;
 const APP_VERSION = `${Constants.expoConfig?.version ?? '1.0.0'}${APP_BUILD != null ? ` (${APP_BUILD})` : ''}`;
 type Tab = 'stock' | 'favorites' | 'compare' | 'contact';
+type MorePage = 'menu' | 'access' | 'tools' | 'saved' | 'shared' | 'alerts' | 'guides' | 'support';
+const MORE_TITLES: Record<MorePage, string> = {
+  menu: 'Mais', access: PORTAL_ACCESS_TITLE, tools: 'Ferramentas', saved: 'Favoritos e pesquisas',
+  shared: 'Favoritos e pesquisas da conta', alerts: 'Alertas de stock', guides: 'Guias guardados neste dispositivo (offline)', support: 'Ajuda e informação',
+};
+const MORE_PARENTS: Partial<Record<MorePage, MorePage>> = { access: 'menu', tools: 'menu', saved: 'menu', shared: 'saved', alerts: 'saved', guides: 'support', support: 'menu' };
 const TABS: { id: Tab | 'advertise'; label: string; icon: IconName; selectedIcon: IconName }[] = [
   { id: 'stock', label: 'Viaturas', icon: 'car-outline', selectedIcon: 'car' },
   { id: 'favorites', label: 'Favoritos', icon: 'heart-outline', selectedIcon: 'heart' },
@@ -59,13 +67,6 @@ const TABS: { id: Tab | 'advertise'; label: string; icon: IconName; selectedIcon
 ];
 // Temporarily suspended at the operator's request; preserve the original component and calculation.
 const FINANCE_ENABLED = false;
-const TOOLS: { title: string; description: string; url: string; icon: IconName }[] = [
-  { title: 'Avaliar o meu usado', description: 'Envia os dados da tua viatura para pedir uma avaliação.', url: BIO_LINKS.valuation, icon: 'car-sport-outline' },
-  ...(FINANCE_ENABLED ? [{ title: 'Simular crédito', description: 'Explora o valor, a entrada e o prazo de financiamento.', url: BIO_LINKS.credit, icon: 'calculator-outline' as const }] : []),
-  { title: 'Elétrico ou combustão?', description: 'Compara o custo mensal da eletricidade, gasolina ou gasóleo.', url: BIO_LINKS.charging, icon: 'flash-outline' },
-  { title: 'Simular carregamento', description: 'Calcula o custo de uma sessão com os preços do teu tarifário.', url: PORTAL_URLS.charging, icon: 'battery-charging-outline' },
-  { title: 'SalesFriend · App Store', description: 'Gestão de stock, reservas e equipas de stands no iPhone.', url: PORTAL_URLS.salesFriend, icon: 'car-sport-outline' },
-];
 const SORTS: { id: SortOrder; label: string }[] = [
   { id: 'portal', label: 'Elétricos primeiro · ordem do portal' },
   { id: 'range-desc', label: 'Maior autonomia WLTP' },
@@ -136,7 +137,7 @@ function CatalogueApp() {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Vehicle>>(null);
   const [tab, setTab] = useState<Tab>('stock');
-  const [morePage, setMorePage] = useState<'menu' | 'alerts' | 'guides' | 'account'>('menu');
+  const [morePage, setMorePage] = useState<MorePage>('menu');
   const alerts = useStockAlerts(preferences.isReady && savedSearches.isReady && !catalogue.isStale && !catalogue.error
     ? catalogue.snapshot : null, preferences.favorites, savedSearches.items);
   const cloudUnread=cloud.selection?.searches.reduce((n,s)=>n+s.unread.length,0)??0;
@@ -220,6 +221,10 @@ function CatalogueApp() {
   }, [catalogue.snapshot, catalogue.isStale, preferences.isReady, preferences.comparisonIds, preferences.toggleComparison]);
   const resetFilters = useCallback(() => { setQuery(''); setFuel('all'); setBrand('all'); setSeller('all'); setMaxPrice(null); setExtraFilters({}); }, []);
   const changeTab = (next: Tab) => { listRef.current?.scrollToOffset({ offset: 0, animated: false }); setTab(next); setMorePage('menu'); resetFilters(); };
+  const navigateMore = (destination: PortalMenuDestination) => {
+    if (destination === 'stands' || destination === 'news') void openFinancePortal(PORTAL_URLS[destination]);
+    else setMorePage(destination);
+  };
   const saveCurrentSearch = () => {
     const result = savedSearches.save(currentSearch);
     if (result === 'saved') setToast('Pesquisa guardada neste dispositivo');
@@ -265,7 +270,7 @@ function CatalogueApp() {
             </Pressable>
           </View>
           {smartLabel ? <View style={s.smartBanner}><Icon name="sparkles-outline" size={16} color={colors.teal} /><Text style={s.smartText}>{smartLabel}</Text></View> : null}
-          {tab === 'favorites' && <View style={s.savedActions}><Pressable onPress={()=>{changeTab('contact');setMorePage('account');}} style={s.savedShortcut} accessibilityRole="button"><Icon name="person-outline" size={18} color={colors.teal}/><Text style={s.savedShortcutText}>{cloud.selection?'Favoritos da conta · gerir ligação':'Favoritos deste dispositivo · ligar conta'}</Text></Pressable></View>}
+          {tab === 'favorites' && <View style={s.savedActions}><Pressable onPress={()=>{changeTab('contact');setMorePage('shared');}} style={s.savedShortcut} accessibilityRole="button"><Icon name="person-outline" size={18} color={colors.teal}/><Text style={s.savedShortcutText}>Favoritos e pesquisas da conta</Text></Pressable></View>}
           {tab === 'stock' && <View style={s.savedActions}>
             <Pressable onPress={() => setSavedVisible(true)} accessibilityRole="button" style={s.savedShortcut}>
               <Icon name="bookmark-outline" size={18} color={colors.teal} /><Text style={s.savedShortcutText}>Pesquisas guardadas{savedSearches.items.length ? ' (' + savedSearches.items.length + ')' : ''}</Text>
@@ -369,14 +374,25 @@ function CatalogueApp() {
           <Button title="Limpar comparação" variant="secondary" onPress={() => preferences.clearComparison()} />
         </>}
       </ScrollView>}
-      {tab === 'contact' && morePage !== 'menu' && <ScrollView key={morePage} contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
-        <Pressable accessibilityRole="button" onPress={() => setMorePage('menu')} style={s.backLink}>
-          <Icon name="chevron-back" color={colors.tealInk} /><Text style={s.sourceLink}>Mais</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={s.pageTitle}>{morePage === 'alerts' ? 'Alertas de stock' : morePage==='account'?'Favoritos e pesquisas partilhados':'Notícias e guias'}</Text>
-        {morePage==='account'?<CloudAccountPanel cloud={cloud} favorites={preferences.favorites} searches={savedSearches.items} items={items} open={url=>void openFinancePortal(url)} onVehicle={id=>setSelectedId(id)} currentSearch={currentSearch}/>:morePage === 'alerts' ? <>
+      {tab === 'contact' && <ScrollView key={morePage} testID="more-scroll" contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
+        {morePage !== 'menu' && <Pressable accessibilityRole="button" testID="more-back" accessibilityLabel={'Voltar a ' + MORE_TITLES[MORE_PARENTS[morePage] ?? 'menu']} onPress={() => setMorePage(MORE_PARENTS[morePage] ?? 'menu')} style={s.backLink}>
+          <Icon name="chevron-back" color={colors.tealInk} /><Text style={s.sourceLink}>{MORE_TITLES[MORE_PARENTS[morePage] ?? 'menu']}</Text>
+        </Pressable>}
+        <Text accessibilityRole="header" style={s.pageTitle}>{MORE_TITLES[morePage]}</Text>
+        {morePage === 'menu' && <MoreMenu onDestination={navigateMore} onSaved={() => setMorePage('saved')} onSupport={() => setMorePage('support')} />}
+        {morePage === 'access' && <PortalAccess open={url => void openFinancePortal(url)} />}
+        {morePage === 'tools' && <BuyerTools open={(url, external) => void (external ? openExternal(url) : openFinancePortal(url))} />}
+        {morePage === 'saved' && <>
+          <Button title="Favoritos" icon="heart-outline" variant="secondary" onPress={() => changeTab('favorites')} />
+          <Button title="Pesquisas guardadas" icon="bookmark-outline" variant="secondary" onPress={() => setSavedVisible(true)} />
+          <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
+          <Button title="Favoritos e pesquisas da conta" icon="person-outline" variant="secondary" onPress={() => setMorePage('shared')} />
+          <Text style={s.infoCopy}>{cloud.selection ? 'A tua conta está ligada. Podes consultar e atualizar os guardados partilhados.' : 'Podes guardar favoritos e pesquisas neste dispositivo e ligá-los à tua conta quando quiseres.'}</Text>
+        </>}
+        {morePage === 'shared' && <CloudAccountPanel showTitle={false} cloud={cloud} favorites={preferences.favorites} searches={savedSearches.items} items={items} open={url=>void openFinancePortal(url)} onVehicle={id=>setSelectedId(id)} currentSearch={currentSearch}/>}
+        {morePage === 'alerts' && <>
           <Text style={s.lead}>Os avisos aparecem quando abres ou atualizas a app. Com a app fechada, não são enviadas notificações.</Text>
-          <Button title={'Avisos da conta'+(cloudUnread?' ('+cloudUnread+')':'')} variant="secondary" onPress={()=>setMorePage('account')}/>
+          <Button title={'Avisos da conta'+(cloudUnread?' ('+cloudUnread+')':'')} variant="secondary" onPress={()=>setMorePage('shared')}/>
           <Text style={s.articleMeta}>Alertas locais neste dispositivo</Text>
           {alerts.error && <Notice warning message="O armazenamento de alertas está indisponível. As alterações ficam nesta sessão." />}
           {catalogue.isStale && <Notice warning message="A aguardar stock atualizado para verificar novos alertas." />}
@@ -393,41 +409,24 @@ function CatalogueApp() {
               {items.some(v => v.id === event.id) && <Button title="Ver viatura" variant="secondary" onPress={() => setSelectedId(event.id)} />}
             </View>)}
           </>}
-        </> : guides.map(article => <View key={article.id} style={s.technicalCard}>
+        </>}
+        {morePage === 'guides' && guides.map(article => <View key={article.id} style={s.technicalCard}>
           <Text style={s.articleMeta}>{article.topic} · {article.date.split('-').reverse().join('/')}</Text>
           <Text accessibilityRole="header" style={s.externalTitle}>{article.title}</Text><Text style={s.infoCopy}>{article.body}</Text>
           <Pressable accessibilityRole="link" onPress={() => void openExternal(article.url)} style={s.backLink}>
             <Text style={s.sourceLink}>{article.source}</Text><Icon name="open-outline" color={colors.tealInk} size={16} />
           </Pressable>
         </View>)}
-      </ScrollView>}
-      {tab === 'contact' && morePage === 'menu' && <ScrollView contentContainerStyle={[s.pageContent, { maxWidth: 700 }]}>
-        <Text style={s.eyebrow}>ELETRIGO</Text><Text accessibilityRole="header" style={s.pageTitle}>Tudo à mão</Text>
-        <Text style={s.lead}>O teu próximo carro começa aqui.</Text>
-        <Text accessibilityRole="header" style={s.sectionTitle}>Conta e anúncios</Text>
-        <ExternalLink title="A minha conta e anúncios" description="Entra na tua área de particular, stand ou administração para gerir a tua conta e os anúncios."
-          icon="person-outline" onPress={() => void openFinancePortal(PORTAL_ACCOUNT_ROUTES.entry)} />
-        <Button title="Anunciar viatura" icon="add-circle-outline" variant="secondary" onPress={()=>void openAdvertiserPortal()}/>
-        <Text accessibilityRole="header" style={s.sectionTitle}>Os meus guardados</Text>
-        <Button title={cloud.selection?'Guardados ligados ao site':'Ligar favoritos e pesquisas ao site'} icon="heart-outline" onPress={()=>setMorePage('account')}/>
-        <Button title="Pesquisas guardadas" icon="bookmark-outline" variant="secondary" onPress={() => setSavedVisible(true)} />
-        <Button title={unread ? 'Alertas de stock (' + unread + ')' : 'Alertas de stock'} icon="notifications-outline" variant="secondary" onPress={() => setMorePage('alerts')} />
-        <Text accessibilityRole="header" style={s.sectionTitle}>Ferramentas e informação</Text>
-        <Button title="Ferramentas e simulações do portal" icon="calculator-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.tools)} />
-        {TOOLS.map(tool => <ExternalLink key={tool.url} title={tool.title} description={tool.description}
-          icon={tool.icon} onPress={() => void (tool.url===PORTAL_URLS.salesFriend?openExternal(tool.url):openFinancePortal(tool.url))} />)}
-        <Text style={s.externalHint}>Os simuladores e a avaliação abrem no navegador e precisam de Internet.</Text>
-        <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.news)} />
+        {morePage === 'support' && <>
+        <Text accessibilityRole="header" style={s.sectionTitle}>Informação do portal</Text>
         <Button title="Guias de compra" icon="book-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.guides)} />
-        <Button title="Guias guardados neste dispositivo (offline)" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} />
-        <Button title="Stands e stock profissional" icon="car-sport-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.stands)} />
-        <Text accessibilityRole="header" style={s.sectionTitle}>Portal oficial</Text>
+        <View testID="more-offline-guides" collapsable={false}><Button title="Guias guardados neste dispositivo (offline)" icon="newspaper-outline" variant="secondary" onPress={() => setMorePage('guides')} /></View>
         <Button title="Abrir EletriGO.pt" icon="open-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.home)} />
         <Button title="Catálogo do site" icon="car-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.catalogue)} />
-        <Text accessibilityRole="header" style={s.sectionTitle}>Fala connosco</Text>
+        <Text accessibilityRole="header" style={s.sectionTitle}>Contactar a equipa EletriGO</Text>
         <View style={s.contactCard}><BrandMark size={70} style={s.contactAvatar} />
-          <Text style={s.contactName}>AutoValorPT</Text><Text style={s.contactNumber}>+351 965 637 736</Text>
-          <Button title="Chat em direto" icon="chatbubbles-outline" onPress={() => setChatVisible(true)} />
+          <Text style={s.contactName}>Equipa EletriGO</Text><Text style={s.contactNumber}>+351 965 637 736</Text>
+          <Button title="Chat EletriGO" icon="chatbubbles-outline" onPress={() => setChatVisible(true)} />
           <Button title="Conversar no WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={() => void openExternal(whatsappUrl())} />
           <Button title="Telefonar" icon="call-outline" variant="secondary" onPress={() => void openExternal(`tel:+${WHATSAPP_NUMBER}`)} />
         </View>
@@ -444,6 +443,7 @@ function CatalogueApp() {
         <Button title="Notificar conteúdo ilícito" icon="flag-outline" variant="secondary" onPress={() => void openFinancePortal(PORTAL_URLS.notice)} />
         <Button title="Ajuda e suporte" icon="help-circle-outline" variant="secondary" onPress={() => void openExternal(`${ORIGIN}/app/apoio.html`)} />
         <Text style={s.listFooter}>EletriGO · by AutoValorPT · Versão {APP_VERSION}{`\n`}Preços e disponibilidade sujeitos a confirmação.</Text>
+        </>}
       </ScrollView>}
     </SafeAreaView>
     {toast && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: Math.max(insets.bottom, 12) + 70 }]}><Text style={s.toastText}>{toast}</Text></View>}
@@ -469,7 +469,7 @@ function CatalogueApp() {
         <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Pesquisas guardadas</Text><IconButton name="close" label="Fechar pesquisas" onPress={() => setSavedVisible(false)} /></View>
         <ScrollView contentContainerStyle={s.filterContent}>
           <Text style={s.lead}>Guarda as tuas preferências e volta a pesquisar no stock atual sem configurar tudo novamente.</Text>
-          <Button title="Pesquisas e avisos da conta" variant="secondary" onPress={()=>{setSavedVisible(false);setTab('contact');setMorePage('account');}}/>
+          <Button title="Pesquisas e avisos da conta" variant="secondary" onPress={()=>{setSavedVisible(false);setTab('contact');setMorePage('shared');}}/>
           {cloud.selection&&sharedQuery(currentSearch)!==''&&<Button title="Guardar pesquisa atual na conta" disabled={cloud.busy} variant="secondary" onPress={()=>void cloud.change({action:'save',query:sharedQuery(currentSearch)})}/>}
           {savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
           {!savedSearches.isReady ? <EmptyState loading title="A carregar pesquisas" message="A consultar as preferências deste dispositivo." /> :

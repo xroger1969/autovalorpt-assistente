@@ -13,12 +13,22 @@ appId: pt.autovalor.catalogo
 - tapOn:
     text: "Ver .+"
     index: 0
-- assertVisible: ".*Pedir contacto / Financiamento"
+- assertVisible: "Contactar anunciante"
+- assertNotVisible: ".*Pedir contacto / Financiamento"
 - takeScreenshot: 02-viatura
 - tapOn: "Fechar viatura"
 - waitForAnimationToEnd
 - takeScreenshot: 01-catalogo
 - tapOn: "Mais"
-- tapOn: ".*Notícias e guias"
+- tapOn:
+    id: "more-support"
+- scrollUntilVisible:
+    element:
+      id: "more-offline-guides"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "more-offline-guides"
 - assertVisible: "Os elétricos chegaram a 44,9% das matrículas de ligeiros novos em outubro"
 - takeScreenshot: 03-guias
+- runFlow: mais.yml

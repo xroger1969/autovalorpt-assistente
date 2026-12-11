@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {filterVehicles, type Vehicle} from '../src/catalogue.ts';
 import {sanitizeSearch, type SavedSearch} from '../src/saved-searches.ts';
 import {PORTAL_URLS,portalCatalogueUrl,portalListingUrl,portalNoticeUrl} from '../src/portal.ts';
+import {ACCOUNT_AREAS,BUYER_TOOLS} from '../src/portal-menu.ts';
 const search:SavedSearch={query:'Renault Zoe até 20 mil €',fuel:'electric',brand:'Renault',maxPrice:25000,sort:'range-desc'};
 test('official advanced search receives the current public criteria and technical sort',()=>{
  const u=new URL(portalCatalogueUrl(search));
@@ -26,13 +26,23 @@ test('native ordering matches the portal stock order by default, with technical 
  for(const sort of ['range-desc','battery-desc'] as const)assert.deepEqual(filterVehicles([h,a,b,c],{sort}).map(x=>x.id),[c.id,b.id,a.id,h.id]);
  for(const sort of ['portal','range-desc','battery-desc'] as const)assert.equal(sanitizeSearch({...search,sort})?.sort,sort);
 });
-test('all official public destinations are reachable in the existing native navigation',()=>{
- const app=readFileSync(new URL('../App.tsx',import.meta.url),'utf8');
- for(const key of ['home','catalogue','tools','charging','news','guides','stands','terms','privacy','notice','salesFriend'])assert.ok(app.includes('PORTAL_URLS.'+key),key);
- assert.ok(app.includes('portalCatalogueUrl(currentSearch)'));assert.ok(app.includes('portalNoticeUrl(selected.id)'));
- assert.ok(app.includes("const FINANCE_ENABLED = false;"));
- assert.equal(PORTAL_URLS.charging,'https://eletrigo.pt/carregamento');
- assert.equal(PORTAL_URLS.salesFriend,'https://apps.apple.com/pt/app/salesfriend/id6822905424');
+test('native account entry points keep each server area and registration route distinct',()=>{
+ assert.deepEqual(ACCOUNT_AREAS.map(area=>area.id),['administrator','stand','particular']);
+ const urls=ACCOUNT_AREAS.flatMap(area=>[area.url,...(area.registration?[area.registration.url]:[])]);
+ assert.equal(new Set(urls).size,5);
+ for(const raw of urls){const url=new URL(raw);assert.equal(url.origin,'https://eletrigo.pt');assert.equal(url.username+url.password+url.hash,'');assert.equal(url.searchParams.has('token'),false);}
+ const admin=ACCOUNT_AREAS[0];assert.equal(new URL(admin.url).pathname,'/admin');assert.equal(admin.registration,undefined);
+ for(const area of ACCOUNT_AREAS.slice(1)){
+  const entry=new URL(area.url),registration=new URL(area.registration!.url);
+  assert.equal(entry.pathname,'/conta');assert.equal(entry.searchParams.get('area'),area.id);assert.equal(entry.searchParams.has('acao'),false);
+  assert.equal(registration.pathname,'/conta');assert.equal(registration.searchParams.get('area'),area.id);assert.equal(registration.searchParams.get('acao'),'registar');
+ }
+});
+test('web tools preserve return to the app and only SalesFriend opens the App Store externally',()=>{
+ assert.equal(BUYER_TOOLS.length,4);
+ assert.deepEqual(BUYER_TOOLS.filter(tool=>tool.external).map(tool=>tool.url),[PORTAL_URLS.salesFriend]);
+ assert.equal(BUYER_TOOLS.find(tool=>tool.id==='charging')?.url,PORTAL_URLS.charging);
+ for(const tool of BUYER_TOOLS){const url=new URL(tool.url);assert.equal(url.protocol,'https:');assert.equal(url.username+url.password,'');}
 });
 
 import {sharedQuery,sharedSearchLabel} from '../src/cloud-guardados.ts';

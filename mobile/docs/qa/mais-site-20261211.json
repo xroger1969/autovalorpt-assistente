@@ -1,0 +1,103 @@
+{
+  "ok": true,
+  "scope": "production-read-only",
+  "checkedAt": "2026-12-11T08:06:51.339Z",
+  "counts": {
+    "publicMenuEntries": 4,
+    "accountAreas": 3,
+    "accountEntryRegistrationActions": 5,
+    "visibleTools": 4,
+    "visibleFinanceTools": 0,
+    "checks": 15,
+    "passed": 15
+  },
+  "sources": [
+    {
+      "url": "https://eletrigo.pt/conta.js",
+      "mode": "production",
+      "bytes": 10678,
+      "sha256": "b301cfb26ca42247d07360bcf447acb3cfb8a8bc4a88ce872f69d8f891c3822b"
+    },
+    {
+      "url": "https://eletrigo.pt/areas-conta.js",
+      "mode": "production",
+      "bytes": 2077,
+      "sha256": "053f244fc5fa7be9d7e08ab57e438a51fc8a7d37c8355919cfb290e520e10238"
+    },
+    {
+      "url": "https://eletrigo.pt/ferramentas",
+      "mode": "production",
+      "bytes": 6847,
+      "sha256": "1887033d99ac075886d36ebf5b7b57792ab376a2f8d5efc704a2404ec809d55f"
+    },
+    {
+      "url": "https://eletrigo.pt/",
+      "mode": "production",
+      "bytes": 8802,
+      "sha256": "2f736bfbc4d275a624c9d82e4bd1f856199f41d1ca0745ecd812e6d65c35c474"
+    }
+  ],
+  "limitations": [],
+  "checks": [
+    {
+      "name": "Menu público: nomes, ordem e destinos",
+      "ok": true
+    },
+    {
+      "name": "Quantidade de entradas públicas nativas",
+      "ok": true
+    },
+    {
+      "name": "Perfis publicados e apresentados no seletor",
+      "ok": true
+    },
+    {
+      "name": "Título de acessos",
+      "ok": true
+    },
+    {
+      "name": "Introdução de acessos",
+      "ok": true
+    },
+    {
+      "name": "Áreas: ordem, identificação, títulos, descrições e rotas",
+      "ok": true
+    },
+    {
+      "name": "Quantidade de áreas nativas",
+      "ok": true
+    },
+    {
+      "name": "Entrar/registar: cinco rótulos e destinos",
+      "ok": true
+    },
+    {
+      "name": "Quantidade de ações entrar/registar",
+      "ok": true
+    },
+    {
+      "name": "Ferramentas visíveis: ordem, títulos, descrições e destinos",
+      "ok": true
+    },
+    {
+      "name": "Quantidade de ferramentas ativas no site",
+      "ok": true
+    },
+    {
+      "name": "Quantidade de ferramentas ativas na app",
+      "ok": true
+    },
+    {
+      "name": "Financiamento ausente das ferramentas visíveis do site",
+      "ok": true
+    },
+    {
+      "name": "Financiamento ausente das ferramentas visíveis da app",
+      "ok": true
+    },
+    {
+      "name": "Navegador integrado preservado; App Store abre externamente",
+      "ok": true
+    }
+  ]
+}

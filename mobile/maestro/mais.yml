@@ -1,0 +1,79 @@
+appId: pt.autovalor.catalogo
+---
+# Native navigation only: no registration, login or account changes are submitted.
+- launchApp
+- tapOn: "Mais"
+- assertVisible:
+    id: "more-stands"
+- assertVisible:
+    id: "more-tools"
+- assertVisible:
+    id: "more-news"
+- assertVisible:
+    id: "more-access"
+- assertNotVisible: "A minha conta e anúncios"
+- assertNotVisible: "Ligar favoritos e pesquisas ao site"
+- takeScreenshot: 04-mais
+- tapOn:
+    id: "more-access"
+- assertVisible: "Acessos EletriGO"
+- assertVisible: "Administração EletriGO"
+- assertVisible:
+    id: "account-administrator-enter"
+- assertNotVisible:
+    id: "account-administrator-register"
+- scrollUntilVisible:
+    element:
+      id: "account-stand-register"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Conta anunciante · Stand"
+- assertVisible:
+    id: "account-stand-enter"
+- scrollUntilVisible:
+    element:
+      id: "account-particular-register"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Conta anunciante · Particular"
+- assertVisible:
+    id: "account-particular-enter"
+- takeScreenshot: 05-acessos
+- scrollUntilVisible:
+    element:
+      id: "more-back"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "more-back"
+- tapOn:
+    id: "more-tools"
+- assertVisible:
+    id: "buyer-tool-valuation"
+- assertVisible:
+    id: "buyer-tool-running-costs"
+- scrollUntilVisible:
+    element:
+      id: "buyer-tool-salesfriend"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "buyer-tool-charging"
+- assertNotVisible: ".*Simular crédito.*"
+- takeScreenshot: 06-ferramentas
+- scrollUntilVisible:
+    element:
+      id: "more-back"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "more-back"
+- scrollUntilVisible:
+    element:
+      id: "more-saved"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "more-saved"
+- assertVisible: "Favoritos e pesquisas"
+- assertVisible: "Pesquisas guardadas"

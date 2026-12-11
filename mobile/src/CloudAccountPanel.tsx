@@ -6,8 +6,8 @@ import {PORTAL_ACCOUNT_ROUTES} from './portal';
 import type {CloudGuardados} from './useCloudGuardados';
 import {savedSearchIntervalError,type SavedSearch} from './saved-searches';
 import type {Vehicle} from './catalogue';
-export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle,currentSearch}:{
- cloud:CloudGuardados;favorites:string[];searches:SavedSearch[];items:Vehicle[];open:(url:string)=>void;onVehicle:(id:string)=>void;currentSearch?:SavedSearch;
+export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle,currentSearch,showTitle=true}:{
+ cloud:CloudGuardados;favorites:string[];searches:SavedSearch[];items:Vehicle[];open:(url:string)=>void;onVehicle:(id:string)=>void;currentSearch?:SavedSearch;showTitle?:boolean;
 }){
  const selection=cloud.selection,q=currentSearch?sharedQuery(currentSearch):'';
  const intervalError=currentSearch?savedSearchIntervalError(currentSearch):null;
@@ -18,7 +18,7 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
    [{text:'Cancelar',style:'cancel'},{text:'Importar',onPress:()=>void cloud.change({action:'import',favorites,searches:imported.queries})}]);
  };
  return <View style={s.card}>
-  <Text accessibilityRole="header" style={s.title}>Favoritos e pesquisas partilhados</Text>
+  {showTitle&&<Text accessibilityRole="header" style={s.title}>Favoritos e pesquisas da conta</Text>}
   <Text style={s.text}>Liga os teus guardados ao site EletriGO. Esta ligação não dá acesso à administração nem à gestão de anúncios. Podes consultar e comparar viaturas sem conta.</Text>
   {cloud.error&&<Notice warning message={cloud.error}/>}
   {!selection&&!cloud.pairing&&<Button title="Ligar os meus guardados" disabled={cloud.busy} onPress={()=>void cloud.begin()}/>}

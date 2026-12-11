@@ -1,5 +1,7 @@
 # EletriGO iOS 1.1.8 — verificação do site e correções
 
+> Complemento posterior à compilação 25: o titular identificou uma discrepância no separador Mais. A correção e a validação específica do menu estão em [correcao-menu-mais-20261211.md](correcao-menu-mais-20261211.md). O registo abaixo descreve o código efetivamente compilado na build 25; não comprova aprovação visual desse menu.
+
 Verificação efetuada em 11/12/2026, entre as 07:26 e as 07:33 (Lisboa).
 
 ## Fontes confirmadas

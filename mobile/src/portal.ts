@@ -28,6 +28,8 @@ export const PORTAL_ACCOUNT_ROUTES={
   administrator:ORIGIN+'/admin',
   stand:ORIGIN+'/conta?area=stand',
   particular:ORIGIN+'/conta?area=particular',
+  registerStand:ORIGIN+'/conta?area=stand&acao=registar',
+  registerParticular:ORIGIN+'/conta?area=particular&acao=registar',
   deletion:ORIGIN+'/apagar-conta',
 } as const;
 
