@@ -4,6 +4,26 @@ Preparação de 11/12/2026. A autorização abrange uma única compilação iOS 
 
 **Atualização posterior:** essa autorização foi utilizada na `1.1.8 (25)`, já enviada à Apple. O titular identificou depois uma discrepância no separador Mais. O complemento descrito abaixo está desenvolvido e testado por código, mas ainda não foi compilado nem enviado; exige uma nova autorização de compilação. Ver `mobile/docs/correcao-menu-mais-20261211.md`.
 
+## Auditoria integral posterior — por compilar
+
+O pedido seguinte alargou a verificação a todas as funções e informação. A referência atual é `mobile/docs/auditoria-integral-site-ios-20261211.md`, com o resumo da execução em `mobile/docs/qa/auditoria-final-20261211.json`.
+
+Verificação final: TypeScript, 133 testes da app, 1 568 cenários de pesquisa e 50 verificações de componentes aprovados; exportação iOS/Hermes concluída com 700 módulos. Estas contagens têm sobreposição documentada e não constituem validação num iPhone.
+
+- Pesquisa literal e filtros com a mesma interpretação do site, também nos guardados e na navegação.
+- Cartões com combustível e localização publicados; comparação apenas com dados técnicos anunciados e aviso WLTP visível.
+- Galeria com miniaturas, setas circulares, seleção preservada e alternativas de capa perante erro.
+- Contacto direto com o anunciante e mensagem comercial igual à do site.
+- Chat com contexto público da viatura, mantendo a conversa durante a atualização do catálogo.
+- Comunicação de problemas no formulário oficial, aberto diretamente dentro da ficha.
+- Favoritos do dispositivo e da conta separados, com lista da conta e referências indisponíveis.
+- Avisos opcionais por pesquisa, incluindo novas correspondências de viaturas existentes e leitura explícita.
+- Pesquisas locais sem limite de doze, com âmbito Favoritos e identidade literal; limite da conta preservado.
+- Ajuda atual e cópia offline datada dos sete artigos publicados.
+- Catálogo parcial apresentado com aviso, sem substituir a cache completa nem apagar seleções.
+
+Estas alterações ainda não foram instaladas nem validadas num iPhone. Os testes de componentes/DOM e contratos não comprovam a receção real do contexto no chat, os percursos autenticados, a câmara, o teclado ou os gestos nativos. A descrição abaixo é candidata e não foi enviada para publicação.
+
 ## Complemento do separador Mais — por compilar
 
 - Menu com os mesmos rótulos do site: Para stands, Ferramentas, Notícias e guias e A minha conta.
@@ -70,7 +90,7 @@ Podes explorar o catálogo sem criar conta. Se não for possível atualizar, a a
 
 EletriGO — O teu próximo carro começa aqui.
 
-## Verificação técnica e distribuição
+## Verificação técnica e distribuição da build 25 — histórico
 
 - 87 testes aprovados, sem falhas, repetidos na revisão de 11/12/2026.
 - 1 188 comparações aprovadas entre pesquisa nativa e lógica publicada no site: 630 sobre o stock real, 546 com fixtures locais e 12 validações de proteção.

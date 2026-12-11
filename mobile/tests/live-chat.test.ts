@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_CHAT_URL, isLiveChatNavigationAllowed, isOfficialChatLink, liveChatNavigationAction } from '../src/live-chat.ts';
+import { LIVE_CHAT_BASE_URL, LIVE_CHAT_URL, isLiveChatNavigationAllowed, isOfficialChatLink, liveChatNavigationAction, readLiveChatStatus } from '../src/live-chat.ts';
 
 test('chat URL identifies the existing EletriGO widget', () => {
   assert.equal(LIVE_CHAT_URL, 'https://tawk.to/chat/6b114de886d7913d02fe1d27/1k8tpgl6a');
@@ -72,5 +72,35 @@ test('external-link policy rejects misleading hosts, credentials, ports and arbi
 test('widget startup, reloads and inline conversation documents retain their existing policy', () => {
   for (const url of [LIVE_CHAT_URL, 'https://embed.tawk.to/example', 'https://va.tawk.to/', 'about:blank', 'about:srcdoc']) {
     assert.equal(liveChatNavigationAction({ url, navigationType: 'other', isTopFrame: false }), 'allow', url);
+  }
+});
+
+test('only the initial controlled HTML load may use the portal base URL', () => {
+  const request = { url: LIVE_CHAT_BASE_URL, navigationType: 'other', isTopFrame: true };
+  assert.equal(liveChatNavigationAction(request, true), 'allow');
+  assert.equal(liveChatNavigationAction(request, false), 'block');
+  assert.equal(liveChatNavigationAction({ ...request, isTopFrame: false }, true), 'block');
+  assert.equal(liveChatNavigationAction({ ...request, url: LIVE_CHAT_BASE_URL + 'conta' }, true), 'block');
+  assert.equal(liveChatNavigationAction({ ...request, navigationType: 'reload' }, true), 'block');
+  assert.equal(liveChatNavigationAction({ ...request, navigationType: 'click' }, true), 'open-external');
+  assert.equal(liveChatNavigationAction({ ...request, newWindow: true }, true), 'confirm-external');
+});
+
+test('chat URL parsing rejects normalization tricks before host validation', () => {
+  for (const url of [' https://tawk.to/', 'https://ta\twk.to/', 'https://tawk.to\\@evil.invalid/', 'https://tawk.to/has space']) {
+    assert.equal(isLiveChatNavigationAllowed(url), false, url);
+  }
+});
+
+test('native bridge accepts only bounded status messages from its controlled document', () => {
+  const message = JSON.stringify({ source: 'eletrigo-chat', status: 'ready' });
+  assert.equal(readLiveChatStatus(message, LIVE_CHAT_BASE_URL), 'ready');
+  assert.equal(readLiveChatStatus(message, 'about:blank'), 'ready');
+  for (const url of [LIVE_CHAT_URL, 'about:srcdoc', 'https://eletrigo.pt/conta', 'https://evil.invalid/']) {
+    assert.equal(readLiveChatStatus(message, url), null);
+  }
+  for (const data of ['null', '[]', '{}', 'not json', JSON.stringify({ source: 'eletrigo-chat', status: 'open-url' }),
+    JSON.stringify({ source: 'other', status: 'ready' }), message + ' '.repeat(151)]) {
+    assert.equal(readLiveChatStatus(data, LIVE_CHAT_BASE_URL), null);
   }
 });

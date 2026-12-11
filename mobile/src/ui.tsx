@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { coverCandidates } from './vehicle-photos';
 
 export const colors = {
   navy: '#0B1622', navyLight: '#173044', gold: '#D6B36A', paper: '#EEF3F5',
@@ -51,19 +52,33 @@ export function Chip({ title, selected, onPress, icon }: { title: string; select
     <Text style={[s.chipText, selected && s.chipTextSelected]}>{title}</Text>
   </Pressable>;
 }
-export function VehicleImage({ uri, title, style, contentFit = 'contain' }: {
-  uri: string; title: string; style?: StyleProp<ViewStyle>; contentFit?: 'cover' | 'contain';
+export function VehicleImage({ uri, title, style, contentFit = 'contain', fallbackUris = [] }: {
+  uri: string; title: string; style?: StyleProp<ViewStyle>; contentFit?: 'cover' | 'contain'; fallbackUris?: readonly string[];
 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [uri]);
+  // Only cards opt into fallback. In a gallery, the chosen photograph must keep
+  // its identity and counter even when its image cannot be loaded.
+  const candidates = coverCandidates(uri, fallbackUris);
+  const candidateKey = JSON.stringify(candidates);
+  const currentKey = useRef(candidateKey);
+  currentKey.current = candidateKey;
+  const [failures, setFailures] = useState<{ key: string; urls: string[] }>({ key: candidateKey, urls: [] });
+  const failedUrls = failures.key === candidateKey ? failures.urls : [];
+  const displayedUri = candidates.find(value => !failedUrls.includes(value));
+  const retry = () => setFailures({ key: candidateKey, urls: [] });
+  const failed = () => {
+    if (!displayedUri || currentKey.current !== candidateKey) return;
+    setFailures(previous => ({ key: candidateKey, urls: [...new Set([
+      ...(previous.key === candidateKey ? previous.urls : []), displayedUri,
+    ])] }));
+  };
   return <View style={[s.imageFrame, style]}>
-    {failed || !uri ? <View style={s.imageFallback}><Icon name="image-outline" size={34} color={colors.muted} />
+    {!displayedUri ? <View style={s.imageFallback}><Icon name="image-outline" size={34} color={colors.muted} />
       <Text style={s.imageFallbackText}>Fotografia indisponível</Text>
-      <Pressable onPress={event => { event.stopPropagation(); setFailed(false); }} accessibilityRole="button" style={s.imageRetry}>
+      {candidates.length > 0 && <Pressable onPress={event => { event.stopPropagation(); retry(); }} accessibilityRole="button" style={s.imageRetry}>
         <Text style={s.imageRetryText}>Tentar novamente</Text>
-      </Pressable></View> :
-      <Image key={uri} source={{ uri }} recyclingKey={uri} accessibilityLabel={title} accessible
-        contentFit={contentFit} contentPosition="center" cachePolicy="disk" transition={0} style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />}
+      </Pressable>}</View> :
+      <Image key={displayedUri} source={{ uri: displayedUri }} recyclingKey={displayedUri} accessibilityLabel={title} accessible
+        contentFit={contentFit} contentPosition="center" cachePolicy="disk" transition={0} style={StyleSheet.absoluteFill} onError={failed} />}
   </View>;
 }
 export function EmptyState({ icon = 'car-outline', title, message, action, onAction, loading = false }: {

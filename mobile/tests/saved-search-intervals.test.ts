@@ -30,13 +30,14 @@ test('inverted ranges remain empty live searches but cannot be saved or sent to 
   }
 });
 
-test('range validation includes price and year constraints written in smart queries',()=>{
+test('literal text intersections remain valid account searches just as on the server',()=>{
   for(const search of [
     {...neutral,query:'até 20 mil €',minPrice:30000},
     {...neutral,query:'desde 2025',maxYear:2020},
   ]){
-    assert.equal(addSavedSearch([],search).result,'invalid-range');
-    assert.equal(sharedQuery(search),'');
+    assert.equal(addSavedSearch([],search).result,'saved');
+    assert.equal(new URLSearchParams(sharedQuery(search)).get('q'),search.query);
+    assert.equal(savedSearchIntervalError(search),null);
     assert.deepEqual(filterSmartVehicles([vehicle],search),[]);
   }
 });

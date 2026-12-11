@@ -11,8 +11,8 @@ test('credit display and tool remain suspended while original calculation is pre
   assert.ok(terms.includes('60, 72, 84, 120'));
 });
 test('commercial contact and charging tool remain available',()=>{
-  assert.ok(app.includes('Contactar anunciante'));
-  assert.ok(app.includes("https://eletrigo.pt/?viatura="));
+  assert.ok(app.includes("'Contactar ' + (selected.contactName || 'anunciante')"));
+  assert.ok(app.includes('listingContactUrl(selected, catalogueConfirmed)'));
   const charging=BUYER_TOOLS.find(tool=>tool.id==='charging');
   assert.equal(charging?.title,'Simulador de carregamento');
   assert.equal(charging?.url,'https://eletrigo.pt/carregamento');

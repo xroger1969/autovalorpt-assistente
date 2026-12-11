@@ -49,6 +49,8 @@ export interface Snapshot {
   revision: string;
   schema?: 'eletrigo-marketplace-v1';
   sourceUpdatedAt?: string|null;
+  /** Publicly available subset only: display in memory, never treat as a full stock observation. */
+  partial?: true;
 }
 
 export type FuelCategory = 'electric' | 'hybrid' | 'diesel' | 'petrol' | 'other';
@@ -195,6 +197,7 @@ function normalizeImages(value: unknown, cover: string, id: string): string[] {
 
 /** Reject the complete response if a row, count or identifier is invalid. */
 export function normalizeInventory(payload: unknown): Snapshot {
+  if(isRecord(payload)&&payload.partial)throw invalidInventory();
   if(isRecord(payload)&&payload.schema==='eletrigo-marketplace-v1')return normalizeMarketplaceInventory(payload);
   if (!isRecord(payload) || payload.ok !== true || typeof payload.revision !== 'string' ||
       !REVISION.test(payload.revision) || !Array.isArray(payload.items) ||
@@ -252,11 +255,10 @@ function safeWhatsApp(value:unknown):string{
  if(typeof value!=='string'||!/^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(value))throw invalidInventory();
  return value;
 }
-export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
- if(!isRecord(payload)||payload.schema!=='eletrigo-marketplace-v1'||payload.ok!==true||payload.partial||typeof payload.revision!=='string'||!REVISION.test(payload.revision)||
- !Array.isArray(payload.items)||payload.total!==payload.items.length||payload.items.length>MAX_VEHICLES)throw invalidInventory();
+function normalizeMarketplaceItems(rows:unknown):Vehicle[]{
+ if(!Array.isArray(rows)||rows.length>MAX_VEHICLES)throw invalidInventory();
  const ids=new Set<string>(),allRefs=new Set<string>();
- const items:Vehicle[]=payload.items.map((row:unknown)=>{
+ const items:Vehicle[]=rows.map((row:unknown)=>{
   if(!isRecord(row)||!isVehicleId(row.id)||ids.has(row.id)||!['own','stand','particular'].includes(String(row.seller)))throw invalidInventory();
   const id=row.id,seller=row.seller as NonNullable<Vehicle['seller']>;
   if((seller!=='own')!==MARKET_ID.test(id))throw invalidInventory();
@@ -282,7 +284,69 @@ export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
    priceNote:row.priceNote===null?null:text(row.priceNote,280,true)||null,aliases};
  });
  for(const car of items)for(const id of [car.id,...car.aliases||[]]){if(allRefs.has(id))throw invalidInventory();allRefs.add(id);}
+ return items;
+}
+export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
+ if(!isRecord(payload)||payload.schema!=='eletrigo-marketplace-v1'||payload.ok!==true||payload.partial||typeof payload.revision!=='string'||!REVISION.test(payload.revision)||
+ !Array.isArray(payload.items)||payload.total!==payload.items.length)throw invalidInventory();
+ const items=normalizeMarketplaceItems(payload.items);
  return {schema:'eletrigo-marketplace-v1',updatedAt:normalizeTimestamp(payload.updatedAt),sourceUpdatedAt:payload.sourceUpdatedAt===null?null:normalizeTimestamp(payload.sourceUpdatedAt),revision:payload.revision,items};
+}
+
+/** Use the same public text projection as api/app-catalogo; never copy arbitrary server fields. */
+function publicCatalogueText(value:unknown,maximum:number):string{
+ if(value===undefined||value===null)return '';
+ if(typeof value!=='string')throw invalidInventory();
+ return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f<>]/g,'').trim().slice(0,maximum);
+}
+
+/** A partial public response has no complete revision. Validate every available row,
+ * keep only that observed subset and deliberately leave the full-snapshot contract closed.
+ */
+function normalizePartialPortalCatalogue(payload:unknown,observedAt:string):Snapshot{
+ if(!isRecord(payload)||payload.partial!==true||!Array.isArray(payload.vehicles)||
+   !payload.vehicles.length||payload.vehicles.length>MAX_VEHICLES)throw invalidInventory();
+ const projected=payload.vehicles.map((raw:unknown)=>{
+  if(!isRecord(raw)||!isVehicleId(raw.id)||!Array.isArray(raw.photos)||raw.photos.length>MAX_VEHICLE_IMAGES)throw invalidInventory();
+  const external=raw.source==='marketplace';
+  // An unrecognised source must never acquire the operator's identity by default.
+  if(!external&&raw.source!==undefined||external&&!['stand','particular'].includes(String(raw.sellerType))||
+    !external&&raw.sellerType!==undefined||external!==MARKET_ID.test(raw.id))throw invalidInventory();
+  const seller=external?raw.sellerType as 'stand'|'particular':'own';
+  const images=[...new Set(raw.photos.map(value=>{
+   if(typeof value!=='string'||value.length>4096||/[\s\\]/.test(value))throw invalidInventory();
+   return portalPhoto(new URL(value,PORTAL_ORIGIN).href,raw.id as string,seller);
+  }))];
+  const phone=raw.phone??'';
+  if(typeof phone!=='string'||phone!==''&&!/^\+[1-9]\d{7,14}$/.test(phone))throw invalidInventory();
+  return {id:raw.id,seller,title:publicCatalogueText(raw.title,500),brand:publicCatalogueText(raw.make,100),
+   model:publicCatalogueText(raw.model,200),trim:publicCatalogueText(raw.trim,200),technicalSource:publicCatalogueText(raw.technicalSource,100),
+   year:raw.year??null,mileage:raw.km??null,price:raw.price,fuel:publicCatalogueText(raw.fuelLabel,100),fuelGroup:raw.fuelGroup,
+   description:publicCatalogueText(raw.description,4000),images,image:images[0]||'',url:PORTAL_ORIGIN+'/?'+new URLSearchParams({viatura:raw.id}),
+   contactName:publicCatalogueText(raw.contactName,100),whatsapp:raw.whatsapp??'',phone:external?phone:'',
+   location:publicCatalogueText(raw.location,100),batteryKwh:raw.batteryKwh??null,rangeKm:raw.rangeKm??null,
+   priceNote:publicCatalogueText(raw.priceNote,280)||null,aliases:raw.aliases??[]};
+ });
+ const items=normalizeMarketplaceItems(projected);
+ const updatedAt=normalizeTimestamp(observedAt);
+ return {schema:'eletrigo-marketplace-v1',partial:true,updatedAt,
+  sourceUpdatedAt:payload.updatedAt===null?null:normalizeTimestamp(payload.updatedAt),
+  // This is a local observation marker, never a server-issued complete revision.
+  revision:'partial:'+updatedAt,items};
+}
+
+interface PublicCatalogueResponse {status:number;payload:unknown;}
+
+/** Both endpoint responses are required. No authentication, transport or generic server
+ * failure qualifies: the app endpoint must explicitly report its incomplete contract,
+ * and the public endpoint must independently confirm a non-empty partial catalogue.
+ */
+export function normalizeCatalogueResponses(app:PublicCatalogueResponse,portal:PublicCatalogueResponse,observedAt=new Date().toISOString()):Snapshot{
+ if(portal.status!==200)throw invalidInventory();
+ if(app.status===200)return mergePortalCatalogueDetails(normalizeInventory(app.payload),portal.payload);
+ if(app.status!==503||!isRecord(app.payload)||Object.keys(app.payload).length!==1||
+   app.payload.error!=='Catálogo completo temporariamente indisponível.')throw invalidInventory();
+ return normalizePartialPortalCatalogue(portal.payload,observedAt);
 }
 
 /** Enrich the app contract only when the two public responses describe the same stock.
@@ -290,7 +354,7 @@ export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
  * Only the additional public fields below enter the native cache.
  */
 export function mergePortalCatalogueDetails(snapshot: Snapshot, payload: unknown): Snapshot {
-  if (snapshot.schema !== 'eletrigo-marketplace-v1' || !isRecord(payload) || payload.partial ||
+  if (snapshot.schema !== 'eletrigo-marketplace-v1' || snapshot.partial || !isRecord(payload) || payload.partial ||
       !Array.isArray(payload.vehicles) || payload.vehicles.length !== snapshot.items.length) throw invalidInventory();
   const rows = new Map<string, Record<string, unknown>>();
   for (const raw of payload.vehicles) {
@@ -318,12 +382,22 @@ export function mergePortalCatalogueDetails(snapshot: Snapshot, payload: unknown
   return {...snapshot,items};
 }
 export function listingContactUrl(item:Vehicle,confirmed:boolean,technical=false):string{
- if(item.seller){
-  if(!confirmed||!item.whatsapp)return vehicleShareUrl(item);
-  const message=(technical?'Olá, gostaria de confirmar os dados técnicos desta viatura: ':'Olá, tenho interesse nesta viatura: ')+item.title+' ('+formatPrice(item.price)+').\n'+vehicleShareUrl(item);
-  return safeWhatsApp(item.whatsapp)+'?text='+encodeURIComponent(message);
+ if(!isVehicleId(item.id))throw Error('Anúncio inválido.');
+ const listing=PORTAL_ORIGIN+'/?'+new URLSearchParams({viatura:item.id});
+ if(!confirmed)return listing;
+ const independent=item.seller==='stand'||item.seller==='particular';
+ const configured=typeof item.whatsapp==='string'&&/^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(item.whatsapp)?item.whatsapp:'';
+ const own=(item.seller==='own'||item.seller===undefined)&&item.contactName==='AutoValorPT'&&configured==='https://wa.me/'+WHATSAPP_NUMBER;
+ if(configured&&(independent||own)){
+  const title=text(item.title,500)+(item.year?' ('+item.year+')':'');
+  const price=typeof item.price==='number'&&Number.isFinite(item.price)&&item.price>0?formatPrice(item.price):'';
+  const message=technical?'Olá, gostaria de confirmar os dados técnicos desta viatura: '+item.title+' ('+formatPrice(item.price)+').\n'+listing:
+   ['Olá! Vi no EletriGO o anúncio de '+title+'.',...(price?['Preço anunciado: '+price+'.']:[]),
+    'Gostaria de saber se a viatura ainda está disponível e obter mais informações.',listing].join('\n');
+  return configured+'?text='+encodeURIComponent(message);
  }
- return whatsappUrl(item);
+ if(independent&&/^\+[1-9]\d{7,14}$/.test(item.phone||''))return 'tel:'+item.phone;
+ return listing;
 }
 
 /** Reuse an unchanged validated snapshot without keeping an older client's partial cache. */
@@ -368,10 +442,11 @@ export function filterVehicles(items: readonly Vehicle[], {
   query = '', fuel = 'all', brand = 'all', seller = 'all', maxPrice = null,
   model = '', minPrice = null, minYear = null, maxYear = null, maxMileage = null,
   fuelDetail = '', location = '', minRange = null, minBattery = null, technical = 'all',
-  sort = 'price-asc', favoritesOnly = false, favoriteIds = [],
+  sort = 'portal', favoritesOnly = false, favoriteIds = [],
 }: VehicleFilters = {}): Vehicle[] {
-  const words = fold(query).split(' ').filter(Boolean);
-  const wantedBrand = fold(brand);
+  const searchNorm = (value: unknown) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-PT');
+  const words = searchNorm(query).split(/\s+/).filter(Boolean);
+  const wantedBrand = searchNorm(brand);
   const favorites = new Set(favoriteIds);
   const limit = maxPrice === null || maxPrice === '' ? null : Number(maxPrice);
   const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -379,11 +454,12 @@ export function filterVehicles(items: readonly Vehicle[], {
   const filtered = items.filter(item => {
     const category = vehicleFuelCategory(item);
     if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
-    if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
-    if (model && fold(item.model) !== fold(model)) return false;
-    if (fuelDetail && fold(item.fuel) !== fold(fuelDetail)) return false;
-    if (location && fold(item.location) !== fold(location)) return false;
-    if(seller!=='all'&&(item.seller!==seller||(seller==='own'&&item.contactName!=='AutoValorPT')))return false;
+    if (wantedBrand && wantedBrand !== 'all' && searchNorm(item.brand) !== wantedBrand) return false;
+    if (model && searchNorm(item.model) !== searchNorm(model)) return false;
+    if (fuelDetail && searchNorm(item.fuel) !== searchNorm(fuelDetail)) return false;
+    if (location && searchNorm(item.location) !== searchNorm(location)) return false;
+    const originSeller = item.seller === 'stand' || item.seller === 'particular' ? item.seller : item.contactName === 'AutoValorPT' ? 'own' : '';
+    if(seller!=='all'&&originSeller!==seller)return false;
     if (limit !== null && Number.isFinite(limit) && (!positive(item.price) || item.price > limit)) return false;
     if (minPrice !== null && (!positive(item.price) || item.price < minPrice)) return false;
     if (minYear !== null && (!positive(item.year) || item.year < minYear)) return false;
@@ -397,18 +473,26 @@ export function filterVehicles(items: readonly Vehicle[], {
     if (favoritesOnly && !favorites.has(item.id) && !item.aliases?.some(id=>favorites.has(id))) return false;
     const originLabel=item.seller==='stand'||item.seller==='particular'?SEARCH_SELLER_LABELS[item.seller]
       :item.contactName==='AutoValorPT'?'Stock AutoValorPT':'';
-    const searchable = fold(`${item.title} ${item.brand} ${item.model??''} ${item.trim??''} ${item.fuel} ${item.year ?? ''} ${item.id} ${item.location??''} ${item.contactName??''} ${originLabel} ${category==='electric'?'elétrico electric BEV 100% elétrico':'híbrido hybrid'}`);
+    const searchable = searchNorm([item.title,item.brand,item.model,item.trim,item.year,item.fuel,item.location,originLabel,item.contactName,
+      category==='electric'?'elétrico electric BEV 100% elétrico':'híbrido hybrid'].filter(Boolean).join(' '));
     return words.every(word => searchable.includes(word));
   });
   const title = (a: Vehicle, b: Vehicle): number => collator.compare(a.title, b.title) || collator.compare(a.id, b.id);
+  const numericOrder = (field: 'rangeKm'|'batteryKwh'|'price'|'year'|'mileage', descending = false) => (a: Vehicle, b: Vehicle): number => {
+    const av = a[field], bv = b[field];
+    const knownA = field === 'mileage' ? nonnegative(av) : positive(av);
+    const knownB = field === 'mileage' ? nonnegative(bv) : positive(bv);
+    if (knownA !== knownB) return knownA ? -1 : 1;
+    return knownA && knownB && typeof av === 'number' && typeof bv === 'number' && av !== bv ? (descending ? bv - av : av - bv) : 0;
+  };
   const comparators: Record<SortOrder, (a: Vehicle, b: Vehicle) => number> = {
     portal: () => 0,
-    'range-desc': (a, b) => (b.rangeKm ?? -Infinity) - (a.rangeKm ?? -Infinity),
-    'battery-desc': (a, b) => (b.batteryKwh ?? -Infinity) - (a.batteryKwh ?? -Infinity),
-    'price-asc': (a, b) => a.price - b.price,
-    'price-desc': (a, b) => b.price - a.price,
-    'year-desc': (a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity),
-    'mileage-asc': (a, b) => (a.mileage ?? Infinity) - (b.mileage ?? Infinity),
+    'range-desc': numericOrder('rangeKm',true),
+    'battery-desc': numericOrder('batteryKwh',true),
+    'price-asc': numericOrder('price'),
+    'price-desc': numericOrder('price',true),
+    'year-desc': numericOrder('year',true),
+    'mileage-asc': numericOrder('mileage'),
     title,
   };
   const compare = comparators[sort] || comparators['price-asc'];
@@ -431,8 +515,8 @@ export function toggleComparisonIds(current: readonly string[], id: string): str
 }
 
 /** A successful API read does not make an old source synchronisation current. */
-export function isSnapshotStale(snapshot: Pick<Snapshot, 'updatedAt'> | null, now = Date.now()): boolean {
-  if (!snapshot) return true;
+export function isSnapshotStale(snapshot: Pick<Snapshot, 'updatedAt'|'partial'> | null, now = Date.now()): boolean {
+  if (!snapshot || snapshot.partial) return true;
   const updated = Date.parse(snapshot.updatedAt);
   return !Number.isFinite(updated) || now - updated > STOCK_STALE_AFTER_MS;
 }
@@ -458,9 +542,6 @@ export function vehicleShareMessage(item: Vehicle): string {
 
 /** Only prepares a link. Linking.openURL and the final send remain user actions. */
 export function whatsappUrl(item: Vehicle | null = null): string {
-  if(item?.seller)return listingContactUrl(item,true);
-  const message = item
-    ? `Olá, tenho interesse nesta viatura: ${text(item.title, 500)} (${formatPrice(item.price)}). Pode dar-me mais informações?\n${vehicleShareUrl(item)}`
-    : 'Olá, gostaria de saber mais sobre as viaturas da AutoValorPT.';
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  if(item)return listingContactUrl(item,true);
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Olá, gostaria de contactar a equipa do EletriGO.')}`;
 }

@@ -65,7 +65,7 @@ test('Samucar hybrids retain direct original photos, share links and comparison 
   assert.deepEqual(filterVehicles(snapshot.items, { fuel: 'hybrid' }), [hybrid]);
   assert.equal(new URL(CATALOGUE_ENDPOINT).searchParams.get('version'), '3');
   assert.equal(vehicleShareUrl(hybrid), url);
-  assert.ok(new URL(whatsappUrl(hybrid)).searchParams.get('text')?.endsWith(url));
+  assert.equal(whatsappUrl(hybrid),'https://eletrigo.pt/?viatura='+id,'legacy sources without a verified contact open the official listing');
   assert.equal(incomingVehicleId(`autovalorpt://viatura/${id}`), id);
   assert.equal(incomingVehicleId(`autovalorpt://viatura/${id}?x=1`), null);
   assert.equal(incomingVehicleId(`autovalorpt://viatura/${vehicle.id}`), vehicle.id);
@@ -290,11 +290,14 @@ test('source age remains stale after 36 hours regardless of a fresh API read', (
 test('share and WhatsApp helpers prepare explicit public links without sending anything', () => {
   assert.equal(vehicleShareUrl(vehicle), vehicle.url);
   assert.match(vehicleShareMessage(vehicle), /Renault Zoe Intens 50/);
-  const link = new URL(whatsappUrl(vehicle));
+  const listing='https://eletrigo.pt/?viatura='+vehicle.id;
+  const link = new URL(whatsappUrl({...vehicle,seller:'own',contactName:'AutoValorPT',whatsapp:'https://wa.me/351965637736'}));
   assert.equal(link.origin + link.pathname, 'https://wa.me/351965637736');
   assert.match(link.searchParams.get('text') || '', /Renault Zoe Intens 50/);
-  assert.ok(link.searchParams.get('text')?.includes(vehicle.url));
+  assert.ok(link.searchParams.get('text')?.includes(listing));
+  assert.equal(whatsappUrl(vehicle),listing,'legacy stock without a verified contact opens the official listing');
   assert.equal(new URL(whatsappUrl()).pathname, '/351965637736');
+  assert.equal(new URL(whatsappUrl()).searchParams.get('text'),'Olá, gostaria de contactar a equipa do EletriGO.');
   assert.throws(() => vehicleShareUrl({ ...vehicle, url: 'javascript:alert(1)' }));
   assert.equal(formatPrice(12990).replace(/\s/g, ''), '12990€');
   assert.equal(formatMileage(150870).replace(/\s/g, ''), '150870km');

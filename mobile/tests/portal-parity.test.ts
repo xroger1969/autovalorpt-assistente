@@ -8,8 +8,8 @@ const search:SavedSearch={query:'Renault Zoe até 20 mil €',fuel:'electric',br
 test('official advanced search receives the current public criteria and technical sort',()=>{
  const u=new URL(portalCatalogueUrl(search));
  assert.equal(u.origin,'https://eletrigo.pt');assert.equal(u.pathname,'/anuncios');assert.equal(u.hash,'#catalogo');
- assert.equal(u.searchParams.get('q'),'renault zoe');assert.equal(u.searchParams.get('motor'),'electric');assert.equal(u.searchParams.get('marca'),'Renault');
- assert.equal(u.searchParams.get('precoAte'),'20000');assert.equal(u.searchParams.get('ordem'),'autonomia');
+ assert.equal(u.searchParams.get('q'),search.query);assert.equal(u.searchParams.get('motor'),'electric');assert.equal(u.searchParams.get('marca'),'Renault');
+ assert.equal(u.searchParams.get('precoAte'),'25000');assert.equal(u.searchParams.get('ordem'),'autonomia');
  assert.equal(new URL(portalCatalogueUrl({...search,sort:'battery-desc'})).searchParams.get('ordem'),'bateria');
  assert.equal(new URL(portalCatalogueUrl({...search,sort:'portal'})).searchParams.has('ordem'),false);
 });

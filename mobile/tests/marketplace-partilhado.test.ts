@@ -32,7 +32,8 @@ test('contacts and technical requests use each seller, never the default number 
  const [a,b]=normalizeInventory(payload()).items;
  assert.equal(new URL(whatsappUrl(a)).pathname,'/351965637736');assert.equal(new URL(listingContactUrl(b,true)).pathname,'/351910000001');
  assert.equal(new URL(technicalRequestUrl(b,'351965637736')).pathname,'/351910000001');
- assert.equal(listingContactUrl(b,false),vehicleShareUrl(b));assert.equal(listingContactUrl({...b,whatsapp:''},true),vehicleShareUrl(b));
+ assert.equal(listingContactUrl(b,false),vehicleShareUrl(b));assert.equal(listingContactUrl({...b,whatsapp:''},true),'tel:'+b.phone);
+ assert.equal(listingContactUrl({...b,whatsapp:'',phone:''},true),vehicleShareUrl(b));
  assert.equal(technicalRequestUrl({...b,whatsapp:''},'351965637736'),vehicleShareUrl(b));
  const spec=technicalSheet({...b,batteryKwh:42,rangeKm:300});
  assert.equal(spec.rows.find(r=>r.key==='battery')?.value,'42 kWh (anunciada)');assert.equal(spec.rows.find(r=>r.key==='range')?.value,'300 km');
@@ -53,7 +54,7 @@ test('account linking token never appears in portal URL and shared queries prese
  const clean=normalizeShared(raw);assert.equal(clean.favorites[0],external);assert.doesNotMatch(JSON.stringify(clean),/not persisted/);
  assert.throws(()=>normalizeShared({...raw,searches:[{query:'url=https%3A%2F%2Fevil.invalid',enabled:true,unread:[]}]}));
  const q=sharedQuery({query:'Elétrico até 25 mil €',fuel:'all',brand:'Fiat',maxPrice:30000,sort:'price-asc'});
- assert.equal(new URLSearchParams(q).get('motor'),'electric');assert.equal(new URLSearchParams(q).get('precoAte'),'25000');assert.equal(new URLSearchParams(q).get('marca'),'Fiat');assert.equal(new URL(sharedSearchUrl(q)).origin,'https://eletrigo.pt');
+ assert.equal(new URLSearchParams(q).get('motor'),null);assert.equal(new URLSearchParams(q).get('precoAte'),'30000');assert.equal(new URLSearchParams(q).get('q'),'Elétrico até 25 mil €');assert.equal(new URLSearchParams(q).get('marca'),'Fiat');assert.equal(new URL(sharedSearchUrl(q)).origin,'https://eletrigo.pt');
  const calls:{url:string,options:RequestInit|undefined}[]=[];
  const fake:typeof fetch=async (url,options)=>{calls.push({url:String(url),options});return new Response(JSON.stringify(raw),{status:200});};
  assert.equal(normalizeShared(await cloudRequest({token,request:fake})).favorites[0],external);

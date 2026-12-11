@@ -6,15 +6,17 @@ import {PORTAL_ACCOUNT_ROUTES} from './portal';
 import type {CloudGuardados} from './useCloudGuardados';
 import {savedSearchIntervalError,type SavedSearch} from './saved-searches';
 import type {Vehicle} from './catalogue';
-export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle,currentSearch,showTitle=true}:{
- cloud:CloudGuardados;favorites:string[];searches:SavedSearch[];items:Vehicle[];open:(url:string)=>void;onVehicle:(id:string)=>void;currentSearch?:SavedSearch;showTitle?:boolean;
+import {accountFavoriteRows} from './favorite-management';
+export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle,currentSearch,showTitle=true,catalogueConfirmed=false}:{
+ cloud:CloudGuardados;favorites:string[];searches:SavedSearch[];items:Vehicle[];open:(url:string)=>void;onVehicle:(id:string)=>void;currentSearch?:SavedSearch;showTitle?:boolean;catalogueConfirmed?:boolean;
 }){
  const selection=cloud.selection,q=currentSearch?sharedQuery(currentSearch):'';
  const intervalError=currentSearch?savedSearchIntervalError(currentSearch):null;
  const importLocal=()=>{
-  const imported=prepareSharedSearchImport(searches);
-  const skipped=imported.skipped?`\n\n${imported.skipped===1?'Uma pesquisa tem filtros incompatíveis e fica apenas neste dispositivo.':imported.skipped+' pesquisas têm filtros incompatíveis e ficam apenas neste dispositivo.'} Os favoritos e as restantes pesquisas serão importados.`:'';
-  Alert.alert('Juntar guardados à conta','A seleção local permanece neste dispositivo. Só serão importados favoritos e pesquisas, não o histórico de alertas.'+skipped,
+  const imported=prepareSharedSearchImport(searches,selection?.searches.map(search=>search.query));
+  const skipped=imported.skipped?`\n\n${imported.skipped===1?'Uma pesquisa fica apenas neste dispositivo.':imported.skipped+' pesquisas ficam apenas neste dispositivo.'} As pesquisas limitadas aos favoritos locais, os filtros incompatíveis e as pesquisas sem espaço na conta não são importados. A conta permite até 12 pesquisas.`:'';
+  if(!favorites.length&&!imported.queries.length){Alert.alert('Nada para importar','Não existem novos favoritos ou pesquisas compatíveis para juntar à conta. Os guardados locais foram mantidos.'+skipped);return;}
+  Alert.alert('Juntar guardados à conta',`${favorites.length} favoritos e ${imported.queries.length} pesquisas serão enviados. A seleção local permanece neste dispositivo. O histórico de alertas não é importado.`+skipped,
    [{text:'Cancelar',style:'cancel'},{text:'Importar',onPress:()=>void cloud.change({action:'import',favorites,searches:imported.queries})}]);
  };
  return <View style={s.card}>
@@ -34,6 +36,13 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
    <Text style={s.text}>{selection.favorites.length} favoritos · {selection.searches.length} pesquisas partilhadas. A ligação é temporária (até 12 horas) e não guarda a palavra-passe.</Text>
    <Button title="Atualizar guardados e avisos" disabled={cloud.busy} onPress={()=>void cloud.refresh()}/>
    <Button title="Importar favoritos e pesquisas locais" variant="secondary" disabled={cloud.busy} onPress={importLocal}/>
+   <Text style={s.title}>Favoritos ({selection.favorites.length})</Text>
+   {!selection.favorites.length&&<Text style={s.text}>Ainda não tens favoritos nesta conta.</Text>}
+   {accountFavoriteRows(selection.favorites,items,catalogueConfirmed).map(favorite=><View key={favorite.id} style={s.search}>
+     <Button title={favorite.title} variant="secondary" onPress={()=>onVehicle(favorite.id)}/>
+     {favorite.status!=='available'&&<Text style={s.text}>{favorite.status==='missing'?'Ficha não encontrada no catálogo atual.':'Disponibilidade por confirmar.'}</Text>}
+     <Button title="Retirar da conta" variant="secondary" disabled={cloud.busy} onPress={()=>void cloud.change({action:'favorite',id:favorite.id,saved:false})}/>
+   </View>)}
    {intervalError&&<Notice warning message={intervalError}/>}
    {q&&<Button title="Guardar pesquisa atual na conta" disabled={cloud.busy} variant="secondary" onPress={()=>void cloud.change({action:'save',query:q})}/>}
    <Text style={s.title}>Pesquisas e avisos da conta</Text>
@@ -48,6 +57,7 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
      <Button title="Retirar pesquisa da conta" variant="secondary" disabled={cloud.busy} onPress={()=>void cloud.change({action:'remove',query:search.query})}/>
    </View>)}
    <Button title="Desligar guardados neste dispositivo" variant="secondary" onPress={()=>void cloud.disconnect()}/>
+   <Button title="Apagar guardados da conta" variant="secondary" disabled={cloud.busy} onPress={()=>Alert.alert('Apagar guardados da conta','Apagar todos os favoritos e pesquisas partilhados desta conta? Os guardados locais continuam no dispositivo.',[{text:'Cancelar',style:'cancel'},{text:'Apagar',style:'destructive',onPress:()=>void cloud.change({action:'clear'})}])}/>
   </>}
   <Button title="Áreas EletriGO e gestão da conta" variant="secondary" onPress={()=>open(PORTAL_ACCOUNT_ROUTES.entry)}/>
   <Button title="Gerir guardados no site" variant="secondary" onPress={()=>open(GUARDADOS_URL)}/>

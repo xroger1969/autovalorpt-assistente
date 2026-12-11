@@ -7,6 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import type { Vehicle } from './catalogue';
 import { colors, Icon, IconButton, VehicleImage } from './ui';
+import { galleryIndex } from './vehicle-photos';
 
 /** The card keeps its cover; the detail and full-screen view share a gallery. */
 export function VehicleGallery({ vehicle }: { vehicle: Vehicle }) {
@@ -43,6 +44,7 @@ function PhotoPager({ images, title, index, onSelect, onOpen, fullScreen = false
   onOpen?: () => void; fullScreen?: boolean;
 }) {
   const list = useRef<FlatList<string>>(null);
+  const thumbnails = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [zoomed, setZoomed] = useState(false);
   const [buttonZoom, setButtonZoom] = useState(1);
@@ -52,11 +54,11 @@ function PhotoPager({ images, title, index, onSelect, onOpen, fullScreen = false
   useEffect(() => {
     setZoomed(false); setButtonZoom(1); setZoomVersion(value => value + 1);
     if (viewport.width > 0) list.current?.scrollToOffset({ offset: index * viewport.width, animated: false });
+    thumbnails.current?.scrollTo({ x: Math.max(0, index * 82 - Math.max(0, viewport.width - 82) / 2), animated: true });
   }, [index, activeUri, viewport.width, viewport.height]);
 
   const move = (next: number) => {
-    if (next < 0 || next >= images.length) return;
-    onSelect(next);
+    if (images.length) onSelect(galleryIndex(next, images.length));
   };
   const pageChanged = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!viewport.width) return;
@@ -104,15 +106,25 @@ function PhotoPager({ images, title, index, onSelect, onOpen, fullScreen = false
     </View>
     <View style={[s.controls, fullScreen && s.controlsDark]}>
       {images.length > 1 && <IconButton name="chevron-back" label="Fotografia anterior"
-        light={fullScreen} disabled={index === 0} onPress={() => move(index - 1)} />}
+        light={fullScreen} onPress={() => move(index - 1)} />}
       <Text accessibilityLabel={label} accessibilityLiveRegion="polite"
         style={[s.counter, fullScreen && s.counterLight]}>{index + 1} / {images.length}</Text>
       {images.length > 1 && <IconButton name="chevron-forward" label="Fotografia seguinte"
-        light={fullScreen} disabled={index === images.length - 1} onPress={() => move(index + 1)} />}
+        light={fullScreen} onPress={() => move(index + 1)} />}
       {fullScreen && <IconButton name={zoomed ? 'contract-outline' : 'search-outline'}
         label={zoomed ? 'Repor tamanho da fotografia' : 'Ampliar fotografia'} light onPress={toggleZoom} />}
       {!fullScreen && <IconButton name="expand-outline" label="Abrir fotografias em ecrã inteiro" onPress={() => onOpen?.()} />}
     </View>
+    {images.length > 1 && <ScrollView ref={thumbnails} horizontal showsHorizontalScrollIndicator
+      accessibilityLabel="Escolher fotografia" style={[s.thumbnailStrip, fullScreen && s.controlsDark]}
+      contentContainerStyle={s.thumbnails}>
+      {images.map((uri, photoIndex) => <Pressable key={uri} accessibilityRole="button"
+        accessibilityLabel={`Escolher fotografia ${photoIndex + 1} de ${images.length}`}
+        accessibilityState={{ selected: photoIndex === index }} onPress={() => move(photoIndex)}
+        style={[s.thumbnail, photoIndex === index && s.thumbnailSelected]}>
+        <VehicleImage uri={uri} title={`${title}, miniatura ${photoIndex + 1}`} contentFit="cover" style={s.thumbnailImage} />
+      </Pressable>)}
+    </ScrollView>}
   </View>;
 }
 
@@ -152,6 +164,11 @@ const s = StyleSheet.create({
   controlsDark: { backgroundColor: colors.navy },
   counter: { minWidth: 66, textAlign: 'center', color: colors.muted, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   counterLight: { color: colors.white },
+  thumbnailStrip: { flexGrow: 0, backgroundColor: colors.white },
+  thumbnails: { gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+  thumbnail: { width: 74, height: 58, borderWidth: 3, borderColor: 'transparent', borderRadius: 9, overflow: 'hidden' },
+  thumbnailSelected: { borderColor: colors.tealInk },
+  thumbnailImage: { width: '100%', height: '100%', aspectRatio: undefined },
   viewer: { flex: 1, backgroundColor: colors.navy },
   viewerHeader: { paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   viewerHeading: { flex: 1, color: colors.white, fontSize: 16, fontWeight: '600' },

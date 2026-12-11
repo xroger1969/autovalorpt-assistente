@@ -1,0 +1,102 @@
+{
+  "checkedAt": "2026-12-11T09:16:23.167930+00:00",
+  "referenceSiteCommit": "e7a9fd3034a8214dd9ba8061d0b788517831d2f2",
+  "referenceSiteDeployment": "dpl_ATYRiZ7AZjJd98rNvQoSE41GKdzc",
+  "appBaseCommit": "4945ad7863d3a53a3731e1bc297da1f17cfbf8fd",
+  "appBranch": "release/eletrigo-1.1.8",
+  "typecheck": {
+    "exitCode": 0
+  },
+  "unitTests": {
+    "passed": 133,
+    "failed": 0,
+    "skipped": 0
+  },
+  "literalSearchParity": {
+    "passed": 1568,
+    "failed": 0,
+    "canonicalComparisonsIncluded": 1518
+  },
+  "componentAudit": {
+    "passed": 50,
+    "failed": 0,
+    "chatTestsOverlapUnitSuite": 21,
+    "nativeDevice": false
+  },
+  "liveContract": {
+    "vehicles": 27,
+    "electric": 4,
+    "hybrid": 23,
+    "photoReferences": 550,
+    "officialRoutes": 11,
+    "anonymousAdminDenied": true
+  },
+  "offlineEditorial": {
+    "articles": 7,
+    "failed": 0,
+    "lastComparedAt": "2026-12-11T09:15:06.579Z"
+  },
+  "nativeExport": {
+    "platform": "ios",
+    "engine": "Hermes",
+    "modules": 700,
+    "exitCode": 0,
+    "bundle": "index-4d1de7d34be800d5ef20f4a2df2e8c90.hbc",
+    "signedBinary": false
+  },
+  "productionWrites": false,
+  "messagesOrFormsSent": false,
+  "easBuildsStarted": 0,
+  "paidSimulatorsStarted": 0,
+  "appleSubmissions": 0,
+  "limitations": [
+    "No iPhone or iPad runtime validation of this source.",
+    "Authenticated roles, camera/file selection and browser return still require the installed app.",
+    "Live chat context receipt and conversation recovery were not tested with a real message.",
+    "No real report was submitted.",
+    "Partial catalogue and third-party advertiser states were exercised with controlled in-memory responses.",
+    "Maestro flows updated but not run."
+  ],
+  "sourceHashes": {
+    "App.tsx": "6d9832a43e92198a50b2fbce0dd30346ac772f3adf9c091d9e19ce1510d37631",
+    "package.json": "810003c63ad218e2b9f9da2986c822a0fec972e61290c2f78c8dd7e199611ec0",
+    "package-lock.json": "91975d81bbbbc6295a7c2158e956c573869d9f4dd9901e2909ebb96da3303724",
+    "assets/guias.json": "25619040ef135ceb64f6f54af6dcd00baf55c98375d2bba88d456b2932d9eac7",
+    "src/app-store-update.ts": "1d7537953a27e3f0abd4ea6e1c513ba81b8d142e18d586988bd6a7a3791f0fa4",
+    "src/catalogue.ts": "6c947c0978209f1783edb7e8d99a1aedd93776d5cddd0566bee7af6084c51f74",
+    "src/cloud-guardados.ts": "7c452c517da22548418c8e4ff51f82b3140e3e10f4c9da0f57a10511d581da39",
+    "src/favorite-management.ts": "c31ee3e73b785a533f20484bdb9ea92e05e433f86f3bd1b18f3c18b2e766bc84",
+    "src/links.ts": "00f4bf13fd731e342e3a27a6c0a3903b76ffd8295c5fdd0e63ef75798aa40ba9",
+    "src/live-chat.ts": "7d472c32e43b4fd77227a34d0c99d84d30430835658971e07c9beabb52f9fcab",
+    "src/model-choices.ts": "29eb0cabf46e4b96d045c664fa172d774c8a954b1cfa1f3ef2975fcd47e16510",
+    "src/portal-menu.ts": "7530c8ccc2cc37df2571c89a0f7ba66f85e2a3fd1d3b0704baeaf7f5ff8376b1",
+    "src/portal-report.ts": "05c06eb3659ca11342f11523cb383fcf8ab2490c2b931e42b231191db265d852",
+    "src/portal.ts": "22b75d23a608856dfa0848818b7f994724c8e18827c18215256e2701ad929190",
+    "src/price-notes.ts": "8c7cb5177eaacdc17c26dce23a9d2594fc537862cb9661cdfdc92dc7b85accc0",
+    "src/quick-finance.ts": "7640fe671df569f790c3c2bb07be28f19f4ffd7a2e1d030ea034ae1346f6a24d",
+    "src/refresh-displayed-data.ts": "be97ec0273e7a32b413076785595e496ecc1def2a3b979891e4dc10fc8ca2274",
+    "src/saved-searches.ts": "136f191166e62af74771fb9c6038af772eae2942054b38b5b73a19c25465d2b9",
+    "src/search-alerts.ts": "89338921e1e600bb8a1be3fca10f50b2498f8443a9ea0746f3d008b75fb270e5",
+    "src/smart-search.ts": "4555c53f4532634f69c2e82c660305224cef34b4c34ca1442b9a383acf7573b9",
+    "src/stock-alerts.ts": "f5b6a8e9871d1ce4a4ac7ab9b98d6c4002b9eaa3208dda39b4530ad552d3083e",
+    "src/storage.ts": "b9858a332575e57fe5c93dd513ad277dcfcca1ca31bc6837e056b721c863373e",
+    "src/technical.ts": "100faa839611ea9bed9563607bc24ea85685fb88cf548cf13bcc2f5573a1bc3e",
+    "src/useAppStoreUpdate.ts": "d8df4774a3d3cef8fc8f21ddb98c70b2a89153f3fb4fda0823ca5531825d29a7",
+    "src/useCatalogue.ts": "b481c3ede240d28117d70a6d5891af8b501443631ed8314174761f145c01c4f0",
+    "src/useCataloguePriceNotes.ts": "9b14be323ed2091d45e872b5510b968868220e080026190c56097d9dab6f2245",
+    "src/useCloudGuardados.ts": "86d8cf5d2f8981e8cd52999924217d897770595e4be6e39b3d970646a212cf7d",
+    "src/useDisplayedDataRefresh.ts": "02f7c85bf107590117c69c01b50313d4a53930eae602f84930d05cce0cf7fdd7",
+    "src/useSavedSearches.ts": "cbbfd8b2683f70e38f3c5dc83b322dc8ce90c05676e101e46d78324af3106298",
+    "src/useStockAlerts.ts": "6ccf04ef704bee20b0ef9b00be48dc2ad571ff6b8b4bb000f1756aaea9354dc6",
+    "src/vehicle-photos.ts": "df6bac7d554ea348dc7d87239c4a3f20f540e4101c27cadef49e6ca72caf4838",
+    "src/AppUpdateNotice.tsx": "47e547996a74db4e90a53b10e1acef4267b3b2d98c710c734277006704da02f2",
+    "src/CloudAccountPanel.tsx": "1d4b2eaac142953d041d8e00445aa1e61b151f36648192a5d4929e3225e01400",
+    "src/HelpContent.tsx": "4f3efcb0469720fa1cfb6a48c2dfbfbca246a192290fa96082ae6084f797fa4a",
+    "src/LiveChatSheet.tsx": "6af40c9a529a89077973e3bbd8a4a925ffdcf3e42801f150391566901525b027",
+    "src/MorePortalPages.tsx": "a069e7d0f5b82be9f4029f5343e6c427dfda1297e0753c6120f81f27d8b16039",
+    "src/PortalReportContent.tsx": "d604f601172625cf650ed80df7befe56042ac1b768fa861154477a070934dbec",
+    "src/QuickFinance.tsx": "d4ef2a59463f8cdd3a2e532db733667a9dfde27ea38f4e3dbd28f6ce4680abc2",
+    "src/VehicleGallery.tsx": "d197d52be9892b470edc8bf5d8aeeb4542b00b662412b5b4f25eda2c791b59c3",
+    "src/ui.tsx": "6223ef6ee7e81a3b4556eba0979f9d8ac89305cee2b9bee3d91f3e4b0b78f337"
+  }
+}

@@ -4,6 +4,7 @@ import {
   cleanVehicleIds, MAX_COMPARISON_VEHICLES, normalizeInventory, normalizeTimestamp, toggleComparisonIds,
   type Snapshot,
 } from './catalogue';
+import { removeFavoriteIds } from './favorite-management';
 
 const SNAPSHOT_KEY = 'eletrigo.native.marketplace.snapshot.v1';
 // Legacy dealer-only catalogues must never masquerade as the full moderated marketplace.
@@ -37,6 +38,8 @@ export async function readCachedCatalogue(): Promise<CachedCatalogue | null> {
       const record = parsed as Record<string, unknown>;
       if (record.version !== 1 || !record.snapshot || typeof record.snapshot !== 'object' || Array.isArray(record.snapshot)) continue;
       const saved = record.snapshot as Record<string, unknown>;
+      // Older/malformed persisted subsets must never be revived as complete stock.
+      if(saved.partial)continue;
       const snapshot = normalizeInventory({
         ok: true, schema:saved.schema, sourceUpdatedAt:saved.sourceUpdatedAt, updatedAt: saved.updatedAt, revision: saved.revision,
         total: Array.isArray(saved.items) ? saved.items.length : -1, items: saved.items,
@@ -49,6 +52,8 @@ export async function readCachedCatalogue(): Promise<CachedCatalogue | null> {
 }
 
 export function saveCachedCatalogue(snapshot: Snapshot, lastChecked: string): Promise<boolean> {
+  // Partial observations are session-only, even if a caller bypasses the refresh hook.
+  if(snapshot.partial)return Promise.resolve(false);
   let value: string;
   try {
     const clean = normalizeInventory({ ok: true, total: snapshot.items.length, ...snapshot });
@@ -110,6 +115,7 @@ export interface CataloguePreferences {
   isReady: boolean;
   storageError: string | null;
   toggleFavorite: (id: string, aliases?:readonly string[]) => void;
+  removeFavorites: (ids: readonly string[]) => void;
   /** Returns false if hydration is pending, the ID is invalid, or three are already selected. */
   toggleComparison: (id: string) => boolean;
   clearComparison: () => void;
@@ -169,10 +175,17 @@ export function usePreferences(): CataloguePreferences {
     return true;
   }, [update]);
 
+  const removeFavorites = useCallback((ids: readonly string[]) => {
+    if (!ready.current || !ids.length) return;
+    const previous = state.current;
+    const favorites = removeFavoriteIds(previous.favorites, ids);
+    if (favorites.length !== previous.favorites.length) update({ ...previous, favorites });
+  }, [update]);
+
   const clearComparison = useCallback(() => {
     if (!ready.current || !state.current.comparisonIds.length) return;
     update({ ...state.current, comparisonIds: [] });
   }, [update]);
 
-  return { ...preferences, isReady, storageError, toggleFavorite, toggleComparison, clearComparison };
+  return { ...preferences, isReady, storageError, toggleFavorite, removeFavorites, toggleComparison, clearComparison };
 }

@@ -4,6 +4,7 @@ import { initialAlerts, observeStock, restoreAlerts } from '../src/stock-alerts.
 import type { Snapshot, Vehicle } from '../src/catalogue.ts';
 import type { SavedSearch } from '../src/saved-searches.ts';
 import { technicalSheet } from '../src/technical.ts';
+import { toggleSearchAlert, searchAlertStatus } from '../src/search-alerts.ts';
 
 const car = (id: string, price: number, fuel = 'Elétrico'): Vehicle => ({
   id, title: 'Viatura ' + id, price, brand: 'Teste', year: 2025, mileage: 1000,
@@ -17,22 +18,24 @@ function snapshot(n: number, items: Vehicle[]): Snapshot {
 const old = snapshot(1, [first, retired]);
 const fresh = snapshot(2, [{ ...first, price: 18000 }, arrival, car('ID00004', 17000, 'Híbrido')]);
 
-test('baseline is silent, overlapping searches create one arrival, only favorites report drops and withdrawals', () => {
+test('baseline is silent, search arrivals are explicit and favorites retain drops and withdrawals', () => {
   const baseline = observeStock(initialAlerts(), old, [], []);
   assert.deepEqual(baseline.events, []);
-  const state = observeStock(baseline, fresh, [first.id, retired.id], [search, { ...search, maxPrice: 20000 }]);
-  assert.deepEqual(state.events.map(e => [e.kind, e.id]), [['arrival', arrival.id], ['price', first.id], ['unavailable', retired.id]]);
-  assert.match(state.events[1].detail.replace(/\s/g, ''), /20000€.*18000€/);
+  const enabled = { ...baseline, searches: toggleSearchAlert(baseline.searches, search, old).records };
+  const state = observeStock(enabled, fresh, [first.id, retired.id], [search]);
+  assert.deepEqual(state.events.map(e => [e.kind, e.id]), [['price', first.id], ['unavailable', retired.id]]);
+  assert.deepEqual(searchAlertStatus(state.searches, search, fresh).ids, [arrival.id]);
+  assert.match(state.events[0].detail.replace(/\s/g, ''), /20000€.*18000€/);
   assert.deepEqual(restoreAlerts(JSON.stringify(state)), state);
   assert.equal(observeStock(state, fresh, [first.id], [search]), state);
   assert.equal(observeStock(state, old, [first.id], [search]), state);
 });
 test('each disabled type follows the stock with no backlog after re-enabling', () => {
-  for (const kind of ['arrival', 'price', 'unavailable'] as const) {
+  for (const kind of ['price', 'unavailable'] as const) {
     const baseline = observeStock(initialAlerts(), old, [], []);
     baseline.enabled[kind] = false;
     const state = observeStock(baseline, fresh, [first.id, retired.id], [search]);
-    assert.equal(state.events.length, 2);
+    assert.equal(state.events.length, 1);
     assert.ok(state.events.every(e => e.kind !== kind));
     state.enabled[kind] = true;
     assert.deepEqual(observeStock(state, snapshot(3, fresh.items), [first.id, retired.id], [search]).events, state.events);

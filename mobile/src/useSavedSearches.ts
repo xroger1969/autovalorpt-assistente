@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { addSavedSearch, cleanSavedSearches, savedSearchKey, type SavedSearch, type SaveSearchResult } from './saved-searches';
+import { addSavedSearch, cleanSavedSearches, savedSearchKey, serializeSavedSearches, MAX_SAVED_SEARCH_STORAGE_CHARS, type SavedSearch, type SaveSearchResult } from './saved-searches';
 
 const KEY = 'autovalor.native.saved-searches.v1';
 let writes: Promise<unknown> = Promise.resolve();
@@ -9,7 +9,7 @@ async function read(): Promise<{ items: SavedSearch[]; writable: boolean }> {
     await writes;
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return { items: [], writable: true };
-    if (raw.length > 50_000) return { items: [], writable: false };
+    if (raw.length > MAX_SAVED_SEARCH_STORAGE_CHARS) return { items: [], writable: false };
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== 'object' || !('version' in value) ||
         value.version !== 1 || !('items' in value) || !Array.isArray(value.items)) {
@@ -20,7 +20,8 @@ async function read(): Promise<{ items: SavedSearch[]; writable: boolean }> {
 }
 
 function persist(items: SavedSearch[]): Promise<boolean> {
-  const serialized = JSON.stringify({ version: 1, items: cleanSavedSearches(items) });
+  const serialized = serializeSavedSearches(items);
+  if (serialized === null) return Promise.resolve(false);
   const result = writes.then(async () => {
     try { await AsyncStorage.setItem(KEY, serialized); return true; }
     catch { return false; }

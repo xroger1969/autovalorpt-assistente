@@ -1,7 +1,8 @@
 import {isSellerFilter,SELLER_LABELS,isTechnicalFilter,TECHNICAL_FILTER_LABELS,type AdvancedSearchFilters,type CatalogueFuelFilter,type SortOrder,type SellerFilter} from './catalogue.ts';
-import {resolveSmartFilters} from './smart-search.ts';
 
-export const MAX_SAVED_SEARCHES = 12;
+// Local searches have no account-style count limit. Bound the serialized
+// document instead, and refuse a new save without truncating older searches.
+export const MAX_SAVED_SEARCH_STORAGE_CHARS = 500_000;
 const fuels = ['all', 'electric', 'hybrid'] as const;
 const sorts = ['portal', 'price-asc', 'price-desc', 'year-desc', 'mileage-asc', 'range-desc', 'battery-desc', 'title'] as const;
 export interface SavedSearch extends AdvancedSearchFilters {
@@ -10,6 +11,8 @@ export interface SavedSearch extends AdvancedSearchFilters {
   brand: string;
   maxPrice: number | null;
   seller?: SellerFilter;
+  /** Apply the current local favorites, never a frozen list of vehicle IDs. */
+  favoritesOnly?: boolean;
   sort: SortOrder;
 }
 
@@ -19,55 +22,61 @@ export function sanitizeSearch(value: unknown, allowEmpty = false): SavedSearch 
   if (typeof r.query !== 'string' || typeof r.brand !== 'string' ||
       typeof r.fuel !== 'string' || !fuels.includes(r.fuel as CatalogueFuelFilter) ||
       typeof r.sort !== 'string' || !sorts.includes(r.sort as SortOrder)) return null;
-  const query = r.query.trim().replace(/\s+/g, ' ');
-  const brand = r.brand.trim().replace(/\s+/g, ' ');
-  if (query.length > 200 || !brand || brand.length > 100 || /[\u0000-\u001f\u007f<>]/.test(query + brand)) return null;
+  // canonicalSearch keeps q literal. In particular, changing spaces within an
+  // amount can turn an unrecognized phrase into a different monetary filter.
+  const query = r.query.trim();
+  const brand = r.brand.trim();
+  if (r.query.length > 200 || !brand || r.brand.length > 200 || /[\u0000-\u001f\u007f<>]/.test(r.query + r.brand)) return null;
   const maxPrice = r.maxPrice;
-  if (maxPrice !== null && (typeof maxPrice !== 'number' || !Number.isFinite(maxPrice) || maxPrice <= 0 || maxPrice > 9_999_999)) return null;
+  const validNumber = (value: unknown, min: number, max: number): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && /^\d+(?:\.\d{1,2})?$/.test(String(value));
+  if (maxPrice !== null && !validNumber(maxPrice,0,10_000_000)) return null;
   if(r.seller!==undefined&&!isSellerFilter(r.seller))return null;
+  if(r.favoritesOnly!==undefined&&typeof r.favoritesOnly!=='boolean')return null;
   const seller=r.seller??'all';
   const advanced:AdvancedSearchFilters={};
   for(const key of ['model','fuelDetail','location'] as const){
     const raw=r[key];if(raw===undefined)continue;
     if(typeof raw!=='string')return null;
-    const value=raw.trim().replace(/\s+/g,' ');
-    if(value.length>(key==='model'?200:100)||/[\u0000-\u001f\u007f<>]/.test(value))return null;
+    const value=raw.trim();
+    if(raw.length>200||/[\u0000-\u001f\u007f<>]/.test(raw))return null;
     if(value)advanced[key]=value;
   }
-  const limits=[['minPrice',0,9_999_999,false],['minYear',1886,2100,true],['maxYear',1886,2100,true],
-    ['maxMileage',0,10_000_000,true],['minRange',0,2000,true],['minBattery',0,1000,false]] as const;
-  for(const [key,min,max,integer] of limits){
+  const limits=[['minPrice',0,10_000_000],['minYear',1886,2100],['maxYear',1886,2100],
+    ['maxMileage',0,10_000_000],['minRange',0,2000],['minBattery',0,1000]] as const;
+  for(const [key,min,max] of limits){
     const value=r[key];if(value===undefined||value===null)continue;
-    if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max||integer&&!Number.isSafeInteger(value))return null;
+    if(!validNumber(value,min,max))return null;
     advanced[key]=value;
   }
   if(r.technical!==undefined&&!isTechnicalFilter(r.technical))return null;
   if(r.technical&&r.technical!=='all')advanced.technical=r.technical as AdvancedSearchFilters['technical'];
-  if (!allowEmpty&&!query && r.fuel === 'all' && brand === 'all' && maxPrice === null&&seller==='all'&&!Object.keys(advanced).length) return null;
-  return { query, fuel: r.fuel as CatalogueFuelFilter, brand, maxPrice: maxPrice as number | null, ...(seller!=='all'?{seller}:{}), sort: r.sort as SortOrder,...advanced };
+  if (!allowEmpty&&!query && r.fuel === 'all' && brand === 'all' && maxPrice === null&&seller==='all'&&!r.favoritesOnly&&!Object.keys(advanced).length) return null;
+  return { query, fuel: r.fuel as CatalogueFuelFilter, brand, maxPrice: maxPrice as number | null, ...(seller!=='all'?{seller}:{}), ...(r.favoritesOnly?{favoritesOnly:true}:{}), sort: r.sort as SortOrder,...advanced };
 }
 
 export function savedSearchKey(search: SavedSearch): string {
-  const fold = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  return JSON.stringify([fold(search.query), search.fuel, fold(search.brand), search.maxPrice, search.sort,search.seller??'all',
-    fold(search.model??''),search.minPrice??null,search.minYear??null,search.maxYear??null,search.maxMileage??null,
-    fold(search.fuelDetail??''),fold(search.location??''),search.minRange??null,search.minBattery??null,search.technical??'all']);
+  // The portal stores the literal URL selection. Case/accent variants can
+  // match the same cars while remaining distinct saved searches.
+  const text = (value: string) => value.trim();
+  return JSON.stringify([text(search.query), search.fuel, text(search.brand), search.maxPrice, search.sort,search.seller??'all',
+    text(search.model??''),search.minPrice??null,search.minYear??null,search.maxYear??null,search.maxMileage??null,
+    text(search.fuelDetail??''),text(search.location??''),search.minRange??null,search.minBattery??null,search.technical??'all',
+    ...(search.favoritesOnly?['favorites']:[])]);
 }
 
-/** An empty intersection remains a valid catalogue filter, but cannot be saved
- * to the shared account. Apply the same effective limits as smart search so a
- * budget/year written in the query is checked as well as the visible fields.
+/** Match canonicalSearch: reject inverted explicit intervals when saving. Text
+ * is preserved and interpreted only while matching; an empty text intersection
+ * is still a valid saved query on the website.
  */
 export function savedSearchIntervalError(search: SavedSearch): string | null {
   const clean = sanitizeSearch(search, true);
   if (!clean) return null;
-  const resolved = resolveSmartFilters(clean);
-  if (!resolved) return null;
-  if (resolved.minPrice != null && resolved.maxPrice != null && resolved.minPrice > Number(resolved.maxPrice)) {
-    return 'O preço mínimo não pode ser superior ao preço máximo. Confirma também o orçamento escrito na pesquisa.';
+  if (clean.minPrice != null && clean.maxPrice != null && clean.minPrice > clean.maxPrice) {
+    return 'O preço mínimo não pode ser superior ao preço máximo.';
   }
-  if (resolved.minYear != null && resolved.maxYear != null && resolved.minYear > resolved.maxYear) {
-    return 'O ano inicial não pode ser posterior ao ano final. Confirma também o ano escrito na pesquisa.';
+  if (clean.minYear != null && clean.maxYear != null && clean.minYear > clean.maxYear) {
+    return 'O ano inicial não pode ser posterior ao ano final.';
   }
   return null;
 }
@@ -82,9 +91,13 @@ export function cleanSavedSearches(value: unknown): SavedSearch[] {
     const key = savedSearchKey(search);
     if (keys.has(key)) continue;
     keys.add(key); result.push(search);
-    if (result.length === MAX_SAVED_SEARCHES) break;
   }
   return result;
+}
+
+export function serializeSavedSearches(items: readonly SavedSearch[]): string | null {
+  const serialized = JSON.stringify({ version: 1, items: cleanSavedSearches(items) });
+  return serialized.length <= MAX_SAVED_SEARCH_STORAGE_CHARS ? serialized : null;
 }
 
 export function savedSearchTitle(search: SavedSearch, priceLabel: (value: number) => string): string {
@@ -103,10 +116,11 @@ export function savedSearchTitle(search: SavedSearch, priceLabel: (value: number
     search.minRange==null?'':'Autonomia desde '+search.minRange+' km',
     search.minBattery==null?'':'Bateria desde '+search.minBattery+' kWh',
     search.technical&&search.technical!=='all'?TECHNICAL_FILTER_LABELS[search.technical]:'',
+    search.favoritesOnly?'Favoritos':'',
   ].filter(Boolean).join(' · ');
 }
 
-export type SaveSearchResult = 'saved' | 'duplicate' | 'limit' | 'invalid' | 'invalid-range';
+export type SaveSearchResult = 'saved' | 'duplicate' | 'storage-limit' | 'invalid' | 'invalid-range';
 export function addSavedSearch(current: readonly SavedSearch[], value: unknown): { result: SaveSearchResult; items: SavedSearch[] } {
   const items = cleanSavedSearches(current);
   const search = sanitizeSearch(value);
@@ -114,6 +128,7 @@ export function addSavedSearch(current: readonly SavedSearch[], value: unknown):
   if (savedSearchIntervalError(search)) return { result: 'invalid-range', items };
   const key = savedSearchKey(search);
   if (items.some(item => savedSearchKey(item) === key)) return { result: 'duplicate', items };
-  if (items.length >= MAX_SAVED_SEARCHES) return { result: 'limit', items };
-  return { result: 'saved', items: [search, ...items] };
+  const next = [search, ...items];
+  if (serializeSavedSearches(next) === null) return { result: 'storage-limit', items };
+  return { result: 'saved', items: next };
 }

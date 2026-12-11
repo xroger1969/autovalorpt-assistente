@@ -1,65 +1,154 @@
 [
   {
-    "id": "mercado-outubro-2026",
-    "topic": "Notícia",
-    "date": "2026-11-02",
-    "title": "Os elétricos chegaram a 44,9% das matrículas de ligeiros novos em outubro",
-    "body": "A ACAP apurou esta quota para os ligeiros de passageiros novos em Portugal. A estatística diz respeito às matrículas de outubro de 2026.",
-    "source": "ACAP",
-    "url": "https://acap.pt/pt/noticia/1411/mercado-automovel-em-portugal-com-crescimento-de-24-por-cento-em-outubro-de-2026"
+    "id": "mercado-eletrificados-novembro-2026",
+    "topic": "Notícia · Mercado",
+    "date": "2026-12-11",
+    "title": "Elétricos atingem 45,4% das novas matrículas de ligeiros de passageiros em novembro",
+    "body": "Os dados da ACAP, divulgados em 2 de dezembro, contabilizam 8 364 automóveis 100% elétricos novos em novembro de 2026. A quota acumulada desde janeiro foi de 31,5%.\n\nO resultado de novembro\n\nEm novembro de 2026 foram matriculados 18 415 ligeiros de passageiros novos em Portugal. Os modelos exclusivamente elétricos corresponderam a 8 364 unidades, mais 56,6% face a novembro do ano anterior. A quota mensal passou de 44,9% em outubro para 45,4% em novembro.\n\nA evolução ao longo do ano\n\nNos primeiros onze meses do ano, as matrículas de elétricos novos chegaram às 70 542 unidades. Incluindo híbridos e híbridos plug-in, os ligeiros de passageiros eletrificados somaram 14 410 unidades em novembro.\n\nO que estes dados significam para quem procura um usado\n\nAs estatísticas referem-se a matrículas de automóveis novos, não a transações de usados. Ao escolheres um elétrico usado, compara o estado e a garantia da bateria, o preço, a autonomia e a adequação às tuas necessidades.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/artigo/mercado-eletrificados-novembro-2026",
+    "links": [
+      {
+        "title": "Ver elétricos anunciados →",
+        "url": "https://eletrigo.pt/?motor=electric#catalogo"
+      },
+      {
+        "title": "ACAP · Matrículas de ligeiros de passageiros eletrificados em novembro de 2026 ↗",
+        "url": "https://www.acap.pt/pt/noticia/1427/mercado-de-ligeiros-de-passageiros-eletrificados-com-crescimento-de-239-por-cento-em-novembro-de-2026"
+      },
+      {
+        "title": "ACAP · Mercado automóvel de novembro de 2026 ↗",
+        "url": "https://www.acap.pt/pt/noticia/1426/mercado-automovel-em-portugal-com-crescimento-de-87-por-cento-no-penultimo-mes-de-2026/7"
+      },
+      {
+        "title": "ACAP · Mercado automóvel de outubro de 2026 ↗",
+        "url": "https://www.acap.pt/pt/noticia/1411/mercado-automovel-em-portugal-com-crescimento-de-24-por-cento-em-outubro-de-2026"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   },
   {
-    "id": "avisos",
-    "topic": "Apoios",
-    "date": "2026-11-30",
-    "title": "Que aviso se aplica à tua compra?",
-    "body": "Consulta o aviso do Fundo Ambiental antes de contar com um incentivo. Verifica a data da compra, os prazos e se a tua categoria de viatura é elegível.",
-    "source": "Fundo Ambiental",
-    "url": "https://www.fundoambiental.pt/apoios-2026.aspx"
+    "id": "estimativa-carregamentos-rede-publica-2026",
+    "topic": "Notícia · Carregamento",
+    "date": "2026-12-02",
+    "title": "A ERSE estima 11,8 milhões de carregamentos em 2026",
+    "body": "A previsão para a rede de mobilidade elétrica foi divulgada em outubro. Em 2025 registaram-se mais de 8,89 milhões de sessões.\n\nUma estimativa para o ano completo\n\nNa proposta de tarifas da entidade gestora da rede para 2027, a ERSE prevê cerca de 11,8 milhões de carregamentos em 2026. A previsão foi divulgada em outubro, antes de o ano terminar.\n\nO que foi medido em 2025\n\nEm 2025, a rede ultrapassou os 8,89 milhões de sessões de carregamento. Uma viatura pode carregar muitas vezes durante o ano, pelo que o número de sessões e o número de carros são indicadores distintos.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/estimativa-carregamentos-rede-publica-2026",
+    "links": [
+      {
+        "title": "Simular o custo de carregamento →",
+        "url": "https://eletrigo.pt/carregamento"
+      },
+      {
+        "title": "ERSE · Proposta de tarifas da rede de mobilidade elétrica em 2027 (PDF, pp. 1–2) ↗",
+        "url": "https://www.erse.pt/media/4cjfiv0v/comunicado-proposta-tegme-2027.pdf"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   },
   {
-    "id": "eletrico-casa-posto-custo",
-    "topic": "Carregamento",
-    "title": "O que muda se carregares em casa ou na rua?",
-    "body": "Para comparar com a tarifa de casa, divide o total pago no posto pelos kWh que carregaste. Faz a conta para o mesmo carro e a mesma distância.",
-    "date": "2026-11-30",
-    "source": "ERSE",
-    "url": "https://www.erse.pt/mobilidade-eletrica/tarifas-e-precos/"
+    "id": "mercado-eletrificados-outubro-2026",
+    "topic": "Notícia · Mercado",
+    "date": "2026-12-02",
+    "title": "Os elétricos representaram 44,9% das novas matrículas de ligeiros de passageiros em outubro",
+    "body": "Em Portugal, a quota dos 100% elétricos atingiu 30,3% entre janeiro e outubro de 2026.\n\nQuase 45 em cada 100\n\nEm outubro de 2026, Portugal registou 16 595 matrículas de ligeiros de passageiros novos, somando todas as motorizações. Os automóveis totalmente elétricos representaram 44,9% desse total.\n\nO acumulado do ano\n\nDe janeiro a outubro, os 100% elétricos corresponderam a 30,3% das novas matrículas de ligeiros de passageiros. Esta estatística descreve o mercado de veículos novos. Para conhecer a oferta de usados, consulta as viaturas disponíveis no catálogo.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/mercado-eletrificados-outubro-2026",
+    "links": [
+      {
+        "title": "Ver elétricos anunciados →",
+        "url": "https://eletrigo.pt/?motor=electric#catalogo"
+      },
+      {
+        "title": "Associação Automóvel de Portugal · Matrículas em outubro de 2026 ↗",
+        "url": "https://www.acap.pt/pt/noticia/1411/mercado-automovel-em-portugal-com-crescimento-de-24-por-cento-em-outubro-de-2026"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   },
   {
-    "id": "eletrico-poupanca-anual",
-    "topic": "Custos",
-    "title": "Quanto podes poupar ao fim de um ano?",
-    "body": "Se poupares 4 € em energia por 100 km e fizeres 12 000 km por ano, multiplica 4 € por 120. São 480 € de diferença com esses consumos e preços.",
-    "date": "2026-11-30",
-    "source": "AutoValorPT · Calculadora de carregamento",
-    "url": "https://xroger1969.github.io/CARREGADOR/"
+    "id": "carregamento-pesados-castanheira-do-ribatejo",
+    "topic": "Notícia · Carregamento",
+    "date": "2026-12-02",
+    "title": "Castanheira do Ribatejo recebe carregamento de 1 MW para pesados",
+    "body": "A estação inaugurada a 17 de novembro inclui os primeiros pontos com tecnologia MCS instalados em Portugal.\n\nUma nova estação para pesados\n\nO primeiro sistema MCS de Portugal entrou em funcionamento em Castanheira do Ribatejo, no concelho de Vila Franca de Xira. A inauguração realizou-se a 17 de novembro. A sigla MCS vem de Megawatt Charging System, uma tecnologia de carregamento de elevada potência para veículos pesados.\n\nPotência por ponto e potência da estação\n\nOs pontos de carregamento alcançam até 1 megawatt (1 000 kW). A potência instalada do conjunto da estação é de 4 450 kW. Para planear uma paragem com um ligeiro elétrico, consulta a ficha disponível no posto e a potência admitida pelo teu carro.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/carregamento-pesados-castanheira-do-ribatejo",
+    "links": [
+      {
+        "title": "Consultar o guia de carregamento público →",
+        "url": "https://eletrigo.pt/atualidade/preco-carregamento-publico"
+      },
+      {
+        "title": "Governo de Portugal · Inauguração do sistema de carregamento para pesados ↗",
+        "url": "https://portugal.gov.pt/gc25/comunicacao/noticias/portugal-instala-primeiro-sistema-de-carregamento-ultrarrapido-para-veiculos-pesados"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   },
   {
-    "id": "eletrico-plug-in-custos",
-    "topic": "Elétrico ou híbrido",
-    "title": "Que parte do teu mês seria elétrica num plug-in?",
-    "body": "600 km elétricos e 400 km a combustível? Usa os preços por 100 km. Soma seis vezes o custo elétrico e quatro vezes o custo a combustível.",
-    "date": "2026-11-30",
-    "source": "AutoValorPT · Calculadora de carregamento",
-    "url": "https://xroger1969.github.io/CARREGADOR/"
+    "id": "verificar-bateria-eletrico-usado",
+    "topic": "Guia · Bateria e autonomia",
+    "date": "2026-11-23",
+    "title": "Como avaliar a bateria de um elétrico usado",
+    "body": "Que relatório pedir, como confirmar a data do teste e o que verificar na garantia da bateria.\n\nComeça pelo relatório\n\nSe o anúncio indicar uma percentagem de saúde da bateria (SOH), pede o relatório que sustenta o valor. Confirma a viatura a que se refere, a data, a quilometragem e o método do teste.\n\nConfirma a garantia da unidade que vais ver\n\nPede ao vendedor as condições por escrito. Confere a data de início, o limite de tempo e o limite de quilómetros. Se houver intervenções na bateria, pergunta que documentação as acompanha.\n\nNa visita\n\nLeva contigo o anúncio e o relatório. Confirma com o vendedor se a quilometragem mudou desde o teste e regista as perguntas que ficaram por esclarecer antes de tomares uma decisão.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/verificar-bateria-eletrico-usado",
+    "links": [
+      {
+        "title": "Ver elétricos anunciados →",
+        "url": "https://eletrigo.pt/?motor=electric#catalogo"
+      },
+      {
+        "title": "União Europeia · Parâmetros para determinar o estado de saúde das baterias (anexo VII) ↗",
+        "url": "https://eur-lex.europa.eu/eli/reg/2023/1542/oj/por"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   },
   {
-    "id": "revisoes",
-    "topic": "Manutenção",
-    "date": "2026-11-30",
-    "title": "O que procurar no histórico de manutenção?",
-    "body": "Confere as datas e os quilómetros das revisões. Pergunta pelas intervenções fora do plano e inclui pneus, suspensão e travões na inspeção do usado.",
-    "source": "ACP",
-    "url": "https://www.acp.pt/veiculos/eletricos/comprar-carro-eletrico/comprar-um-carro-eletrico-usado"
+    "id": "wltp-versus-uso-real",
+    "topic": "Guia · Bateria e autonomia",
+    "date": "2026-11-23",
+    "title": "O que te diz a autonomia WLTP?",
+    "body": "Como usar a autonomia homologada para comparar carros e que informações pedir sobre o teu percurso habitual.\n\nConfirma o valor e a versão\n\nA autonomia WLTP resulta de um ensaio em condições normalizadas. Para comparar duas fichas, confirma que ambas indicam o valor homologado para a versão e a bateria anunciadas.\n\nPensa no teu percurso\n\nO consumo em estrada varia com a velocidade, a temperatura e o aquecimento do habitáculo. Numa visita, pergunta que autonomia o vendedor observa em autoestrada e em cidade e em que condições fez esses percursos.\n\nCompara os mesmos dados\n\nGuarda até três anúncios no comparador. Se uma das fichas não indicar a autonomia, pede essa informação ao anunciante antes de a incluíres na comparação.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/wltp-versus-uso-real",
+    "links": [
+      {
+        "title": "Comparar viaturas →",
+        "url": "https://eletrigo.pt/?comparar=1#catalogo"
+      },
+      {
+        "title": "Comissão Europeia · Ensaio de homologação WLTP ↗",
+        "url": "https://single-market-economy.ec.europa.eu/sectors/automotive-industry/technical-harmonisation/faq-type-approval-vehicles_en"
+      },
+      {
+        "title": "Departamento de Energia dos EUA · Fatores que influenciam a autonomia de um elétrico ↗",
+        "url": "https://afdc.energy.gov/vehicles/electric-basics-ev"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   },
   {
-    "id": "bateria-usado",
-    "topic": "Comprar usado",
-    "date": "2026-11-30",
-    "title": "Que comprovativos pedir sobre a bateria?",
-    "body": "Pede um diagnóstico datado e as condições da garantia associada à viatura. Verifica também se a bateria está incluída na compra.",
-    "source": "ACP",
-    "url": "https://www.acp.pt/veiculos/eletricos/comprar-carro-eletrico/comprar-um-carro-eletrico-usado"
+    "id": "preco-carregamento-publico",
+    "topic": "Guia · Carregamento",
+    "date": "2026-11-23",
+    "title": "Quanto custa um carregamento público?",
+    "body": "Confere o preço por kWh e os eventuais custos por minuto ou por sessão antes de ligares o carro.\n\nConsulta o preço do posto\n\nAntes de ligares o carro, consulta o preço anunciado para o posto e o meio de pagamento que vais usar. O preço pode incluir um valor por kWh, por minuto ou por sessão.\n\nUsa a mesma quantidade de energia\n\nPara comparar duas opções, usa a mesma quantidade de energia nas duas contas. Se houver uma componente por minuto, inclui também a duração prevista da sessão.\n\nFaz a tua conta\n\nIntroduz no simulador do EletriGO os preços que encontraste e a energia que queres carregar. Se alterares o posto ou a duração da paragem, atualiza os valores antes de comparar os totais.",
+    "source": "Artigo original no EletriGO",
+    "url": "https://eletrigo.pt/atualidade/preco-carregamento-publico",
+    "links": [
+      {
+        "title": "Simular o custo de carregamento →",
+        "url": "https://eletrigo.pt/carregamento"
+      },
+      {
+        "title": "ERSE · Componentes do preço do carregamento ↗",
+        "url": "https://www.erse.pt/consumidores-de-energia/mobilidade-electrica/o-que-esta-incluido-no-preco/"
+      }
+    ],
+    "cachedAt": "2026-12-11T09:03:55.525Z"
   }
 ]

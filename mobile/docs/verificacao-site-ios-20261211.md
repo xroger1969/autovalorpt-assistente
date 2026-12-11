@@ -1,5 +1,7 @@
 # EletriGO iOS 1.1.8 — verificação do site e correções
 
+> Auditoria posterior alargada: [auditoria-integral-site-ios-20261211.md](auditoria-integral-site-ios-20261211.md). Foram encontradas outras diferenças além do Mais, incluindo pesquisa literal, guardados, contactos, chat, fotografias, ajuda e dados técnicos locais. O teste antigo de 1 188 cenários transformava a query através da app e não demonstrava igualdade para a mesma entrada literal. Este documento conserva o histórico da build 25; a auditoria nova é a referência do código por compilar.
+
 > Complemento posterior à compilação 25: o titular identificou uma discrepância no separador Mais. A correção e a validação específica do menu estão em [correcao-menu-mais-20261211.md](correcao-menu-mais-20261211.md). O registo abaixo descreve o código efetivamente compilado na build 25; não comprova aprovação visual desse menu.
 
 Verificação efetuada em 11/12/2026, entre as 07:26 e as 07:33 (Lisboa).

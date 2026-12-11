@@ -1,0 +1,20 @@
+{
+  "checkedAt": "2026-12-11T09:13:49.346Z",
+  "mode": "identical-literal-input-and-canonical-server",
+  "vehicles": 27,
+  "photographs": 550,
+  "fixtureVehicles": 10,
+  "scenarioCounts": {
+    "production": 816,
+    "fixtures": 738,
+    "canonicalSavedQueries": 1518,
+    "guards": 14
+  },
+  "passed": 1568,
+  "failed": 0,
+  "sourceHashes": {
+    "search": "831d08563fe3871a4216d65562e7746d4f2969fa2d73c95d543fc467caa2d8a3",
+    "catalogue": "6700fda813cb5fb1b363c6ff8b26488fb0622110a2960c2eaca1c81f4601ebb4"
+  },
+  "failures": []
+}

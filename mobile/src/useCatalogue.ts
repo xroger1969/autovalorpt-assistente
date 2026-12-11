@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { ELETRIGO_ENDPOINT, PORTAL_CATALOGUE_ENDPOINT, isSnapshotStale, normalizeInventory, mergePortalCatalogueDetails, reconcileCatalogueSnapshot, type Snapshot } from './catalogue';
+import { ELETRIGO_ENDPOINT, PORTAL_CATALOGUE_ENDPOINT, isSnapshotStale, normalizeCatalogueResponses, reconcileCatalogueSnapshot, type Snapshot } from './catalogue';
 import { readCachedCatalogue, saveCachedCatalogue } from './storage';
 
 const REFRESH_INTERVAL_MS = 60_000;
@@ -13,7 +13,9 @@ export interface CatalogueState {
   isRefreshing: boolean;
   /** A transport failure; server/validation errors do not claim the device is offline. */
   isOffline: boolean;
-  /** Stored/unconfirmed data, a failed latest check, or a source older than 36 hours. */
+  /** A validated public subset, kept only in memory while one catalogue source is unavailable. */
+  isPartial: boolean;
+  /** Partial/stored/unconfirmed data, a failed latest check, or a source older than 36 hours. */
   isStale: boolean;
   /** Time of the last successful API read, distinct from snapshot.updatedAt. */
   lastChecked: string | null;
@@ -63,15 +65,15 @@ export function useCatalogue(): CatalogueState {
         const [response,portalResponse] = await Promise.all([
           fetch(ELETRIGO_ENDPOINT,options),fetch(PORTAL_CATALOGUE_ENDPOINT,options),
         ]);
-        if (!response.ok||!portalResponse.ok) throw new PublicCatalogueError('O catálogo está temporariamente indisponível. Tente atualizar dentro de instantes.');
+        if (portalResponse.status!==200||response.status!==200&&response.status!==503) throw new PublicCatalogueError('O catálogo está temporariamente indisponível. Tente atualizar dentro de instantes.');
         let next: Snapshot;
+        const checkedAt = new Date().toISOString();
         try {
           const [appPayload,portalPayload]=await Promise.all([response.json(),portalResponse.json()]);
-          next=mergePortalCatalogueDetails(normalizeInventory(appPayload),portalPayload);
+          next=normalizeCatalogueResponses({status:response.status,payload:appPayload},{status:portalResponse.status,payload:portalPayload},checkedAt);
         }
         catch { throw new PublicCatalogueError('Não foi possível confirmar os dados do catálogo. Tente atualizar novamente.'); }
         if (!mounted.current || requestSequence !== sequence.current) return;
-        const checkedAt = new Date().toISOString();
         const previous = snapshotRef.current;
         const stable = reconcileCatalogueSnapshot(previous, next);
         snapshotRef.current = stable;
@@ -82,7 +84,7 @@ export function useCatalogue(): CatalogueState {
         setIsStale(isSnapshotStale(next));
         // Only a complete validated response can replace the persistent copy.
         // A local storage failure must not hide a successfully refreshed stock.
-        void saveCachedCatalogue(next, checkedAt);
+        if(!next.partial)void saveCachedCatalogue(next, checkedAt);
       } catch (failure: unknown) {
         if (!mounted.current || requestSequence !== sequence.current || controller.signal.aborted && !timedOut) return;
         const transportFailure = !timedOut && failure instanceof TypeError;
@@ -150,5 +152,6 @@ export function useCatalogue(): CatalogueState {
     };
   }, [refresh]);
 
-  return { snapshot, error, isLoading, isRefreshing, isOffline, isStale, lastChecked, refresh };
+  const isPartial=snapshot?.partial===true;
+  return { snapshot, error, isLoading, isRefreshing, isOffline, isPartial, isStale:isPartial||isStale, lastChecked, refresh };
 }

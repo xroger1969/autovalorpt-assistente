@@ -1,0 +1,53 @@
+{
+  "checkedAt": "2026-12-11T09:15:06.579Z",
+  "mode": "compared-with-live-public-pages",
+  "source": "https://eletrigo.pt/atualidade",
+  "indexSha256": "06bfacba7fd8b2dec1ebf07bfce749bed06be52498d5891d881447a2fdc91ffb",
+  "articles": 7,
+  "failures": 0,
+  "evidence": [
+    {
+      "url": "https://eletrigo.pt/atualidade/artigo/mercado-eletrificados-novembro-2026",
+      "sha256": "c1d4eade95a8c2c643d3e78ec8d8bf9192d9e83c7b9f7faef9f00039d8d6f02a",
+      "textSha256": "c5520e26fe8799bd10a8099a90de1d850b5c218d028f6b50f60998d61b8bab6f",
+      "links": 4
+    },
+    {
+      "url": "https://eletrigo.pt/atualidade/carregamento-pesados-castanheira-do-ribatejo",
+      "sha256": "d0f72b525541b9aed59ace2d2234200894cec2bd09830a95296b20a37a27e568",
+      "textSha256": "7237c79e4e250448fca61c5e68b49ec769173414613907e2e5c49ce8f3b9cbf0",
+      "links": 2
+    },
+    {
+      "url": "https://eletrigo.pt/atualidade/estimativa-carregamentos-rede-publica-2026",
+      "sha256": "dbf8c73e8f3c16a6c91374ca9cf5490ba529ebe9fd146412763295fcf443328e",
+      "textSha256": "9a74a115892351d30f6302ef5321099a3521516611ca94f3b8ed6c7b69b4395e",
+      "links": 2
+    },
+    {
+      "url": "https://eletrigo.pt/atualidade/mercado-eletrificados-outubro-2026",
+      "sha256": "ae171a4bf8692892ac9d82991a7309ea52ac10c32474ebf7a6cce2f2d46a4e3e",
+      "textSha256": "1f9970c55f99831b83b42ed9211e28bec309daa04614e2b45e55ce6d03f26836",
+      "links": 2
+    },
+    {
+      "url": "https://eletrigo.pt/atualidade/preco-carregamento-publico",
+      "sha256": "7d00c55ea42fcdfb444c2271a6c71e8a50fd09a1d78c15b17d1de22e6f99d8f4",
+      "textSha256": "bed56ac8e8f07ccdaa3de2daa00cb419268f34049b5e18b96d81fb22cc67efa1",
+      "links": 2
+    },
+    {
+      "url": "https://eletrigo.pt/atualidade/verificar-bateria-eletrico-usado",
+      "sha256": "d9a3c44a9b87b7bbf9744a68637bc19f2ac774c4cdfc227daa8ffef5407d088f",
+      "textSha256": "246f680fed016bef97367ed581e4352ac8154f8499fc6edd3e813acdd1e96ac6",
+      "links": 2
+    },
+    {
+      "url": "https://eletrigo.pt/atualidade/wltp-versus-uso-real",
+      "sha256": "93141a2304e0d6cdbfb1f61d6ffc43c21dd6d5cf95bd958a8a22a6ff0a429979",
+      "textSha256": "c1d53056f666c22ae5d3fd2b93dfce1054b3aacceab205efba7787a2d70c1fab",
+      "links": 3
+    }
+  ],
+  "limitation": "Offline content is a dated copy. Notícias e guias always opens the current website."
+}

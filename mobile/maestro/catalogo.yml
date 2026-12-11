@@ -13,7 +13,7 @@ appId: pt.autovalor.catalogo
 - tapOn:
     text: "Ver .+"
     index: 0
-- assertVisible: "Contactar anunciante"
+- assertVisible: "Contactar .+|Consultar contacto do anunciante"
 - assertNotVisible: ".*Pedir contacto / Financiamento"
 - takeScreenshot: 02-viatura
 - tapOn: "Fechar viatura"
@@ -29,6 +29,7 @@ appId: pt.autovalor.catalogo
     timeout: 10000
 - tapOn:
     id: "more-offline-guides"
-- assertVisible: "Os elétricos chegaram a 44,9% das matrículas de ligeiros novos em outubro"
+- assertVisible: "Notícias e guias atualizados"
+- assertVisible: "Elétricos atingem 45,4% das novas matrículas de ligeiros de passageiros em novembro"
 - takeScreenshot: 03-guias
 - runFlow: mais.yml

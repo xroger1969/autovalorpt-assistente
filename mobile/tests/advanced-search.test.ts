@@ -6,6 +6,7 @@ import {sanitizeSearch,cleanSavedSearches,savedSearchKey,savedSearchTitle,type S
 import {sharedQuery,sharedSearchLabel} from '../src/cloud-guardados.ts';
 import {portalCatalogueUrl,portalSortSupported} from '../src/portal.ts';
 import {initialAlerts,observeStock} from '../src/stock-alerts.ts';
+import {toggleSearchAlert,searchAlertStatus} from '../src/search-alerts.ts';
 
 const base:Vehicle={id:'IDQA12345',title:'Renault Zoe Intens',brand:'Renault',model:'Zoe',trim:'Intens',year:2022,
   mileage:40000,price:20000,fuel:'Elétrico',fuelGroup:'electric',seller:'own',contactName:'AutoValorPT',location:'Almada',
@@ -48,7 +49,7 @@ test('technical and numeric filters exclude unknown data without inventing estim
 });
 
 test('native search, cloud selection and portal navigation preserve the same intersections',()=>{
-  const search:SavedSearch={...neutral,query:'Renault elétrico até 25 mil € desde 2020 até 60 mil km',brand:'Renault',
+  const search:SavedSearch={...neutral,query:'Renault elétrico até 25 mil € até 60 mil km',fuel:'electric',brand:'Renault',
     model:'Zoe',fuelDetail:'Elétrico',location:'Almada',seller:'own',minPrice:15000,maxPrice:22000,
     minYear:2021,maxYear:2022,maxMileage:40000,minBattery:50,minRange:300,technical:'both',sort:'range-desc'};
   const rows=[base,row('IDQA12346',{year:2020}),row('IDQA12347',{mileage:50000}),row('IDQA12348',{price:24000})];
@@ -56,16 +57,16 @@ test('native search, cloud selection and portal navigation preserve the same int
   const cloud=new URLSearchParams(sharedQuery(search)),portal=new URL(portalCatalogueUrl(search));
   assert.deepEqual(Object.fromEntries(cloud),{anoAte:'2022',anoDesde:'2021',autonomiaDesde:'300',bateriaDesde:'50',
     combustivel:'Elétrico',dadosTecnicos:'both',kmAte:'40000',local:'Almada',marca:'Renault',modelo:'Zoe',motor:'electric',
-    precoAte:'22000',precoDesde:'15000',q:'renault',vendedor:'own'});
+    precoAte:'22000',precoDesde:'15000',q:search.query,vendedor:'own'});
   assert.equal(portal.searchParams.get('ordem'),'autonomia');portal.searchParams.delete('ordem');
   assert.equal(portal.searchParams.toString(),cloud.toString());
   const contradictory={...search,fuel:'hybrid' as const};
-  assert.deepEqual(filterSmartVehicles(rows,contradictory),[]);assert.equal(sharedQuery(contradictory),'');
-  assert.throws(()=>portalCatalogueUrl(contradictory),/motorização/);
+  assert.deepEqual(filterSmartVehicles(rows,contradictory),[]);assert.ok(sharedQuery(contradictory));
+  assert.equal(new URL(portalCatalogueUrl(contradictory)).searchParams.get('q'),search.query);
   assert.equal(portalSortSupported('price-desc'),false);assert.equal(portalSortSupported('title'),false);
   assert.equal(portalSortSupported('portal'),true);assert.equal(portalSortSupported('price-asc'),true);
   assert.equal(new URL(portalCatalogueUrl({...search,sort:'price-desc'})).searchParams.has('ordem'),false);
-  for(const invalid of [{...search,minYear:20},{...search,maxPrice:0},{...search,minBattery:NaN},{...search,query:'<invalid>'}]){
+  for(const invalid of [{...search,minYear:20},{...search,maxPrice:-1},{...search,minBattery:NaN},{...search,query:'<invalid>'}]){
     assert.equal(sharedQuery(invalid),'');assert.throws(()=>portalCatalogueUrl(invalid),/Revê os filtros/);
   }
   assert.equal(portalCatalogueUrl(neutral),'https://eletrigo.pt/anuncios#catalogo');
@@ -81,7 +82,7 @@ test('advanced saved searches round-trip while historical and default selections
   assert.deepEqual(cleanSavedSearches(JSON.parse(JSON.stringify([search]))),[search]);
   assert.notEqual(savedSearchKey(search),savedSearchKey({...search,maxMileage:50000}));
   assert.match(savedSearchTitle(search,String),/Zoe.*Almada/);assert.match(sharedSearchLabel(sharedQuery(search)),/Com bateria e autonomia WLTP/);
-  for(const extra of [{minPrice:-1},{minYear:1885},{maxYear:2101},{maxMileage:-1},{maxMileage:1.5},
+  for(const extra of [{minPrice:-1},{minYear:1885},{maxYear:2101},{maxMileage:-1},{maxMileage:1.555},
     {minRange:NaN},{minBattery:Infinity},{technical:'complete'},{model:'<invalid>'}])
     assert.equal(sanitizeSearch({...search,...extra}),null);
   assert.deepEqual(sanitizeSearch({...neutral,maxMileage:0}),{...neutral,maxMileage:0});
@@ -89,9 +90,12 @@ test('advanced saved searches round-trip while historical and default selections
 
 test('new-entry alerts retain all advanced criteria from a saved search',()=>{
   const search:SavedSearch={...neutral,model:'Zoe',minYear:2021,maxMileage:40000,technical:'both'};
-  const prior={...initialAlerts(),baseline:{schema:'eletrigo-marketplace-v1',revision:'b'.repeat(64),date:'2026-12-10T00:00:00Z',rows:[]}};
+  const empty={...snapshot([]),revision:'b'.repeat(64),updatedAt:'2026-12-10T00:00:00Z'};
+  const prior={...initialAlerts(),baseline:{schema:empty.schema,revision:empty.revision,date:empty.updatedAt,rows:[]},
+    searches:toggleSearchAlert({},search,empty).records};
   const entries=[base,row('IDQA12346',{model:'Zoe II'}),row('IDQA12347',{batteryKwh:null}),row('IDQA12348',{mileage:50000})];
-  assert.deepEqual(observeStock(prior,snapshot(entries),[],[search]).events.map(e=>e.id),[base.id]);
+  const next=observeStock(prior,snapshot(entries),[],[search]);
+  assert.deepEqual(searchAlertStatus(next.searches,search,snapshot(entries)).ids,[base.id]);
 });
 
 test('public model details are merged only into an identical complete snapshot and survive cache normalization',()=>{
