@@ -509,8 +509,11 @@
       "id": "I06",
       "severity": "observation",
       "title": "Espaço adicional após fechar chat geral",
-      "observed": "Hero passou de y148 para y208, mantendo cabeçalho e separadores. Modificar filtro repôs posição. Causa não demonstrada; possível relação com RefreshControl periódico.",
-      "status": "open_needs_native_reproduction",
+      "observed": "Hero passou de y148 para y208, mantendo cabeçalho e separadores. Modificar filtro repôs posição. A causa final da persistência do espaço ainda não foi demonstrada no iOS.",
+      "mechanismIdentified": "A atualização periódica ativava o RefreshControl; beginRefreshingProgrammatically do React Native altera contentOffset pela altura do controlo.",
+      "sourceCorrection": "RefreshControl depende apenas de displayedData.isRefreshing, mantendo o gate de carregamento inicial. Atualização automática, dados e cache permanecem iguais.",
+      "validation": "../refresh-indicator-20261211.json",
+      "status": "mechanism_corrected_in_source_native_retest_pending",
       "evidence": "40-retorno-chat-geral.png"
     }
   ],
@@ -554,7 +557,7 @@
     "Chat e denúncia apenas abertos; sem mensagens ou denúncias enviadas.",
     "Sem reinício nativo, ciclo offline, VoiceOver ou diferentes tamanhos de ecrã nesta sessão.",
     "Correções posteriores à build base ainda não executadas no simulador.",
-    "Observação I06 de espaço após fechar chat geral por reproduzir."
+    "I06: mecanismo de deslocação pelo RefreshControl periódico corrigido no código; causa final do espaço observado e resultado nativo ainda por confirmar."
   ]
 }
 

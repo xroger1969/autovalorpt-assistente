@@ -284,7 +284,8 @@ function CatalogueApp() {
       { text: 'Remover da seleção', onPress: () => preferences.removeFavorites(ids) },
     ]);
   };
-  const refreshControl = <RefreshControl refreshing={(catalogue.isRefreshing || displayedData.isRefreshing) && !catalogue.isLoading}
+  // Background checks must not reveal iOS's pull-to-refresh control or move the list.
+  const refreshControl = <RefreshControl refreshing={displayedData.isRefreshing && !catalogue.isLoading}
     onRefresh={() => void displayedData.refresh()} tintColor={colors.teal} colors={[colors.teal]} />;
 
   const catalogueHeader = (<View style={[s.catalogueHeader, { maxWidth: 1180 }]}>

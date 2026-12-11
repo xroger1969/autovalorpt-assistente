@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-11T11:57:33.066Z",
+  "passed": 4,
+  "failed": 0,
+  "checks": [
+    "Actual periodic callback refreshes catalogue without enabling the pull-to-refresh indicator",
+    "Manual gesture enables the indicator and repeated gestures share the pending request",
+    "Manual indicator waits for both sources and clears after a peer rejection",
+    "Rejected catalogue and account requests release the UI so another refresh remains possible"
+  ],
+  "networkRequests": 0,
+  "controlledExpression": "displayedData.isRefreshing && !catalogue.isLoading",
+  "timerCallback": "() => { if (active.current) void refresh(); }",
+  "sourceHashes": {
+    "App.tsx": "4f6145ca6458ee1e53cc427081e229a614710bbf5f3f8e06060937a992123116",
+    "src/useCatalogue.ts": "b481c3ede240d28117d70a6d5891af8b501443631ed8314174761f145c01c4f0",
+    "src/useDisplayedDataRefresh.ts": "02f7c85bf107590117c69c01b50313d4a53930eae602f84930d05cce0cf7fdd7",
+    "src/refresh-displayed-data.ts": "be97ec0273e7a32b413076785595e496ecc1def2a3b979891e4dc10fc8ca2274"
+  },
+  "limitations": [
+    "Real manual-refresh React hook and source-extracted App/timer wiring with deferred data-source substitutes.",
+    "No iOS runtime, native control, contentOffset, screenshots or simulator session. I06 native retest remains pending."
+  ]
+}

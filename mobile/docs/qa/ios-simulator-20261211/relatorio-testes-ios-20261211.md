@@ -75,15 +75,19 @@ As capturas documentam o comportamento da build original. **Não são capturas d
 
 O botão **Concluir** fecha o teclado e o painel, apresentando os resultados. Não serve apenas para esconder o teclado.
 
-### Observação ainda aberta — I06
+### I06 — mecanismo identificado e código corrigido; reteste nativo pendente
 
-Ao regressar do chat geral apareceu um espaço adicional de cerca de 60 pontos acima do bloco inicial do catálogo. Alterar um filtro voltou a colocar o bloco na posição anterior. Não foi demonstrada a causa e não foi feita uma alteração especulativa. Deve reproduzir-se na próxima sessão, verificando a relação com a atualização periódica do catálogo e o RefreshControl. A [captura 40](40-retorno-chat-geral.png) conserva o estado observado.
+Ao regressar do chat geral apareceu um espaço adicional de cerca de 60 pontos acima do bloco inicial do catálogo. Alterar um filtro voltou a colocar o bloco na posição anterior. A [captura 40](40-retorno-chat-geral.png) conserva o estado observado.
+
+A revisão encontrou um mecanismo concreto: o RefreshControl recebia `catalogue.isRefreshing`, incluindo as atualizações periódicas de 60 segundos. No React Native instalado, `beginRefreshingProgrammatically` desloca o `contentOffset` pela altura do controlo para o revelar. A atualização automática podia, assim, deslocar a lista sem um gesto do utilizador. O indicador passou a depender apenas de `displayedData.isRefreshing`, que acompanha as atualizações manuais. Dados, cache, periodicidade e apresentação da hora da consulta mantêm-se.
+
+A [regressão focada](../refresh-indicator-20261211.json) verifica a expressão real do App, o callback periódico real e o hook manual com fontes controladas. Confirma que o temporizador não ativa o indicador e que a atualização manual aguarda as fontes e termina também após rejeição. Não executa o controlo nativo nem demonstra que este mecanismo foi a causa final do espaço persistente observado. Na próxima sessão, abrir o chat atravessando uma atualização periódica, fechar durante/depois da atualização e repetir um gesto manual de atualizar, verificando posição e indicador.
 
 ## Validação das alterações no código
 
 TypeScript passou. A auditoria de componentes/scripts, incluindo a regressão de preservação da ficha, terminou com **54 verificações aprovadas e zero falhas**: 33 de componentes/scripts e 21 de chat.
 
-A regressão usa o componente real de apresentação, a galeria real e a identidade do nó da ScrollView num ambiente de componentes. Demonstra conservação do estado e da instância nesse ambiente; **não demonstra deslocação, geometria ou VoiceOver no sistema iOS**. Resultado final com os hashes atuais em [validacao-pos-correcoes-20261211.json](../validacao-pos-correcoes-20261211.json); a primeira execução foi preservada em [retorno-ficha-componentes-20261211.json](../retorno-ficha-componentes-20261211.json).
+A regressão usa o componente real de apresentação, a galeria real e a identidade do nó da ScrollView num ambiente de componentes. Demonstra conservação do estado e da instância nesse ambiente; **não demonstra deslocação, geometria ou VoiceOver no sistema iOS**. Resultado com os hashes daquelas correções em [validacao-pos-correcoes-20261211.json](../validacao-pos-correcoes-20261211.json); a primeira execução foi preservada em [retorno-ficha-componentes-20261211.json](../retorno-ficha-componentes-20261211.json). A correção posterior de I06 tem a evidência focada e os respetivos hashes em [refresh-indicator-20261211.json](../refresh-indicator-20261211.json).
 
 A revisão independente do código não encontrou uma regressão concreta que bloqueasse guardar as correções. Não substitui a execução nativa.
 
