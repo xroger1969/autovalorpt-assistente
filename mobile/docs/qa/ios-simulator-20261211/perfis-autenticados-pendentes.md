@@ -2,7 +2,9 @@
 
 Data: 11 de dezembro de 2026.
 
-## Estado desta sessão
+> **Atualização de 11 de dezembro:** foram posteriormente identificadas contas legítimas e executados os três logins no browser cloud. Os resultados estão no [relatório de perfis web autenticados](../perfis-web-autenticados-20261211.md). Esses testes não substituem a autenticação no navegador integrado da app iOS, que continua pendente. A indisponibilidade de contas descrita abaixo refere-se à execução inicial no simulador.
+
+## Estado da sessão inicial no simulador
 
 **Os painéis privados de administrador, stand e particular NÃO foram executados no simulador.** Não havia contas legítimas de ensaio disponíveis para iniciar essas sessões. Foram verificados apenas os acessos públicos, os destinos dos formulários de entrada, os registos de stand/particular e o regresso à app. A abertura de um formulário não comprova autenticação, permissões nem gestão de anúncios.
 

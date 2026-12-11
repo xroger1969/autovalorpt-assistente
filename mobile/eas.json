@@ -7,7 +7,8 @@
     "simulator": {
       "distribution": "internal",
       "ios": {
-        "simulator": true
+        "simulator": true,
+        "resourceClass": "medium"
       },
       "android": {
         "buildType": "apk",
