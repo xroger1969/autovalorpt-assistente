@@ -160,10 +160,14 @@ test('catalog data verification stays distinct from WhatsApp approval and Meta v
   assert.equal(app.get('catalogBadge').textContent, 'Dados conferidos na Meta');
   assert.equal(app.get('catalogBadge').className, 'badge good');
   assert.equal(app.get('catalogApprovalBadge').hidden, false);
-  assert.equal(app.get('catalogApprovalBadge').textContent, 'Aprovação WhatsApp por confirmar');
+  assert.equal(app.get('catalogApprovalBadge').textContent, 'Aprovação WhatsApp: 1 viatura pendente');
   assert.equal(app.get('catalogApprovalBadge').className, 'badge pending');
   assert.match(app.get('catalogSummary').textContent, /preços, disponibilidade e fotografias conferidos/);
-  assert.match(app.get('checkStatus').textContent, /Catálogo WhatsApp · aprovação whatsapp por confirmar/i);
+  assert.match(app.get('checkStatus').textContent, /Catálogo WhatsApp · aprovação whatsapp: 1 viatura pendente/i);
+
+  lastResult.pendingReviewIds = ['ID12345', 'ID67890'];
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('catalogApprovalBadge').textContent, 'Aprovação WhatsApp: 2 viaturas pendentes');
 
   lastResult.pendingReviewIds = [];
   lastResult.notPublishedIds = ['ID12345'];

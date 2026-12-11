@@ -44,10 +44,11 @@
   function kind(result) { return ISSUES.has(result?.status) ? 'error' : result?.remaining > 0 ? 'pending' : (GOOD.has(result?.status) || result?.status === 'checked' && result?.catalogConfirmed === true) && result?.ok !== false ? 'good' : 'pending'; }
   function catalogApprovalLabel(result) {
     if (result.status === 'products_rejected') return 'Artigos rejeitados pela Meta';
-    const review = result.pendingReviewIds?.length > 0;
+    const reviewCount = Array.isArray(result.pendingReviewIds) ? result.pendingReviewIds.length : 0;
+    const review = reviewCount > 0;
     const visibility = result.notPublishedIds?.length > 0;
     if (review && visibility) return 'Aprovação e visibilidade por confirmar';
-    if (review) return 'Aprovação WhatsApp por confirmar';
+    if (review) return `Aprovação WhatsApp: ${reviewCount} ${reviewCount === 1 ? 'viatura pendente' : 'viaturas pendentes'}`;
     if (visibility) return 'Visibilidade na Meta por confirmar';
     return 'Publicação no catálogo por confirmar';
   }
