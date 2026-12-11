@@ -15,13 +15,19 @@ const { build } = qaDependency('esbuild');
 
 export async function renderComponents() {
   const contents = `import React from 'react'; import {createRoot} from 'react-dom/client';
+    import {ScrollView} from 'react-native';
     import {VehicleImage} from ${JSON.stringify(resolve(mobileRoot, 'src/ui.tsx'))};
     import {VehicleGallery} from ${JSON.stringify(resolve(mobileRoot, 'src/VehicleGallery.tsx'))};
+    import {VehicleDetailPages} from ${JSON.stringify(resolve(mobileRoot, 'src/VehicleDetailPages.tsx'))};
     import {HelpContent} from ${JSON.stringify(resolve(mobileRoot, 'src/HelpContent.tsx'))};
     const root=createRoot(document.getElementById('root'));
     window.parentClicks=0; window.actionLog=[];
     window.renderImage=props=>root.render(<div onClick={()=>window.parentClicks++}><VehicleImage {...props}/></div>);
     window.renderGallery=vehicle=>root.render(<VehicleGallery vehicle={vehicle}/>);
+    window.renderDetailPages=(vehicle,page)=>root.render(<VehicleDetailPages showVehicle={page==='vehicle'}
+      overlay={<div data-secondary-page={page}>{page}</div>}>
+      <ScrollView testID="qa-detail-scroll"><VehicleGallery key={vehicle.id} vehicle={vehicle}/></ScrollView>
+    </VehicleDetailPages>);
     window.renderHelp=(chat=true)=>root.render(<HelpContent open={url=>window.actionLog.push({url})} onChat={chat?()=>window.actionLog.push({chat:true}):undefined}/>);`;
   const adapters = {
     'expo-font': `export const isLoaded=()=>true; export const isLoading=()=>false; export const loadAsync=async()=>{}; export const getLoadedFonts=()=>['ionicons'];`,

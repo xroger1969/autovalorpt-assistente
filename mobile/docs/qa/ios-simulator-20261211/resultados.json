@@ -1,0 +1,560 @@
+{
+  "appId": "99e2814b-559a-42fe-899b-19b167c1c05c",
+  "appVersion": "1.1.8",
+  "gitCommit": "5ff7326c01b42dcc178ecefad29a9f0d9ee325b4",
+  "buildId": "0b2fa66c-7b79-4b5c-a214-50b4b4ea0508",
+  "usageBudgetId": "01a2649d-3461-73a4-840b-5af0bbf3f3f8",
+  "simulatorMinutesLimit": 30,
+  "billingBefore": {
+    "plan": "Starter",
+    "simulatorUsedMinutes": 0,
+    "simulatorIncludedMinutes": 60,
+    "buildCreditExhausted": true,
+    "iosMediumBuildUSD": 2
+  },
+  "checks": [
+    {
+      "id": "N01",
+      "name": "Arranque e catálogo atual",
+      "status": "passed",
+      "observed": "27 viaturas carregadas; imagem do Peugeot e-2008 visível; navegação inferior e pesquisa disponíveis.",
+      "evidence": "01-arranque.png"
+    },
+    {
+      "id": "N02",
+      "name": "Menu Mais",
+      "status": "passed",
+      "observed": "Para stands, Ferramentas, Notícias e guias, A minha conta, Favoritos e pesquisas e Ajuda e informação; sem os atalhos antigos do screenshot.",
+      "evidence": "02-mais.png"
+    },
+    {
+      "id": "N03",
+      "name": "Acesso administrativo público e regresso",
+      "status": "passed",
+      "observed": "Abre Administração do portal em eletrigo.pt, mostra apenas Entrar/Ativar o meu acesso; fecho regressa à app.",
+      "evidence": "04-login-admin.png"
+    },
+    {
+      "id": "N04",
+      "name": "Entrada de stand e regresso",
+      "status": "passed",
+      "observed": "Formulário Conta anunciante · Stand com e-mail/palavra-passe; fecho regressa ao cartão nativo.",
+      "evidence": "06-login-stand.png"
+    },
+    {
+      "id": "N05",
+      "name": "Entrada de particular e regresso",
+      "status": "passed",
+      "observed": "Formulário Conta anunciante · Particular; fecho regressa à app.",
+      "evidence": "07-login-particular.png"
+    },
+    {
+      "id": "N06",
+      "name": "Abertura do formulário de registo particular",
+      "status": "passed",
+      "observed": "Criar conta ativo e tipo de anunciante Particular pré-selecionado; nenhum campo enviado.",
+      "evidence": "08-registo-particular.png"
+    },
+    {
+      "id": "N07",
+      "name": "Abertura do formulário de registo stand",
+      "status": "passed",
+      "observed": "Criar conta ativo e tipo Stand pré-selecionado; retorno nativo funcional; nenhum registo submetido.",
+      "evidence": "09-registo-stand.png"
+    },
+    {
+      "id": "N08",
+      "name": "Ferramentas do site na app",
+      "status": "passed",
+      "observed": "Avaliar a minha retoma, Elétrico ou combustão?, Simulador de carregamento, SalesFriend · App Store; sem simulador de crédito.",
+      "evidence": "10-ferramentas.png"
+    },
+    {
+      "id": "N09",
+      "name": "Cálculo de carregamento e regresso",
+      "status": "passed",
+      "observed": "50 kWh, 20%→80%, 0.25 €/kWh: resultado 30 kWh e 7,50 €; navegador fecha e regressa à app.",
+      "evidence": "12-carregamento-resultado.png"
+    },
+    {
+      "id": "N10",
+      "name": "Pesquisa sem resultados",
+      "status": "passed",
+      "observed": "Termo de ensaio devolve 0 viaturas e Sem viaturas para mostrar, com Limpar filtros utilizável.",
+      "evidence": "13-pesquisa-sem-resultado.png"
+    },
+    {
+      "id": "N11",
+      "name": "Pesquisa de viatura real",
+      "status": "passed",
+      "observed": "Peugeot e-2008 devolve uma viatura, correspondente ao site.",
+      "evidence": "14-ficha.png"
+    },
+    {
+      "id": "N12",
+      "name": "Galeria e navegação circular",
+      "status": "passed",
+      "observed": "17 fotografias; 1→2, 2→1→17 e 17→1 funcionam, com imagem e miniatura corretas.",
+      "evidence": [
+        "15-galeria-foto2.png",
+        "16-galeria-circular.png"
+      ]
+    },
+    {
+      "id": "N13",
+      "name": "Miniaturas, ecrã inteiro e ampliação",
+      "status": "passed",
+      "observed": "Miniatura 2 abre a foto correta; zoom e reposição funcionam; fecho mantém a foto 2 na ficha.",
+      "evidence": [
+        "17-galeria-inteiro.png",
+        "18-galeria-ampliada.png"
+      ]
+    },
+    {
+      "id": "N14",
+      "name": "Dados da ficha",
+      "status": "passed",
+      "observed": "17 490 €, 2021, 119 980 km, Elétrico e Peugeot correspondem à mesma viatura no site.",
+      "evidence": "19-ficha-dados.png"
+    },
+    {
+      "id": "N15",
+      "name": "Bateria e autonomia publicadas",
+      "status": "passed",
+      "observed": "Bateria 50 kWh e autonomia Não indicada; sem inferir autonomia nem saúde da bateria.",
+      "evidence": "20-ficha-tecnica.png"
+    },
+    {
+      "id": "N16",
+      "name": "Chat contextual: abertura e carregamento",
+      "status": "partial",
+      "observed": "Título e anunciante corretos; widget Tawk carregou. Aviso transitório A restabelecer ligação desapareceu sem intervenção. Envio/receção e contexto no operador não testados.",
+      "evidence": "22-chat-contexto.png"
+    },
+    {
+      "id": "N17",
+      "name": "Regresso do chat à ficha",
+      "status": "partial",
+      "observed": "Regresso funciona, mas ficha remonta, perde posição e repõe foto 1; corrigir preservação de estado.",
+      "evidence": "24-retorno-chat.png"
+    },
+    {
+      "id": "N18",
+      "name": "Comunicação de problema",
+      "status": "passed",
+      "observed": "Formulário oficial abriu e expandiu, mostrando Motivo, Descrição e controlos de registo; fechado sem preencher nem enviar.",
+      "evidence": "25-denuncia.png"
+    },
+    {
+      "id": "N19",
+      "name": "Favorito local",
+      "status": "passed",
+      "observed": "Viatura guardada na ficha aparece em Os teus favoritos com contador 1 e coração ativo; estado mantido entre separadores, sem reiniciar a app.",
+      "evidence": "26-favoritos.png"
+    },
+    {
+      "id": "N20",
+      "name": "Comparação de viatura guardada",
+      "status": "passed",
+      "observed": "Viatura selecionada surge no comparador; preço, ano, quilómetros, bateria e autonomia coincidem com o catálogo. Aviso WLTP visível e legível. Comparação simultânea de 2/3 viaturas ainda não executada.",
+      "evidence": [
+        "27-comparacao.png",
+        "28-comparacao-dados.png",
+        "29-comparacao-nota.png"
+      ]
+    },
+    {
+      "id": "N21",
+      "name": "Filtro de marca e preço máximo",
+      "status": "partial",
+      "observed": "Peugeot reduz catálogo a 2; limite 18 000 euros reduz a 1. Entrada numérica aceite; deslizar fecha teclado. Botão Concluir previsto não aparece e teclado tapa Mostrar até deslizar.",
+      "evidence": [
+        "31-filtros-preco.png",
+        "32-filtros-teclado.png",
+        "33-filtros-depois-teclado.png",
+        "34-resultado-filtros.png"
+      ]
+    },
+    {
+      "id": "N22",
+      "name": "Pesquisa guardada local",
+      "status": "passed",
+      "observed": "Guardar confirma neste dispositivo; lista mostra Peugeot · Até 18 000 €; reabrir repõe ambos os filtros e 1 resultado. Avisos não ativados e sincronização com conta não testada.",
+      "evidence": [
+        "35-pesquisa-guardada.png",
+        "36-pesquisas-lista.png",
+        "37-pesquisa-recuperada.png"
+      ]
+    },
+    {
+      "id": "N23",
+      "name": "Anunciar: entrada pública",
+      "status": "passed",
+      "observed": "Separador Anunciar abre eletrigo.pt/anunciar dentro da app, com Anunciar como particular, Registar o meu stand e acesso à conta; sem criar conta nem anúncio.",
+      "evidence": "38-anunciar.png"
+    },
+    {
+      "id": "N24",
+      "name": "Chat geral e regresso",
+      "status": "partial",
+      "observed": "Widget Tawk abriu sem erro persistente; fechar devolve ao catálogo com a pesquisa anterior. Não enviado qualquer conteúdo nem validada receção pelo operador.",
+      "evidence": [
+        "39-chat-geral.png",
+        "40-retorno-chat-geral.png"
+      ]
+    },
+    {
+      "id": "N25",
+      "name": "Comparação de duas viaturas e deslocação horizontal",
+      "status": "passed",
+      "observed": "Peugeot e-2008 e Peugeot 3008 GT Plug-In lado a lado; contador 2; deslocação horizontal permite consultar ambas as colunas. Segunda viatura 26 990 € e nota de despesas visível. Limite de 3 e quarta seleção não exercitados.",
+      "evidence": [
+        "41-comparacao-duas.png",
+        "42-comparacao-segunda.png"
+      ]
+    },
+    {
+      "id": "N26",
+      "name": "Remover viaturas da comparação",
+      "status": "passed",
+      "observed": "Remover 3008 deixa e-2008 e contador1; remover e-2008 deixa estado vazio, sem viaturas selecionadas.",
+      "evidence": [
+        "43-comparacao-remover.png",
+        "44-comparacao-vazia.png"
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01_arranque",
+      "path": "01_arranque",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "02_mais",
+      "path": "02_mais",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "03_acessos",
+      "path": "03_acessos",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "04_login_admin",
+      "path": "04_login_admin",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "05_acessos_particular",
+      "path": "05_acessos_particular",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "06_login_stand",
+      "path": "06_login_stand",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "07_login_particular",
+      "path": "07_login_particular",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "08_registo_particular",
+      "path": "08_registo_particular",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "09_registo_stand",
+      "path": "09_registo_stand",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "10_ferramentas",
+      "path": "10_ferramentas",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "11_carregamento",
+      "path": "11_carregamento",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "12_carregamento_resultado",
+      "path": "12_carregamento_resultado",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "13_pesquisa_sem_resultado",
+      "path": "13_pesquisa_sem_resultado",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "14_ficha",
+      "path": "14_ficha",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "15_galeria_foto2",
+      "path": "15_galeria_foto2",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "16_galeria_circular",
+      "path": "16_galeria_circular",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "17_galeria_inteiro",
+      "path": "17_galeria_inteiro",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "18_galeria_ampliada",
+      "path": "18_galeria_ampliada",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "19_ficha_dados",
+      "path": "19_ficha_dados",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "20_ficha_tecnica",
+      "path": "20_ficha_tecnica",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "21_ficha_acoes",
+      "path": "21_ficha_acoes",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "22_chat_contexto",
+      "path": "22_chat_contexto",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "23-chat-conversas.png",
+      "path": "23-chat-conversas.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "24-retorno-chat.png",
+      "path": "24-retorno-chat.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "25-denuncia.png",
+      "path": "25-denuncia.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "26-favoritos.png",
+      "path": "26-favoritos.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "27-comparacao.png",
+      "path": "27-comparacao.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "28-comparacao-dados.png",
+      "path": "28-comparacao-dados.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "29-comparacao-nota.png",
+      "path": "29-comparacao-nota.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "30-filtros.png",
+      "path": "30-filtros.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "31-filtros-preco.png",
+      "path": "31-filtros-preco.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "32-filtros-teclado.png",
+      "path": "32-filtros-teclado.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "33-filtros-depois-teclado.png",
+      "path": "33-filtros-depois-teclado.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "34-resultado-filtros.png",
+      "path": "34-resultado-filtros.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "35-pesquisa-guardada.png",
+      "path": "35-pesquisa-guardada.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "36-pesquisas-lista.png",
+      "path": "36-pesquisas-lista.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "37-pesquisa-recuperada.png",
+      "path": "37-pesquisa-recuperada.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "38-anunciar.png",
+      "path": "38-anunciar.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "39-chat-geral.png",
+      "path": "39-chat-geral.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "40-retorno-chat-geral.png",
+      "path": "40-retorno-chat-geral.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "41-comparacao-duas.png",
+      "path": "41-comparacao-duas.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "42-comparacao-segunda.png",
+      "path": "42-comparacao-segunda.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "43-comparacao-remover.png",
+      "path": "43-comparacao-remover.png",
+      "mimeType": "image/png"
+    },
+    {
+      "name": "44-comparacao-vazia.png",
+      "path": "44-comparacao-vazia.png",
+      "mimeType": "image/png"
+    }
+  ],
+  "actions": [
+    {
+      "action": "screenshot",
+      "name": "01-arranque",
+      "at": "2026-12-11T10:24:41.538Z"
+    },
+    {
+      "action": "tap",
+      "target": "Mais",
+      "at": "2026-12-11T10:24:59.842Z"
+    }
+  ],
+  "siteGitCommit": "e7a9fd3034a8214dd9ba8061d0b788517831d2f2",
+  "simulatorSessionId": "01a264a1-7a39-7c2b-ae00-0d7cf086133a",
+  "sessionDashboard": "https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/simulator-sessions/01a264a1-7a39-7c2b-ae00-0d7cf086133a",
+  "device": "iPhone 17",
+  "appBuildVersion": "1",
+  "startedAt": "2026-12-11T10:24:12.042Z",
+  "requestedProfiles": [
+    "administrator",
+    "stand",
+    "particular"
+  ],
+  "automationNotes": [
+    "Em campos HTML do Safari, automation_type com testID não conseguiu limpar o campo; preenchimento por foco e teclado funcionou. Simulador usa teclado inglês e ponto decimal."
+  ],
+  "issues": [
+    {
+      "id": "I01",
+      "severity": "minor",
+      "summary": "Concordância singular no contador e nos rótulos acessíveis de Favoritos/Comparar.",
+      "status": "fixed_in_source_native_retest_pending",
+      "build": "0b2fa66c-7b79-4b5c-a214-50b4b4ea0508"
+    },
+    {
+      "id": "I02",
+      "severity": "minor",
+      "summary": "AutoValorPT repetido no subtítulo da ficha.",
+      "status": "fixed_in_source_native_retest_pending"
+    },
+    {
+      "id": "I03",
+      "severity": "accessibility",
+      "summary": "Button incluía glifos de ícones no nome acessível, prejudicando VoiceOver e seletores.",
+      "status": "fixed_in_source_native_retest_pending"
+    },
+    {
+      "id": "I04",
+      "severity": "usability",
+      "summary": "Fechar chat/denúncia remonta a ficha e perde fotografia/posição.",
+      "status": "fixed_in_source_native_retest_pending"
+    },
+    {
+      "id": "I05",
+      "severity": "usability",
+      "title": "Teclado numérico dos filtros sem botão Concluir visível",
+      "observed": "O teclado cobre Mostrar; deslizar fecha-o. InputAccessoryView não apareceu na sessão iOS.",
+      "status": "fixed_in_source_native_retest_pending"
+    },
+    {
+      "id": "I06",
+      "severity": "observation",
+      "title": "Espaço adicional após fechar chat geral",
+      "observed": "Hero passou de y148 para y208, mantendo cabeçalho e separadores. Modificar filtro repôs posição. Causa não demonstrada; possível relação com RefreshControl periódico.",
+      "status": "open_needs_native_reproduction",
+      "evidence": "40-retorno-chat-geral.png"
+    }
+  ],
+  "finishedAt": "2026-12-11T10:49:40.901Z",
+  "sessionStatus": "STOPPED",
+  "durationSeconds": 1529,
+  "jobErrors": [],
+  "releaseDecision": "blocked_authenticated_profiles_and_native_retest",
+  "profileTests": {
+    "administrator": "not_executed_authenticated",
+    "stand": "not_executed_authenticated",
+    "particular": "not_executed_authenticated",
+    "reason": "Sem credenciais legítimas de ensaio disponíveis; entradas públicas verificadas."
+  },
+  "sourceValidation": {
+    "typescript": "passed",
+    "componentChecks": 54,
+    "componentChecksFailed": 0,
+    "maestro": "prepared_not_executed",
+    "newNativeBuild": "not_started"
+  },
+  "budgetAfter": {
+    "id": "01a2649d-3461-73a4-840b-5af0bbf3f3f8",
+    "limits": {
+      "builds": 1,
+      "simulatorMinutes": 30,
+      "sandboxMinutes": 0,
+      "concurrentSandboxes": 0
+    },
+    "remaining": {
+      "builds": 0,
+      "simulatorMinutes": 4.516666666666667,
+      "sandboxMinutes": 0,
+      "concurrentSandboxes": 0
+    }
+  },
+  "sourceReview": "Independent static review found no concrete blocker to commit; native retest required.",
+  "limitations": [
+    "Não autenticados os perfis administrador, stand e particular.",
+    "Sem criação/edição/moderação/apagamento de anúncios ou contas reais.",
+    "Chat e denúncia apenas abertos; sem mensagens ou denúncias enviadas.",
+    "Sem reinício nativo, ciclo offline, VoiceOver ou diferentes tamanhos de ecrã nesta sessão.",
+    "Correções posteriores à build base ainda não executadas no simulador.",
+    "Observação I06 de espaço após fechar chat geral por reproduzir."
+  ]
+}
+

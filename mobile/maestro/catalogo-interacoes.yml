@@ -1,0 +1,123 @@
+appId: pt.autovalor.catalogo
+env:
+  VEHICLE_TITLE: "Peugeot e-2008 50 kWh Active Pack"
+  SEARCH_QUERY: "Peugeot e-2008"
+---
+# PREPARED, NOT EXECUTED on iOS yet.
+# Use only a disposable test simulator: clearState resets this app's local data.
+# Public catalogue verified 2026-12-11 10:20 UTC: ID8Q1n7N, title above.
+# Re-check availability before running; no stock or photo count is hard-coded.
+# Only local search/favourites/comparison change. No account or seller action.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "[1-9][0-9]* viaturas? em stock"
+    timeout: 30000
+- tapOn: "Pesquisar por viatura, anunciante, localidade, motorização, preço ou quilometragem"
+- inputText: "zzqaeletrigosemcorrespondencia20261211"
+- hideKeyboard
+- assertVisible: "Sem viaturas para mostrar"
+- takeScreenshot: 10-pesquisa-sem-resultados
+- scrollUntilVisible:
+    element: "Limpar pesquisa"
+    direction: UP
+    timeout: 10000
+- tapOn: "Limpar pesquisa"
+- tapOn: "Pesquisar por viatura, anunciante, localidade, motorização, preço ou quilometragem"
+- inputText: ${SEARCH_QUERY}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Ver ${VEHICLE_TITLE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Ver ${VEHICLE_TITLE}"
+- assertVisible: "A tua próxima viatura"
+- assertNotVisible: ".*Pedir contacto / Financiamento.*"
+- tapOn: "Guardar nos favoritos"
+- assertVisible: "Retirar dos favoritos"
+- scrollUntilVisible:
+    element: "Fotografia 1 de [1-9][0-9]*"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Fotografia 1 de [1-9][0-9]*"
+- tapOn: "Fotografia seguinte"
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- tapOn: "Fotografia anterior"
+- assertVisible: "Fotografia 1 de [1-9][0-9]*"
+- scrollUntilVisible:
+    element: "Escolher fotografia 2 de [1-9][0-9]*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Escolher fotografia 2 de [1-9][0-9]*"
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- takeScreenshot: 11-galeria-miniaturas
+- tapOn: "Abrir fotografias em ecrã inteiro"
+- assertVisible: "Fotografias originais"
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- tapOn: "Ampliar fotografia"
+- assertVisible: "Repor tamanho da fotografia"
+- takeScreenshot: 12-fotografia-ampliada
+- tapOn: "Repor tamanho da fotografia"
+- tapOn: "Fechar fotografias"
+- assertVisible: "A tua próxima viatura"
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- scrollUntilVisible:
+    element: "Comparar"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Comparar"
+- assertVisible: "Na comparação"
+- tapOn: "Fechar viatura"
+- tapOn: "Favoritos(, [0-9]+ viaturas?)?"
+- scrollUntilVisible:
+    element: "Ver ${VEHICLE_TITLE}"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Ver ${VEHICLE_TITLE}"
+- takeScreenshot: 13-favorito-local
+# Restart without clearing data: verify actual on-device persistence.
+- launchApp
+- extendedWaitUntil:
+    visible: "[1-9][0-9]* viaturas? em stock"
+    timeout: 30000
+- tapOn: "Favoritos(, [0-9]+ viaturas?)?"
+- scrollUntilVisible:
+    element: "Ver ${VEHICLE_TITLE}"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Ver ${VEHICLE_TITLE}"
+- tapOn: "Comparar(, [0-9]+ viaturas?)?"
+- assertVisible: "Compara com calma"
+- scrollUntilVisible:
+    element: ${VEHICLE_TITLE}
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ${VEHICLE_TITLE}
+- scrollUntilVisible:
+    element: "Autonomia WLTP anunciada"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Autonomia WLTP anunciada"
+- takeScreenshot: 14-comparacao-dados-publicados
+- scrollUntilVisible:
+    element: "Compara apenas os valores indicados pelos anunciantes.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Compara apenas os valores indicados pelos anunciantes.*"
+# Clean only the disposable simulator's selections made by this flow.
+- scrollUntilVisible:
+    element: "Limpar comparação"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Limpar comparação"
+- assertVisible: "Qual é a melhor para ti?"
+- tapOn: "Favoritos(, [0-9]+ viaturas?)?"
+- scrollUntilVisible:
+    element: "Ver ${VEHICLE_TITLE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Ver ${VEHICLE_TITLE}"
+- tapOn: "Retirar dos favoritos"
+- tapOn: "Fechar viatura"
+- assertVisible: "Guarda as tuas preferidas"
+- takeScreenshot: 15-selecao-local-limpa

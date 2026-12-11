@@ -1,14 +1,35 @@
 appId: pt.autovalor.catalogo
 ---
 # Native navigation only: no registration, login or account changes are submitted.
+# Revised scroll assertions: prepared; pending execution on the current iOS build.
 - launchApp
 - tapOn: "Mais"
+- scrollUntilVisible:
+    element:
+      id: "more-stands"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "more-stands"
+- scrollUntilVisible:
+    element:
+      id: "more-tools"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "more-tools"
+- scrollUntilVisible:
+    element:
+      id: "more-news"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "more-news"
+- scrollUntilVisible:
+    element:
+      id: "more-access"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "more-access"
 - assertNotVisible: "A minha conta e anúncios"
@@ -17,27 +38,59 @@ appId: pt.autovalor.catalogo
 - tapOn:
     id: "more-access"
 - assertVisible: "Acessos EletriGO"
+- scrollUntilVisible:
+    element: "Administração EletriGO"
+    direction: DOWN
+    timeout: 10000
 - assertVisible: "Administração EletriGO"
+- scrollUntilVisible:
+    element:
+      id: "account-administrator-enter"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "account-administrator-enter"
 - assertNotVisible:
     id: "account-administrator-register"
 - scrollUntilVisible:
+    element: "Conta anunciante · Stand"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Conta anunciante · Stand"
+- scrollUntilVisible:
+    element:
+      id: "account-stand-enter"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "account-stand-enter"
+- scrollUntilVisible:
     element:
       id: "account-stand-register"
     direction: DOWN
     timeout: 10000
-- assertVisible: "Conta anunciante · Stand"
 - assertVisible:
-    id: "account-stand-enter"
+    id: "account-stand-register"
+- takeScreenshot: 05a-acesso-stand
+- scrollUntilVisible:
+    element: "Conta anunciante · Particular"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Conta anunciante · Particular"
+- scrollUntilVisible:
+    element:
+      id: "account-particular-enter"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "account-particular-enter"
 - scrollUntilVisible:
     element:
       id: "account-particular-register"
     direction: DOWN
     timeout: 10000
-- assertVisible: "Conta anunciante · Particular"
 - assertVisible:
-    id: "account-particular-enter"
+    id: "account-particular-register"
 - takeScreenshot: 05-acessos
 - scrollUntilVisible:
     element:
@@ -46,19 +99,41 @@ appId: pt.autovalor.catalogo
     timeout: 10000
 - tapOn:
     id: "more-back"
+- scrollUntilVisible:
+    element:
+      id: "more-tools"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: "more-tools"
+- scrollUntilVisible:
+    element:
+      id: "buyer-tool-valuation"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "buyer-tool-valuation"
+- scrollUntilVisible:
+    element:
+      id: "buyer-tool-running-costs"
+    direction: DOWN
+    timeout: 10000
 - assertVisible:
     id: "buyer-tool-running-costs"
+- scrollUntilVisible:
+    element:
+      id: "buyer-tool-charging"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "buyer-tool-charging"
 - scrollUntilVisible:
     element:
       id: "buyer-tool-salesfriend"
     direction: DOWN
     timeout: 10000
 - assertVisible:
-    id: "buyer-tool-charging"
+    id: "buyer-tool-salesfriend"
 - assertNotVisible: ".*Simular crédito.*"
 - takeScreenshot: 06-ferramentas
 - scrollUntilVisible:
@@ -76,4 +151,8 @@ appId: pt.autovalor.catalogo
 - tapOn:
     id: "more-saved"
 - assertVisible: "Favoritos e pesquisas"
+- scrollUntilVisible:
+    element: "Pesquisas guardadas"
+    direction: DOWN
+    timeout: 10000
 - assertVisible: "Pesquisas guardadas"

@@ -1,0 +1,34 @@
+appId: pt.autovalor.catalogo
+---
+# PREPARED, NOT EXECUTED on iOS yet. Targets the corrected build.
+# Reproduces the pageSheet numeric-keyboard case without a gesture workaround.
+# Only changes local filter state; does not submit data or contact anyone.
+- launchApp
+- extendedWaitUntil:
+    visible: "[1-9][0-9]* viaturas? em stock"
+    timeout: 30000
+- tapOn: "Filtros e ordenação"
+- assertVisible: "Encontra a combinação certa"
+- tapOn: "Peugeot"
+- scrollUntilVisible:
+    element: "Preço até, em euros"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Preço até, em euros"
+- inputText: "18000"
+# Do not hideKeyboard or scroll here: Concluir must remain reachable.
+- assertVisible: "Concluir"
+- takeScreenshot: 30-filtros-teclado-concluir
+- tapOn: "Concluir"
+- extendedWaitUntil:
+    notVisible: "Encontra a combinação certa"
+    timeout: 10000
+- assertVisible: "Pesquisar por viatura, anunciante, localidade, motorização, preço ou quilometragem"
+- assertVisible: "[0-9]+ viaturas? encontradas?"
+- scrollUntilVisible:
+    element: "Peugeot ×"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Peugeot ×"
+- assertVisible: "Até 18.*000.*"
+- takeScreenshot: 31-filtros-aplicados

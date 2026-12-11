@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, FlatList, InputAccessoryView, Keyboard, Linking, Modal, Platform, Pressable, RefreshControl,
+  Alert, FlatList, Keyboard, Linking, Modal, Platform, Pressable, RefreshControl,
   ScrollView, Share, Switch, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,6 +46,7 @@ import { PRICE_NOTE_FALLBACK } from './src/price-notes';
 import { useAppStoreUpdate } from './src/useAppStoreUpdate';
 import { AppUpdateNotice } from './src/AppUpdateNotice';
 import { LiveChatSheet } from './src/LiveChatSheet';
+import { VehicleDetailPages } from './src/VehicleDetailPages';
 import { LIVE_CHAT_URL } from './src/live-chat';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -323,7 +324,7 @@ function CatalogueApp() {
             {(['all', 'electric', 'hybrid'] as const).map(value =>
               <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
           </ScrollView>
-          <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? ' encontradas' : ' em stock'}</Text>
+          <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? (filtered.length === 1 ? ' encontrada' : ' encontradas') : ' em stock'}</Text>
             <Pressable onPress={() => void displayedData.refresh()} accessibilityRole="button" accessibilityLabel="Atualizar stock e guardados" style={s.refreshButton}>
               <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing || displayedData.isRefreshing ? 'A atualizar…' : 'Consulta: '+dateLabel(catalogue.lastChecked)}</Text>
             </Pressable></View>
@@ -504,7 +505,7 @@ function CatalogueApp() {
         return <Pressable key={id} onPress={onPress}
           accessibilityRole={isAdvertiseAction ? 'button' : 'tab'} accessibilityState={isAdvertiseAction ? undefined : { selected: active }}
           accessibilityHint={isAdvertiseAction ? 'Anunciar como particular ou registar o teu stand no portal EletriGO.' : undefined}
-          accessibilityLabel={`${item.label}${count ? `, ${count} viaturas` : ''}`} style={[s.tabItem, active && s.tabItemActive]}>
+          accessibilityLabel={`${item.label}${count ? `, ${count} ${count === 1 ? 'viatura' : 'viaturas'}` : ''}`} style={[s.tabItem, active && s.tabItemActive]}>
           <View><Icon name={active ? item.selectedIcon : item.icon} size={23} color={active ? colors.teal : colors.shellText} />
             {count > 0 && <View style={s.tabBadge}><Text style={s.tabBadgeText}>{count}</Text></View>}</View>
           <Text style={[s.tabLabel, active && s.tabLabelActive]}>{item.label}</Text>
@@ -554,7 +555,7 @@ function CatalogueApp() {
     <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={showFilteredVehicles}>
       <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style="dark" />
-        <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Encontra a combinação certa</Text><IconButton name="close" label="Fechar filtros" onPress={showFilteredVehicles} /></View>
+        <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Encontra a combinação certa</Text><Button title="Concluir" variant="secondary" style={s.filterDone} onPress={showFilteredVehicles} /></View>
         <ScrollView contentContainerStyle={s.filterContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
           <Text style={s.sectionTitle}>Marca</Text><View style={s.wrap}><Chip title="Todas" selected={brand === 'all'} onPress={() => chooseBrand('all')} />
             {brands.map(value => <Chip key={value} title={value} selected={brand === value} onPress={() => chooseBrand(value)} />)}</View>
@@ -595,15 +596,16 @@ function CatalogueApp() {
           <Button title="Continuar esta pesquisa no site" icon="open-outline" variant="secondary" onPress={openCurrentPortalSearch} />
         </ScrollView>
         <View style={s.modalFooter}><Button title={`Mostrar ${filtered.length} ${filtered.length === 1 ? 'viatura' : 'viaturas'}`} onPress={showFilteredVehicles} /></View>
-        {Platform.OS === 'ios' && <InputAccessoryView nativeID="eletrigo-filters-keyboard"><View style={s.keyboardAccessory}><Button title="Concluir" variant="secondary" onPress={Keyboard.dismiss} /></View></InputAccessoryView>}
       </SafeAreaView></SafeAreaProvider>
     </Modal>
 
     <Modal visible={selectedId !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeDetailPage}>
-      {detailPage === 'chat' ? <LiveChatSheet embedded vehicle={selected ?? null} onClose={() => setDetailPage('vehicle')} onOpenBrowser={() => void openExternal(LIVE_CHAT_URL)} /> :
-       selectedId && detailPage === 'report' ? <PortalReportContent key={selectedId} id={selectedId} onClose={() => setDetailPage('vehicle')} open={url => void openExternal(url)} /> :
+      <VehicleDetailPages showVehicle={detailPage === 'vehicle'} overlay={
+        detailPage === 'chat' ? <LiveChatSheet embedded vehicle={selected ?? null} onClose={() => setDetailPage('vehicle')} onOpenBrowser={() => void openExternal(LIVE_CHAT_URL)} /> :
+        selectedId && detailPage === 'report' ? <PortalReportContent key={selectedId} id={selectedId} onClose={() => setDetailPage('vehicle')} open={url => void openExternal(url)} /> : null
+      }>
       <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
-        <StatusBar style="dark" />
+        {detailPage === 'vehicle' && <StatusBar style="dark" />}
         <View style={s.modalHeader}><Text style={s.modalTitle}>A tua próxima viatura</Text><View style={s.inlineActions}>
           {selected && <IconButton name={isFavorite(selected,favoriteIds) ? 'heart' : 'heart-outline'}
             selected={isFavorite(selected,favoriteIds)} disabled={!favoriteReady}
@@ -614,7 +616,7 @@ function CatalogueApp() {
             <VehicleGallery key={selected.id} vehicle={selected} />
             <View style={s.detailBody}>
               <View style={s.detailBrandRow}><Text style={s.eyebrow}>{selected.brand.toUpperCase()}</Text><Text style={s.fuelText}>{selected.fuel || 'Combustível por confirmar'}</Text></View>
-              <Text accessibilityRole="header" style={s.detailTitle}>{selected.title}</Text><Text style={s.articleMeta}>{sellerLabel(selected)}{selected.contactName?' · '+selected.contactName:''}</Text><Text style={s.detailPrice}>{formatPrice(selected.price)}</Text>
+              <Text accessibilityRole="header" style={s.detailTitle}>{selected.title}</Text><Text style={s.articleMeta}>{sellerLabel(selected)}{selected.contactName && selected.contactName !== sellerLabel(selected) ? ' · ' + selected.contactName : ''}</Text><Text style={s.detailPrice}>{formatPrice(selected.price)}</Text>
               {selectedPriceNote !== null && <Text style={s.priceNote}>{selectedPriceNote ?? PRICE_NOTE_FALLBACK}</Text>}
               {(selected.seller === 'stand' || selected.seller === 'particular') && <>
                 <Text style={s.detailNote}>Anúncio de terceiro. Os dados e a venda são da responsabilidade do anunciante; confirma o estado, o preço final e a disponibilidade antes de negociar.</Text>
@@ -660,7 +662,8 @@ function CatalogueApp() {
           message={catalogue.isLoading ? 'Estamos a atualizar o catálogo.' : 'Esta viatura já não consta do stock disponível ou não foi possível confirmar os seus dados.'}
           action="Voltar ao catálogo" onAction={closeVehicle} />}
         {toast && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: 125 }]}><Text style={s.toastText}>{toast}</Text></View>}
-      </SafeAreaView></SafeAreaProvider>}
+      </SafeAreaView></SafeAreaProvider>
+      </VehicleDetailPages>
     </Modal>
   </View>;
 }
@@ -672,7 +675,7 @@ function SearchChoiceField({ label, options, value, onChange }: { label: string;
   const visible = [...new Set([...(value ? [value] : []), ...matches.slice(0, 12)])];
   return <View style={s.filterTextField}>
     <Text style={s.filterLabel}>{label}</Text>
-    {options.length > 8 && <TextInput value={query} onChangeText={setQuery} accessibilityLabel={'Procurar ' + label.toLowerCase()} placeholder={'Procurar ' + label.toLowerCase()} placeholderTextColor={colors.muted} maxLength={100} autoCorrect={false} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID="eletrigo-filters-keyboard" style={s.filterInput} />}
+    {options.length > 8 && <TextInput value={query} onChangeText={setQuery} accessibilityLabel={'Procurar ' + label.toLowerCase()} placeholder={'Procurar ' + label.toLowerCase()} placeholderTextColor={colors.muted} maxLength={100} autoCorrect={false} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} style={s.filterInput} />}
     <View style={s.wrap}>
       <Chip title="Todos" selected={!value} onPress={() => { onChange(''); setQuery(''); }} />
       {visible.map(option => <Chip key={option} title={option} selected={value === option} onPress={() => { onChange(option); Keyboard.dismiss(); }} />)}
@@ -701,7 +704,7 @@ function SearchNumberField({ label, accessibilityLabel = label, value, onChange,
   };
   return <View style={s.filterField}>
     <Text style={s.filterLabel}>{label}</Text>
-    <TextInput value={draft} onChangeText={change} accessibilityLabel={accessibilityLabel} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} placeholder="Sem limite" placeholderTextColor={colors.muted} maxLength={10} inputAccessoryViewID="eletrigo-filters-keyboard" style={s.filterInput} />
+    <TextInput value={draft} onChangeText={change} accessibilityLabel={accessibilityLabel} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} placeholder="Sem limite" placeholderTextColor={colors.muted} maxLength={10} style={s.filterInput} />
   </View>;
 }
 
@@ -781,7 +784,7 @@ const s = StyleSheet.create({
   filterField: { flexGrow: 1, flexBasis: 140, minWidth: 140, gap: 7 },
   filterLabel: { color: colors.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   filterInput: { minHeight: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.white, color: colors.ink, fontSize: 16, paddingHorizontal: 13, paddingVertical: 12 },
-  keyboardAccessory: { alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 6, backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.line },
+  filterDone: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 8 },
   smartBanner: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 10, padding: 10, backgroundColor: colors.navyLight, marginTop: 9 },
   smartText: { flex: 1, color: colors.teal, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   savedActions: { flexDirection: 'row', alignItems: 'stretch', gap: 8, marginTop: 10, flexWrap: 'wrap' },

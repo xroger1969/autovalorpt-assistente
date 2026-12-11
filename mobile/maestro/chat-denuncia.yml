@@ -1,0 +1,84 @@
+appId: pt.autovalor.catalogo
+env:
+  VEHICLE_TITLE: "Peugeot e-2008 50 kWh Active Pack"
+  SEARCH_QUERY: "Peugeot e-2008"
+---
+# PREPARED, NOT EXECUTED on iOS yet.
+# Opens public chat/report UI and closes it. Does not type in either form,
+# choose a report reason, send a message, submit a report or contact a seller.
+# Keep separate from catalogue tests so third-party availability is explicit.
+# Public catalogue verified 2026-12-11 10:20 UTC: ID8Q1n7N.
+- launchApp
+- extendedWaitUntil:
+    visible: "[1-9][0-9]* viaturas? em stock"
+    timeout: 30000
+- tapOn: "Pesquisar por viatura, anunciante, localidade, motorização, preço ou quilometragem"
+- inputText: ${SEARCH_QUERY}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Ver ${VEHICLE_TITLE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Ver ${VEHICLE_TITLE}"
+- scrollUntilVisible:
+    element: "Fotografia 1 de [1-9][0-9]*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Fotografia seguinte"
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- scrollUntilVisible:
+    element: "Chat sobre esta viatura"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Chat sobre esta viatura"
+- assertVisible: "Chat em direto"
+- assertVisible: ${VEHICLE_TITLE}
+- extendedWaitUntil:
+    notVisible: "A abrir o chat.*"
+    timeout: 30000
+- assertNotVisible: "Não foi possível abrir o chat.*"
+- assertNotVisible: "Não foi possível associar o contexto ao chat.*"
+- takeScreenshot: 20-chat-contexto-viatura
+- tapOn: "Voltar à viatura"
+- assertVisible: "A tua próxima viatura"
+# Return must preserve the scrolled section before moving back to the gallery.
+- assertVisible: "Chat sobre esta viatura"
+- takeScreenshot: 20a-regresso-chat-posicao
+- scrollUntilVisible:
+    element: "Fotografia 2 de [1-9][0-9]*"
+    direction: UP
+    timeout: 15000
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- scrollUntilVisible:
+    element: "Comunicar problema com o anúncio"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Comunicar problema com o anúncio"
+- assertVisible: "Comunicar um problema"
+# The real portal's unselected reason field confirms the form appeared.
+- extendedWaitUntil:
+    visible: ".*Escolhe o motivo.*"
+    timeout: 45000
+- assertNotVisible: "Não foi possível abrir o formulário oficial.*"
+- assertNotVisible: "Não foi possível localizar automaticamente o formulário.*"
+- takeScreenshot: 21-formulario-problema-sem-envio
+- tapOn: "Voltar à viatura"
+- assertVisible: "A tua próxima viatura"
+- assertVisible: "Comunicar problema com o anúncio"
+- takeScreenshot: 21a-regresso-formulario-posicao
+- scrollUntilVisible:
+    element: "Fotografia 2 de [1-9][0-9]*"
+    direction: UP
+    timeout: 15000
+- assertVisible: "Fotografia 2 de [1-9][0-9]*"
+- tapOn: "Fechar viatura"
+- tapOn: "Chat"
+- assertVisible: "Chat em direto"
+- extendedWaitUntil:
+    notVisible: "A abrir o chat.*"
+    timeout: 30000
+- assertNotVisible: "Não foi possível abrir o chat.*"
+- assertNotVisible: ${VEHICLE_TITLE}
+- takeScreenshot: 22-chat-geral
+- tapOn: "Fechar chat"
+- assertVisible: "Pesquisar por viatura, anunciante, localidade, motorização, preço ou quilometragem"

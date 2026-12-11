@@ -38,7 +38,7 @@ export function Button({ title, icon, onPress, variant = 'primary', disabled = f
 }) {
   const dark = variant === 'primary' || variant === 'whatsapp';
   const foreground = variant === 'whatsapp' ? colors.white : colors.navy;
-  return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
+  return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title}
     accessibilityState={{ disabled }} style={({ pressed }) => [s.button, dark ? s.buttonPrimary : s.buttonSecondary,
       variant === 'whatsapp' && s.buttonWhatsapp, pressed && s.pressed, disabled && s.disabled, style]}>
     {icon && <Icon name={icon} size={20} color={dark ? foreground : colors.ink} />}

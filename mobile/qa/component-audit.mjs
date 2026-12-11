@@ -69,6 +69,45 @@ try {
   assert.equal(byLabel('Fotografia seguinte'), undefined);
   passed('VehicleGallery', 'Empty gallery renders its unavailable state without navigation');
 
+  // Regression observed in the iOS simulator: opening chat used to unmount the
+  // whole vehicle page, losing the selected photo and the native scroll view.
+  // Exercise the real host + ScrollView + VehicleGallery. jsdom cannot prove
+  // native pixel geometry; it can prove that the same state and node survive.
+  window.renderDetailPages(vehicle, 'vehicle');
+  await waitFor(() => thumbnails().length === 3 && selectedPhoto() === a);
+  press(byLabel('Escolher fotografia 2 de 3')); await waitFor(() => selectedPhoto() === b);
+  const detailScroll = document.querySelector('[data-testid="qa-detail-scroll"]');
+  assert.ok(detailScroll);
+  detailScroll.scrollTop = 320;
+  window.renderDetailPages(vehicle, 'chat');
+  await waitFor(() => document.querySelector('[data-secondary-page="chat"]'));
+  assert.equal(document.querySelector('[data-testid="qa-detail-scroll"]'), detailScroll);
+  assert.equal(selectedPhoto(), b);
+  assert.equal(detailScroll.scrollTop, 320);
+  const hiddenPage = detailScroll.parentElement;
+  assert.equal(window.getComputedStyle(hiddenPage).opacity, '0');
+  assert.equal(window.getComputedStyle(hiddenPage).pointerEvents, 'none');
+  assert.notEqual(window.getComputedStyle(hiddenPage).display, 'none');
+  passed('VehicleDetailPages', 'Opening chat preserves the actual gallery state and the same scroll node');
+  passed('VehicleDetailPages', 'Inactive vehicle page blocks pointers without display:none layout collapse');
+  window.renderDetailPages(vehicle, 'vehicle');
+  await waitFor(() => !document.querySelector('[data-secondary-page]'));
+  assert.equal(document.querySelector('[data-testid="qa-detail-scroll"]'), detailScroll);
+  assert.equal(detailScroll.scrollTop, 320); assert.equal(selectedPhoto(), b);
+  assert.notEqual(window.getComputedStyle(hiddenPage).opacity, '0');
+  assert.equal(window.getComputedStyle(hiddenPage).pointerEvents, 'auto');
+  passed('VehicleDetailPages', 'Returning from chat restores the same visible page, photo and modeled scroll offset');
+  detailScroll.scrollTop = 540;
+  window.renderDetailPages(vehicle, 'report');
+  await waitFor(() => document.querySelector('[data-secondary-page="report"]'));
+  assert.equal(document.querySelector('[data-testid="qa-detail-scroll"]'), detailScroll);
+  assert.equal(selectedPhoto(), b);
+  window.renderDetailPages(vehicle, 'vehicle');
+  await waitFor(() => !document.querySelector('[data-secondary-page]'));
+  assert.equal(document.querySelector('[data-testid="qa-detail-scroll"]'), detailScroll);
+  assert.equal(detailScroll.scrollTop, 540); assert.equal(selectedPhoto(), b);
+  passed('VehicleDetailPages', 'Opening and closing the report preserves the same page, photo and modeled scroll offset');
+
   window.renderHelp(); await waitFor(() => document.body.textContent.includes('Conta e anúncios'));
   const links = [
     ['Catálogo do site', 'https://eletrigo.pt/anuncios'], ['A minha conta', 'https://eletrigo.pt/conta'],
@@ -99,7 +138,7 @@ const chatOutput = execFileSync(process.execPath, ['--experimental-strip-types',
 });
 assert.match(chatOutput, /(?:#|ℹ) pass 21/);
 assert.match(chatOutput, /(?:#|ℹ) fail 0/);
-const files = ['App.tsx', 'src/ui.tsx', 'src/vehicle-photos.ts', 'src/VehicleGallery.tsx', 'src/HelpContent.tsx',
+const files = ['App.tsx', 'src/ui.tsx', 'src/vehicle-photos.ts', 'src/VehicleGallery.tsx', 'src/VehicleDetailPages.tsx', 'src/HelpContent.tsx',
   'src/portal-report.ts', 'src/PortalReportContent.tsx', 'src/live-chat.ts', 'src/LiveChatSheet.tsx',
   'tests/live-chat.test.ts', 'tests/live-chat-context.test.ts'];
 const sourceHashes = Object.fromEntries(await Promise.all(files.map(async file => [file,
@@ -112,15 +151,17 @@ const result = {
     'SafeAreaProvider/SafeAreaView: layout wrappers only', 'expo-status-bar: no-op outside native runtime'],
   sourceHashes, checks, networkRequests: 0, submissions: 0, automaticBrowserLaunches: 0,
   mountReview: {
-    method: 'Read-only App.tsx review, not execution of the complete app',
+    method: 'Real VehicleDetailPages + VehicleGallery DOM regression and read-only App.tsx wiring review; not execution of the complete app',
     observations: ['Vehicle chat passes embedded and reuses the existing vehicle Modal.',
       'PortalReportContent has no Modal; the vehicle host presents it.',
       'The detail close handler returns chat/report to the vehicle page.',
+      'VehicleDetailPages keeps the vehicle content mounted at the same layout size; inactive content blocks pointers and is hidden from native accessibility.',
       'Chat and report remain mounted when a catalogue refresh removes the selected vehicle; only chat metadata returns to general support.',
       'General support keeps its own LiveChatSheet Modal.',
       'Chat and report have accessible close controls and loading/failure states.'],
   },
   limitations: ['No iOS/Android build, simulator, device, screenshots or native layout validation.',
+    'Detail-page regression proves preserved React gallery state and DOM scroll-node identity/scrollTop; native viewport geometry, scroll restoration and hidden-page VoiceOver still require device verification.',
     'Gallery DOM checks cover thumbnail/controller state. Full-size pager geometry, swipe, pinch zoom and native fullscreen presentation require device verification.',
     'No real image decoding: error callbacks were simulated at expo-image boundary.',
     'RN Web accessibility prop translation differs from RN 0.88; native selected traits and VoiceOver were not tested.',
@@ -129,7 +170,7 @@ const result = {
     'Help actions record destinations without loading external pages.',
     'Browser fallback has no supported automatic transfer of the native chat context or conversation.'],
 };
-const output = resolve(mobileRoot, 'docs/qa/auditoria-componentes-20261211.json');
+const output = resolve(mobileRoot, process.env.ELETRIGO_QA_OUTPUT || 'docs/qa/auditoria-componentes-20261211.json');
 await mkdir(resolve(mobileRoot, 'docs/qa'), { recursive: true });
 await writeFile(output, JSON.stringify(result, null, 2) + '\n');
 console.log(JSON.stringify({ output, passed: result.passed, componentChecks: result.componentChecks, chatTests: result.chatTests, failed: 0, limitations: result.limitations }, null, 2));

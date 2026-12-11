@@ -1,0 +1,228 @@
+{
+  "checkedAt": "2026-12-11T10:51:40.547Z",
+  "scope": "Actual components in React/RN Web DOM, embedded-script execution and read-only source review",
+  "passed": 54,
+  "failed": 0,
+  "componentChecks": 33,
+  "chatTests": 21,
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native-web": "0.21.4",
+    "esbuild": "0.28.2",
+    "jsdom": "26.1.0"
+  },
+  "adapters": [
+    "expo-image: DOM image and error callback only",
+    "expo-font: font loading bypassed; no glyph/layout verification",
+    "SafeAreaProvider/SafeAreaView: layout wrappers only",
+    "expo-status-bar: no-op outside native runtime"
+  ],
+  "sourceHashes": {
+    "App.tsx": "b0a5aadf563517a794ef5a84f629f0db06c8617683ca5677df762e191f4e97f1",
+    "src/ui.tsx": "4717d562282b791172922740b89c257d369df5c07250c9fb83f1f2b4edbc8651",
+    "src/vehicle-photos.ts": "df6bac7d554ea348dc7d87239c4a3f20f540e4101c27cadef49e6ca72caf4838",
+    "src/VehicleGallery.tsx": "d197d52be9892b470edc8bf5d8aeeb4542b00b662412b5b4f25eda2c791b59c3",
+    "src/VehicleDetailPages.tsx": "13f555c57f14c6f46ff6470513b37728e97c7483f8e7da4d0966b7906c331dcb",
+    "src/HelpContent.tsx": "4f3efcb0469720fa1cfb6a48c2dfbfbca246a192290fa96082ae6084f797fa4a",
+    "src/portal-report.ts": "05c06eb3659ca11342f11523cb383fcf8ab2490c2b931e42b231191db265d852",
+    "src/PortalReportContent.tsx": "d604f601172625cf650ed80df7befe56042ac1b768fa861154477a070934dbec",
+    "src/live-chat.ts": "7d472c32e43b4fd77227a34d0c99d84d30430835658971e07c9beabb52f9fcab",
+    "src/LiveChatSheet.tsx": "6af40c9a529a89077973e3bbd8a4a925ffdcf3e42801f150391566901525b027",
+    "tests/live-chat.test.ts": "514bf77fa1c86ce4c3d39791f1aa3d5b3590ad52b0c65d3311a6098323ec421b",
+    "tests/live-chat-context.test.ts": "ea2bcd39a86c3ea46f2a425fa931bae0098981ff4fa25cd05dcf35c3e84c87b9"
+  },
+  "checks": [
+    {
+      "area": "VehicleImage",
+      "name": "Cover then distinct fallback URIs, followed by unavailable state",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleImage",
+      "name": "Retry restores cover without opening the parent card",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleImage",
+      "name": "Stale image error cannot replace a different vehicle cover",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleImage",
+      "name": "No-fallback photograph keeps its failed URI across title-only updates",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleImage",
+      "name": "Explicit retry uses the same gallery URI",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleImage",
+      "name": "Missing photograph provides no retry without a candidate",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleGallery",
+      "name": "Thumbnail selection updates selected URI, rendered border and accessible counter",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleGallery",
+      "name": "Next wraps last-to-first; previous wraps first-to-last",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleGallery",
+      "name": "A reordered stock refresh preserves the selected photograph by URI",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleGallery",
+      "name": "Removed selected photograph falls back to the first remaining URI",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleGallery",
+      "name": "One photograph omits redundant arrows and thumbnails",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleGallery",
+      "name": "Empty gallery renders its unavailable state without navigation",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleDetailPages",
+      "name": "Opening chat preserves the actual gallery state and the same scroll node",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleDetailPages",
+      "name": "Inactive vehicle page blocks pointers without display:none layout collapse",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleDetailPages",
+      "name": "Returning from chat restores the same visible page, photo and modeled scroll offset",
+      "result": "pass"
+    },
+    {
+      "area": "VehicleDetailPages",
+      "name": "Opening and closing the report preserves the same page, photo and modeled scroll offset",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Catálogo do site opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "A minha conta opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Anunciar viatura opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Guardados no site opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Ferramentas opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Notícias e guias opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Privacidade opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Condições de utilização opens its official route",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Support chat invokes the supplied native callback",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Current EletriGO help contains no obsolete support URL or credit workflow",
+      "result": "pass"
+    },
+    {
+      "area": "HelpContent",
+      "name": "Optional chat action is absent when no callback is provided",
+      "result": "pass"
+    },
+    {
+      "area": "PortalReport reveal",
+      "name": "existing form opens once; values and submission untouched",
+      "result": "pass"
+    },
+    {
+      "area": "PortalReport reveal",
+      "name": "asynchronous form is revealed; observer and timeout stop afterwards",
+      "result": "pass"
+    },
+    {
+      "area": "PortalReport reveal",
+      "name": "other listing, lookalike origin and HTTP origin remain untouched",
+      "result": "pass"
+    },
+    {
+      "area": "PortalReport reveal",
+      "name": "timeout stops observation and reports unavailable without submitting",
+      "result": "pass"
+    },
+    {
+      "area": "PortalReport reveal",
+      "name": "reinjection cancels the previous observer rather than duplicating actions",
+      "result": "pass"
+    },
+    {
+      "area": "PortalReport reveal",
+      "name": "invalid listing identity rejected before script generation",
+      "result": "pass"
+    }
+  ],
+  "networkRequests": 0,
+  "submissions": 0,
+  "automaticBrowserLaunches": 0,
+  "mountReview": {
+    "method": "Real VehicleDetailPages + VehicleGallery DOM regression and read-only App.tsx wiring review; not execution of the complete app",
+    "observations": [
+      "Vehicle chat passes embedded and reuses the existing vehicle Modal.",
+      "PortalReportContent has no Modal; the vehicle host presents it.",
+      "The detail close handler returns chat/report to the vehicle page.",
+      "VehicleDetailPages keeps the vehicle content mounted at the same layout size; inactive content blocks pointers and is hidden from native accessibility.",
+      "Chat and report remain mounted when a catalogue refresh removes the selected vehicle; only chat metadata returns to general support.",
+      "General support keeps its own LiveChatSheet Modal.",
+      "Chat and report have accessible close controls and loading/failure states."
+    ]
+  },
+  "limitations": [
+    "No iOS/Android build, simulator, device, screenshots or native layout validation.",
+    "Detail-page regression proves preserved React gallery state and DOM scroll-node identity/scrollTop; native viewport geometry, scroll restoration and hidden-page VoiceOver still require device verification.",
+    "Gallery DOM checks cover thumbnail/controller state. Full-size pager geometry, swipe, pinch zoom and native fullscreen presentation require device verification.",
+    "No real image decoding: error callbacks were simulated at expo-image boundary.",
+    "RN Web accessibility prop translation differs from RN 0.88; native selected traits and VoiceOver were not tested.",
+    "No live Tawk conversation, message or user identity was sent. Widget network/cookies, context receipt and conversation restoration need native verification.",
+    "The official report form was not submitted; its script was tested on a local DOM fixture.",
+    "Help actions record destinations without loading external pages.",
+    "Browser fallback has no supported automatic transfer of the native chat context or conversation."
+  ]
+}

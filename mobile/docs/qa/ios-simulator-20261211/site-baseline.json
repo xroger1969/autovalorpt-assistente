@@ -1,0 +1,267 @@
+{
+  "checkedAt": "2026-12-11T10:21:37.121Z",
+  "endpoint": "https://eletrigo.pt/api/app-catalogo",
+  "revision": "7579128bf215ac07115e3a5363977515160c8fddb86e6868eb746a7775ad6c7d",
+  "total": 27,
+  "counts": {
+    "electric": 4,
+    "hybrid": 23
+  },
+  "selected": {
+    "id": "ID8Q1n7N",
+    "title": "Peugeot e-2008 50 kWh Active Pack",
+    "year": 2021,
+    "mileage": 119980,
+    "price": 17490,
+    "fuel": "Elétrico",
+    "batteryKwh": 50,
+    "rangeKm": null,
+    "contactName": "AutoValorPT",
+    "imageCount": 17
+  },
+  "items": [
+    {
+      "id": "ID8Q1n7N",
+      "title": "Peugeot e-2008 50 kWh Active Pack",
+      "year": 2021,
+      "mileage": 119980,
+      "price": 17490,
+      "fuelGroup": "electric",
+      "imageCount": 17
+    },
+    {
+      "id": "ID8Q1myC",
+      "title": "Tesla Model 3 Performance Dual Motor AWD",
+      "year": 2020,
+      "mileage": 170000,
+      "price": 26990,
+      "fuelGroup": "electric",
+      "imageCount": 18
+    },
+    {
+      "id": "ID8Q1eRP",
+      "title": "Tesla Model Y Long Range Tração Integral",
+      "year": 2021,
+      "mileage": 122000,
+      "price": 29990,
+      "fuelGroup": "electric",
+      "imageCount": 22
+    },
+    {
+      "id": "ID8Q1eJF",
+      "title": "Tesla Model Y Performance Dual Motor AWD",
+      "year": 2022,
+      "mileage": 150000,
+      "price": 31990,
+      "fuelGroup": "electric",
+      "imageCount": 22
+    },
+    {
+      "id": "SAM00000000000000000000001181397705",
+      "title": "BMW Série 2 225 Xe Plug In",
+      "year": 2017,
+      "mileage": 130000,
+      "price": 15990,
+      "fuelGroup": "hybrid",
+      "imageCount": 23
+    },
+    {
+      "id": "SAM00000000000000000000000353330250",
+      "title": "Ford Puma ST Line",
+      "year": 2023,
+      "mileage": 57000,
+      "price": 16990,
+      "fuelGroup": "hybrid",
+      "imageCount": 16
+    },
+    {
+      "id": "SAM3d454eff16084c2ca8f4203434620c1e",
+      "title": "Renault Captur E-Tech",
+      "year": 2023,
+      "mileage": 121000,
+      "price": 18990,
+      "fuelGroup": "hybrid",
+      "imageCount": 21
+    },
+    {
+      "id": "SAM00000000000000000000000332194404",
+      "title": "Mercedes Classe A A250e Style Plus",
+      "year": 2021,
+      "mileage": 111000,
+      "price": 22990,
+      "fuelGroup": "hybrid",
+      "imageCount": 19
+    },
+    {
+      "id": "SAM00000000000000000000001366166157",
+      "title": "BMW X1 25e Pack M",
+      "year": 2020,
+      "mileage": 138000,
+      "price": 22990,
+      "fuelGroup": "hybrid",
+      "imageCount": 24
+    },
+    {
+      "id": "SAM00000000000000000000001145783805",
+      "title": "BMW Série 5 530e Pack M Plug In",
+      "year": 2017,
+      "mileage": 103000,
+      "price": 23990,
+      "fuelGroup": "hybrid",
+      "imageCount": 21
+    },
+    {
+      "id": "SAM27fe074a5d8a4fdfa2f6874ea78964b5",
+      "title": "BMW X1 25e Pack M",
+      "year": 2020,
+      "mileage": 94000,
+      "price": 24990,
+      "fuelGroup": "hybrid",
+      "imageCount": 20
+    },
+    {
+      "id": "SAMcd4ec5b6886d481ea4cac1b281516ae2",
+      "title": "Mini Countryman Cooper SE Premium",
+      "year": 2021,
+      "mileage": 113000,
+      "price": 24990,
+      "fuelGroup": "hybrid",
+      "imageCount": 19
+    },
+    {
+      "id": "SAM00000000000000000000000822269143",
+      "title": "Mercedes Classe A A250e Sedan AMG",
+      "year": 2021,
+      "mileage": 138000,
+      "price": 25990,
+      "fuelGroup": "hybrid",
+      "imageCount": 18
+    },
+    {
+      "id": "SAM00000000000000000000001160399363",
+      "title": "Peugeot 3008 GT Plug-In",
+      "year": 2024,
+      "mileage": 38000,
+      "price": 26990,
+      "fuelGroup": "hybrid",
+      "imageCount": 21
+    },
+    {
+      "id": "SAMa49a35ff2c514fff94a430a1fe834877",
+      "title": "BMW Série 5 530e Plug In Pack M",
+      "year": 2021,
+      "mileage": 177000,
+      "price": 27990,
+      "fuelGroup": "hybrid",
+      "imageCount": 27
+    },
+    {
+      "id": "SAM00000000000000000000000403706273",
+      "title": "Mini Countryman Cooper SE Premium Untamed",
+      "year": 2023,
+      "mileage": 32000,
+      "price": 29990,
+      "fuelGroup": "hybrid",
+      "imageCount": 20
+    },
+    {
+      "id": "SAM634ece82391b472ebce559d8824d0c74",
+      "title": "BMW Série 3 330e Pack M",
+      "year": 2022,
+      "mileage": 132000,
+      "price": 29990,
+      "fuelGroup": "hybrid",
+      "imageCount": 19
+    },
+    {
+      "id": "SAM00000000000000000000000935344908",
+      "title": "Mercedes Classe C C350e AMG",
+      "year": 2023,
+      "mileage": 189000,
+      "price": 30990,
+      "fuelGroup": "hybrid",
+      "imageCount": 20
+    },
+    {
+      "id": "SAM00000000000000000000001331226714",
+      "title": "Porsche Cayenne S E-Hybrid",
+      "year": 2017,
+      "mileage": 170000,
+      "price": 35990,
+      "fuelGroup": "hybrid",
+      "imageCount": 24
+    },
+    {
+      "id": "SAMc5dce7d596a54538ae5659f545a6c684",
+      "title": "BMW X5 45e XDrive Pack M",
+      "year": 2021,
+      "mileage": 167000,
+      "price": 43990,
+      "fuelGroup": "hybrid",
+      "imageCount": 20
+    },
+    {
+      "id": "SAM106d7ccedb024924b7a286663aab3316",
+      "title": "BMW X1 25e Pack M",
+      "year": 2026,
+      "mileage": 2000,
+      "price": 46990,
+      "fuelGroup": "hybrid",
+      "imageCount": 16
+    },
+    {
+      "id": "SAM00000000000000000000000784758215",
+      "title": "Jeep Wrangler Unlimited 4xe Sahara",
+      "year": 2021,
+      "mileage": 72000,
+      "price": 49990,
+      "fuelGroup": "hybrid",
+      "imageCount": 23
+    },
+    {
+      "id": "SAM5857c84764d5486dac6c701d80634bf5",
+      "title": "Mercedes GLC 300 DE AMG",
+      "year": 2023,
+      "mileage": 90000,
+      "price": 51990,
+      "fuelGroup": "hybrid",
+      "imageCount": 17
+    },
+    {
+      "id": "SAM00000000000000000000000452694468",
+      "title": "Porsche Cayenne Coupe",
+      "year": 2019,
+      "mileage": 167000,
+      "price": 67990,
+      "fuelGroup": "hybrid",
+      "imageCount": 26
+    },
+    {
+      "id": "SAM00000000000000000000001915169823",
+      "title": "Porsche Panamera Plug-In",
+      "year": 2021,
+      "mileage": 105000,
+      "price": 69990,
+      "fuelGroup": "hybrid",
+      "imageCount": 15
+    },
+    {
+      "id": "SAM00000000000000000000000609185071",
+      "title": "Porsche Cayenne Coupe",
+      "year": 2021,
+      "mileage": 95000,
+      "price": 74990,
+      "fuelGroup": "hybrid",
+      "imageCount": 16
+    },
+    {
+      "id": "SAM41f35713be984076a1f0768c3b5adc79",
+      "title": "Mercedes Classe C C63s E Performance",
+      "year": 2023,
+      "mileage": 23000,
+      "price": 84990,
+      "fuelGroup": "hybrid",
+      "imageCount": 26
+    }
+  ]
+}
