@@ -1,5 +1,24 @@
 import type { Vehicle } from './catalogue';
 
+const number = new Intl.NumberFormat('pt-PT');
+export const TECHNICAL_EXPLANATION = 'Valores indicados no anúncio, quando disponíveis. A capacidade da bateria não mede o seu estado de saúde; a autonomia real varia com as condições de utilização.';
+export const MISSING_TECHNICAL_EXPLANATION = 'Confirma os dados em falta junto do anunciante. Não estimamos valores para versões não confirmadas.';
+
+export function advertisedTechnicalData(vehicle: Pick<Vehicle, 'batteryKwh' | 'rangeKm'>) {
+  const valid = (value: number | null | undefined, max: number): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max;
+  const battery = valid(vehicle.batteryKwh, 1000) ? number.format(vehicle.batteryKwh) + ' kWh' : '';
+  const range = valid(vehicle.rangeKm, 2000) ? number.format(vehicle.rangeKm) + ' km' : '';
+  return { battery, range, summary: [battery, range ? range + ' WLTP' : ''].filter(Boolean).join(' · ') };
+}
+
+// These are the explanations published by the portal, not user-facing enum names.
+export function technicalSourceNote(source: Vehicle['technicalSource']): string | null {
+  if (source === 'advertised-title') return 'Valor expressamente indicado no título do anúncio, não confirmado por ensaio ou documentação. Confirma se se trata de capacidade bruta ou útil.';
+  if (source === 'reviewed') return 'Dados revistos pela administração com indicação de fonte documental ou confirmação do anunciante. Não equivalem a medição do estado de saúde da bateria.';
+  return null;
+}
+
 export const technicalLabels = {
   battery: 'Capacidade da bateria', range: 'Autonomia elétrica WLTP',
   estimate: 'Autonomia real estimada', motor: 'Potência do motor',

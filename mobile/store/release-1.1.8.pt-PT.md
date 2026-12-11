@@ -11,6 +11,9 @@ O catálogo EletriGO acompanha a informação publicada no site, mantendo a nave
 - Pesquisas guardadas e passagem para o site conservam os critérios escolhidos.
 - Acesso às áreas de particular, stand e administração através do portal oficial.
 - Abertura das ligações EletriGO recebidas no chat, com possibilidade de regressar à conversa.
+- Modelos associados à marca selecionada e atualização conjunta dos guardados e do catálogo.
+- Comparação com bateria, autonomia, localização e contacto; explicações técnicas iguais às do portal.
+- Validação dos intervalos de pesquisa e importação dos guardados mesmo quando existe uma pesquisa antiga incompatível.
 
 ## O que testar no iPhone
 
@@ -57,12 +60,12 @@ EletriGO — O teu próximo carro começa aqui.
 
 ## Verificação técnica e distribuição
 
-- 76 testes unitários aprovados, sem falhas.
+- 87 testes aprovados, sem falhas, repetidos na revisão de 11/12/2026.
 - 1 188 comparações aprovadas entre pesquisa nativa e lógica publicada no site: 630 sobre o stock real, 546 com fixtures locais e 12 validações de proteção.
 - Catálogo real conferido: 27 viaturas, 550 referências fotográficas e 27 modelos preservados.
 - TypeScript e exportação iOS/Hermes concluídos sem erros.
 - Dependências alinhadas com os patches recomendados do mesmo SDK 58: Expo 58.1.2, React Native 0.88.2 e expo-status-bar 58.0.6. A verificação de compatibilidade passou.
-- Base: revisão 1.1.8 `69eead29aca866e56e9d22c4edb5c1ead44a0051`, posterior ao ramo inicial das três áreas.
+- Base desta revisão: candidata 1.1.8 `5898da548a0098f33036963f79f1fd746fc3d325`, consolidada em `release/eletrigo-1.1.8`. Evidência e limites em `mobile/docs/verificacao-site-ios-20261211.md`.
 - Identificadores Expo, Apple, bundle e assinatura visual preservados.
 - Perfil iOS `production`, distribuição `store`, numeração remota automática, classe `medium`.
 - Preço base oficial da classe iOS medium: 2 USD por compilação; limite autorizado: 2,50 USD.

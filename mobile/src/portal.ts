@@ -1,6 +1,6 @@
 import {sanitizeSearch,type SavedSearch} from './saved-searches.ts';
 import {isVehicleId,type SortOrder} from './catalogue.ts';
-import {sharedQuery} from './cloud-guardados.ts';
+import {catalogueQuery} from './cloud-guardados.ts';
 import {resolveSmartFilters} from './smart-search.ts';
 
 const ORIGIN='https://eletrigo.pt';
@@ -38,7 +38,7 @@ export function portalCatalogueUrl(search:SavedSearch):string{
   const clean=sanitizeSearch(search,true);
   if(!clean)throw new Error('Revê os filtros antes de abrir o portal. Indica preços válidos e anos completos.');
   if(resolveSmartFilters(clean)===null)throw new Error('A motorização escrita na pesquisa não corresponde ao filtro escolhido. Ajusta a pesquisa ou o filtro antes de abrir o portal.');
-  const serialized=sharedQuery(clean);
+  const serialized=catalogueQuery(clean);
   const p=new URLSearchParams(serialized);
   const order:Partial<Record<SavedSearch['sort'],string>>={'price-asc':'preco','mileage-asc':'km','year-desc':'ano','range-desc':'autonomia','battery-desc':'bateria'};
   const sort=order[search.sort];if(sort)p.set('ordem',sort);

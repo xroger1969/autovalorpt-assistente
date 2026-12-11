@@ -14,10 +14,11 @@ import { nativeApplicationVersion } from 'expo-application';
 import { useCatalogue } from './src/useCatalogue';
 import { usePreferences } from './src/storage';
 import {useCloudGuardados} from './src/useCloudGuardados';
+import { useDisplayedDataRefresh } from './src/useDisplayedDataRefresh';
 import {CloudAccountPanel} from './src/CloudAccountPanel';
 import {sharedQuery} from './src/cloud-guardados';
 import { useSavedSearches } from './src/useSavedSearches';
-import { sanitizeSearch, savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
+import { sanitizeSearch, savedSearchKey, savedSearchTitle, savedSearchIntervalError, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { ADVERTISE_URL, BIO_LINKS } from './src/links';
 import { PORTAL_URLS, PORTAL_ACCOUNT_ROUTES, portalCatalogueUrl, portalListingUrl, portalNoticeUrl, portalSortSupported } from './src/portal';
@@ -30,7 +31,8 @@ import { BrandMark, Button, Chip, colors, EmptyState, Icon, IconButton, Notice, 
 import { VehicleGallery } from './src/VehicleGallery';
 import { useStockAlerts } from './src/useStockAlerts';
 import { alertTypes, type AlertType } from './src/stock-alerts';
-import { technicalSheet } from './src/technical';
+import { technicalSheet, advertisedTechnicalData, technicalSourceNote, TECHNICAL_EXPLANATION, MISSING_TECHNICAL_EXPLANATION } from './src/technical';
+import { modelsForBrand, filtersAfterBrandChange } from './src/model-choices';
 import guides from './assets/guias.json';
 import { financeListingUrl, type QuickTerm } from './src/quick-finance';
 import { QuickFinance } from './src/QuickFinance';
@@ -126,6 +128,7 @@ function CatalogueApp() {
   const preferences = usePreferences();
   const savedSearches = useSavedSearches();
   const cloud=useCloudGuardados();
+  const displayedData = useDisplayedDataRefresh(catalogue.refresh, cloud.selection ? cloud.refresh : undefined);
   const favoriteIds=cloud.selection?.favorites??preferences.favorites;
   const favoriteReady=cloud.selection?!cloud.busy:preferences.isReady;
   const toggleFavorite=(item:Vehicle)=>{if(cloud.selection){void cloud.change({action:'favorite',id:item.id,saved:!isFavorite(item,favoriteIds)});}else preferences.toggleFavorite(item.id,item.aliases);};
@@ -162,7 +165,7 @@ function CatalogueApp() {
   const favorites = useMemo(() => items.filter(item => isFavorite(item,favoriteIds)), [items, favoriteIds]);
   const comparison = [...new Map(preferences.comparisonIds.map(id => findVehicle(items,id)).filter((item): item is Vehicle => Boolean(item)).map(item=>[item.id,item])).values()];
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
-  const models = [...new Set(items.map(item => item.model ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+  const models = modelsForBrand(items, brand);
   const locations = [...new Set(items.map(item => item.location ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
   const fuelDetails = [...new Set(items.map(item => item.fuel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
   const filtered = useMemo(() => filterSmartVehicles(items, {
@@ -176,6 +179,10 @@ function CatalogueApp() {
   const currentSearch: SavedSearch = { ...extraFilters, query, fuel, brand, maxPrice, ...(seller!=='all'?{seller}:{}), sort };
   function setExtraFilter<K extends keyof ExtraSearch>(key: K, value: ExtraSearch[K]) {
     setExtraFilters(current => ({ ...current, [key]: value }));
+  }
+  function chooseBrand(value: string) {
+    setExtraFilters(current => filtersAfterBrandChange(current, brand, value));
+    setBrand(value);
   }
   function openCurrentPortalSearch() {
     try {
@@ -217,6 +224,7 @@ function CatalogueApp() {
     const result = savedSearches.save(currentSearch);
     if (result === 'saved') setToast('Pesquisa guardada neste dispositivo');
     else if (result === 'duplicate') setToast('Esta pesquisa já está guardada');
+    else if (result === 'invalid-range') Alert.alert('Revê o intervalo', savedSearchIntervalError(currentSearch) || 'O valor mínimo não pode ultrapassar o máximo.');
     else if (result === 'limit') Alert.alert('Limite de pesquisas', 'Remove uma pesquisa guardada para adicionar outra (máximo de 12).');
     else Alert.alert('Pesquisa por guardar', 'Indica uma pesquisa ou escolhe pelo menos um filtro.');
   };
@@ -237,8 +245,8 @@ function CatalogueApp() {
   };
   const openVehicle = (vehicle: Vehicle) => { setSelectedId(vehicle.id); };
   const closeVehicle = () => { setSelectedId(null); };
-  const refreshControl = <RefreshControl refreshing={catalogue.isRefreshing && !catalogue.isLoading}
-    onRefresh={() => void catalogue.refresh()} tintColor={colors.teal} colors={[colors.teal]} />;
+  const refreshControl = <RefreshControl refreshing={(catalogue.isRefreshing || displayedData.isRefreshing) && !catalogue.isLoading}
+    onRefresh={() => void displayedData.refresh()} tintColor={colors.teal} colors={[colors.teal]} />;
 
   const catalogueHeader = (<View style={[s.catalogueHeader, { maxWidth: 1180 }]}>
           <View style={s.headingRow}><View style={s.flex}><View style={s.heroKicker}><View style={s.orangeRule} /><Text style={s.heroEyebrow}>{tab === 'favorites' ? 'A TUA SELEÇÃO' : 'ESCOLHE COM CONFIANÇA'}</Text></View>
@@ -275,8 +283,8 @@ function CatalogueApp() {
               <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
           </ScrollView>
           <View style={s.resultRow}><Text style={s.resultLabel}>{filtered.length} {filtered.length === 1 ? 'viatura' : 'viaturas'}{hasFilters ? ' encontradas' : ' em stock'}</Text>
-            <Pressable onPress={() => void catalogue.refresh()} accessibilityRole="button" accessibilityLabel="Atualizar stock" style={s.refreshButton}>
-              <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing ? 'A atualizar…' : 'Consulta: '+dateLabel(catalogue.lastChecked)}</Text>
+            <Pressable onPress={() => void displayedData.refresh()} accessibilityRole="button" accessibilityLabel="Atualizar stock e guardados" style={s.refreshButton}>
+              <Icon name="refresh-outline" size={15} color={colors.shellText} /><Text style={s.updatedLabel}>{catalogue.isRefreshing || displayedData.isRefreshing ? 'A atualizar…' : 'Consulta: '+dateLabel(catalogue.lastChecked)}</Text>
             </Pressable></View>
           {tab === 'stock' && <Pressable onPress={() => void openFinancePortal(PORTAL_URLS.tools)} accessibilityRole="button"
             accessibilityLabel="Abrir ferramentas e simulações do EletriGO" style={({ pressed }) => [s.toolsShortcut, pressed && { opacity: 0.7 }]}>
@@ -310,7 +318,7 @@ function CatalogueApp() {
             {cloud.error && <Notice warning message={cloud.error} />}
             {tab === 'stock' && savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
             {advancedFilterCount > 0 && <View style={s.activeFilters}>
-              {brand !== 'all' && <Chip title={`${brand} ×`} selected onPress={() => setBrand('all')} />}
+              {brand !== 'all' && <Chip title={`${brand} ×`} selected onPress={() => chooseBrand('all')} />}
               {maxPrice !== null && <Chip title={`Até ${formatPrice(maxPrice)} ×`} selected onPress={() => setMaxPrice(null)} />}
               {seller !== 'all' && <Chip title={`${SELLER_LABELS[seller]} ×`} selected onPress={() => setSeller('all')} />}
               {activeExtraKeys.map(key => <Chip key={key} title={extraFilterTitle(key, extraFilters[key]!) + ' ×'} selected onPress={() => setExtraFilter(key, undefined)} />)}
@@ -324,7 +332,7 @@ function CatalogueApp() {
             title={catalogue.isLoading ? 'A carregar as viaturas' : !catalogue.snapshot ? 'Não foi possível abrir o catálogo' : tab === 'favorites' && !favorites.length ? 'Guarda as tuas preferidas' : 'Sem viaturas para mostrar'}
             message={catalogue.isLoading ? 'Estamos a consultar todos os anúncios do EletriGO.' : !catalogue.snapshot ? 'Verifica a ligação à Internet e tenta novamente.' : tab === 'favorites' && !favorites.length ? 'Toca no coração de uma viatura para a encontrares aqui. A tua seleção fica guardada '+(cloud.selection?'na conta EletriGO.':'neste dispositivo.') : hasFilters ? 'Experimenta outra pesquisa ou ajusta os filtros.' : 'Volta em breve para consultar as novas entradas.'}
             action={!catalogue.snapshot && !catalogue.isLoading ? 'Tentar novamente' : hasFilters ? 'Limpar filtros' : tab === 'favorites' ? 'Explorar viaturas' : undefined}
-            onAction={!catalogue.snapshot ? () => void catalogue.refresh() : hasFilters ? resetFilters : () => changeTab('stock')} />}
+            onAction={!catalogue.snapshot ? () => void displayedData.refresh() : hasFilters ? resetFilters : () => changeTab('stock')} />}
           ListFooterComponent={filtered.length > 0 ? <Text style={[s.listFooter, s.catalogueFooter]}>Disponibilidade sujeita a confirmação.{tab === 'favorites' ? '\nSó aparecem favoritos que continuam no stock atual.' : '\nDesliza para baixo para atualizar.'}</Text> : undefined}
         />
       </>}
@@ -347,7 +355,11 @@ function CatalogueApp() {
                 <CompareRow label="Ano" value={item.year?.toString() ?? 'Por confirmar'} />
                 <CompareRow label="Quilómetros" value={formatMileage(item.mileage)} />
                 <CompareRow label="Combustível" value={item.fuel || 'Por confirmar'} />
-                <CompareRow label="Anunciante" value={sellerLabel(item)} />
+                <CompareRow label="Capacidade da bateria" value={advertisedTechnicalData(item).battery || 'Não indicada'} />
+                <CompareRow label="Autonomia WLTP anunciada" value={advertisedTechnicalData(item).range || 'Não indicada'} />
+                <CompareRow label="Localização" value={item.location || 'Sem indicação'} />
+                <CompareRow label="Tipo de anunciante" value={sellerLabel(item)} />
+                <CompareRow label="Contacto comercial" value={item.contactName || 'Sem indicação'} />
                 <ComparisonTechnical vehicle={item} confirmed={!catalogue.isStale&&!catalogue.error} />
                 <Button title="Ver viatura" onPress={() => openVehicle(item)} />
               </View>
@@ -478,9 +490,9 @@ function CatalogueApp() {
         <StatusBar style="dark" />
         <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Encontra a combinação certa</Text><IconButton name="close" label="Fechar filtros" onPress={showFilteredVehicles} /></View>
         <ScrollView contentContainerStyle={s.filterContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
-          <Text style={s.sectionTitle}>Marca</Text><View style={s.wrap}><Chip title="Todas" selected={brand === 'all'} onPress={() => setBrand('all')} />
-            {brands.map(value => <Chip key={value} title={value} selected={brand === value} onPress={() => setBrand(value)} />)}</View>
-          <SearchChoiceField label="Modelo" options={models} value={extraFilters.model ?? ''} onChange={value => setExtraFilter('model', value)} />
+          <Text style={s.sectionTitle}>Marca</Text><View style={s.wrap}><Chip title="Todas" selected={brand === 'all'} onPress={() => chooseBrand('all')} />
+            {brands.map(value => <Chip key={value} title={value} selected={brand === value} onPress={() => chooseBrand(value)} />)}</View>
+          <SearchChoiceField key={'model-' + brand} label="Modelo" options={models} value={extraFilters.model ?? ''} onChange={value => setExtraFilter('model', value)} />
           <Text style={s.sectionTitle}>Motorização</Text><View style={s.wrap}>
             {(['all', 'electric', 'hybrid'] as const).map(value => <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
           </View>
@@ -536,6 +548,12 @@ function CatalogueApp() {
               <View style={s.detailBrandRow}><Text style={s.eyebrow}>{selected.brand.toUpperCase()}</Text><Text style={s.fuelText}>{selected.fuel || 'Combustível por confirmar'}</Text></View>
               <Text accessibilityRole="header" style={s.detailTitle}>{selected.title}</Text><Text style={s.articleMeta}>{sellerLabel(selected)}{selected.contactName?' · '+selected.contactName:''}</Text><Text style={s.detailPrice}>{formatPrice(selected.price)}</Text>
               {selectedPriceNote !== null && <Text style={s.priceNote}>{selectedPriceNote ?? PRICE_NOTE_FALLBACK}</Text>}
+              {(selected.seller === 'stand' || selected.seller === 'particular') && <>
+                <Text style={s.detailNote}>Anúncio de terceiro. Os dados e a venda são da responsabilidade do anunciante; confirma o estado, o preço final e a disponibilidade antes de negociar.</Text>
+                <Pressable accessibilityRole="link" onPress={() => void openFinancePortal(PORTAL_URLS.terms + '#responsabilidade-anunciante')} style={s.backLink}>
+                  <Text style={s.sourceLink}>Responsabilidade do anunciante e papel do EletriGO</Text><Icon name="open-outline" color={colors.tealInk} size={16} />
+                </Pressable>
+              </>}
               {catalogue.isStale && <Notice warning message="Estes dados estão guardados no dispositivo. Confirma o preço e a disponibilidade com o anunciante." />}
               <View style={s.specsGrid}>
                 <Spec icon="calendar-outline" label="Ano" value={selected.year?.toString() ?? 'Por confirmar'} />
@@ -544,11 +562,11 @@ function CatalogueApp() {
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
                 {!!selected.model && <Spec icon="car-outline" label="Modelo" value={selected.model} />}
                 {!!selected.trim && <Spec icon="car-sport-outline" label="Versão" value={selected.trim} />}
-                <Spec icon="battery-charging-outline" label="Bateria" value={selected.batteryKwh!=null?selected.batteryKwh+' kWh':'Não indicada'} />
-                <Spec icon="speedometer-outline" label="Autonomia WLTP" value={selected.rangeKm!=null?selected.rangeKm+' km':'Não indicada'} />
+                <Spec icon="battery-charging-outline" label="Bateria" value={advertisedTechnicalData(selected).battery || 'Não indicada'} />
+                <Spec icon="speedometer-outline" label="Autonomia WLTP anunciada" value={advertisedTechnicalData(selected).range || 'Não indicada'} />
                 {!!selected.location && <Spec icon="location-outline" label="Localidade" value={selected.location} />}
               </View>
-              {!!selected.technicalSource && <Text selectable style={s.detailNote}>{selected.technicalSource}</Text>}
+              <TechnicalInformation vehicle={selected} />
               {selected.description ? <View style={s.descriptionBlock}>
                 <Text accessibilityRole="header" style={s.sectionTitle}>Descrição</Text>
                 <Text selectable style={s.descriptionText}>{selected.description}</Text>
@@ -631,6 +649,7 @@ function VehicleCard({ vehicle, priceNote, width, favorite, comparing, preferenc
   vehicle: Vehicle; priceNote?: string | null; width: number; favorite: boolean; comparing: boolean; preferencesReady: boolean; onOpen: () => void; onFavorite: () => void; onCompare: () => void;
 }) {
   const category = vehicleFuelCategory(vehicle);
+  const technical = advertisedTechnicalData(vehicle);
   return <View style={[s.card, { width }]}>
     <View><Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Ver ${vehicle.title}`}><VehicleImage uri={vehicle.image} title={vehicle.title} contentFit="cover" /></Pressable>
       <View style={[s.cardFuel, category === 'electric' && s.cardFuelElectric, category === 'hybrid' && s.cardFuelHybrid]}><Text style={s.cardFuelText}>{category === 'electric' ? 'Elétrico' : category === 'hybrid' ? 'Híbrido' : vehicle.fuel || 'Viatura'}</Text></View>
@@ -643,6 +662,7 @@ function VehicleCard({ vehicle, priceNote, width, favorite, comparing, preferenc
       {priceNote && <Text style={s.priceNote}>{priceNote}</Text>}
       <View style={s.cardSpecs}><View style={s.smallSpec}><Icon name="calendar-outline" size={15} color={colors.muted} /><Text style={s.cardSpecText}>{vehicle.year ?? 'Ano a confirmar'}</Text></View>
         <View style={s.smallSpec}><Icon name="speedometer-outline" size={15} color={colors.muted} /><Text style={s.cardSpecText}>{formatMileage(vehicle.mileage)}</Text></View></View>
+      {!!technical.summary && <Text style={s.cardSpecText}>{technical.summary}</Text>}
       <View style={s.cardBottom}><Text style={s.cardDetails}>Ver detalhes</Text><Icon name="arrow-forward" size={20} color={colors.tealInk} /></View>
     </Pressable>
     <Pressable accessibilityRole="button" accessibilityState={{ selected: comparing, disabled: !preferencesReady }}
@@ -656,17 +676,29 @@ function VehicleCard({ vehicle, priceNote, width, favorite, comparing, preferenc
 function ComparisonTechnical({ vehicle,confirmed }: { vehicle: Vehicle;confirmed:boolean }) {
   const [expanded, setExpanded] = useState(false);
   const { rows, source } = technicalSheet(vehicle);
-  const confirmedRows = rows.filter(row => row.value !== 'Por confirmar');
+  const confirmedRows = rows.filter(row => row.value !== 'Por confirmar' && (!vehicle.seller || row.key !== 'battery' && row.key !== 'range'));
   return <View style={s.compareTechnical}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={s.compareTechnicalToggle}>
-      <Text style={s.sourceLink}>Dados técnicos</Text><Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={colors.tealInk} size={18} />
+      <Text style={s.sourceLink}>Dados técnicos e fontes</Text><Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={colors.tealInk} size={18} />
     </Pressable>
     {expanded && <>
-      {confirmedRows.length ? confirmedRows.map(row => <CompareRow key={row.key} label={row.label} value={row.value} />) :
-        <Text style={s.infoCopy}>Dados desta versão por confirmar.</Text>}
+      <TechnicalInformation vehicle={vehicle} />
+      {confirmedRows.map(row => <CompareRow key={row.key} label={row.label} value={row.value} />)}
       {source && <Button title={source.name} icon="open-outline" variant="secondary" onPress={() => void openExternal(source.url)} />}
       <Button title="Pedir dados técnicos" icon="logo-whatsapp" variant="secondary" onPress={() => void openExternal(confirmed?technicalRequestUrl(vehicle, WHATSAPP_NUMBER):vehicleShareUrl(vehicle))} />
     </>}
+  </View>;
+}
+function TechnicalInformation({ vehicle }: { vehicle: Vehicle }) {
+  const technical = advertisedTechnicalData(vehicle);
+  const source = technicalSourceNote(vehicle.technicalSource);
+  return <View style={s.compareTechnical}>
+    <Text style={s.detailNote}>{TECHNICAL_EXPLANATION}</Text>
+    {source && <Text selectable style={s.detailNote}>{source}</Text>}
+    {(!technical.battery || !technical.range) && <Text style={s.detailNote}>{MISSING_TECHNICAL_EXPLANATION}</Text>}
+    <Pressable accessibilityRole="link" onPress={() => void openFinancePortal(PORTAL_URLS.guides + '#bateria')} style={s.backLink}>
+      <Text style={s.sourceLink}>O que verificar na bateria e na autonomia</Text><Icon name="open-outline" color={colors.tealInk} size={16} />
+    </Pressable>
   </View>;
 }
 function CompareRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {

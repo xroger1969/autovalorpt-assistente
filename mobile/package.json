@@ -1,6 +1,6 @@
 {
   "name": "autovalorpt-mobile",
-  "version": "1.1.0",
+  "version": "1.1.8",
   "private": true,
   "main": "index.ts",
   "scripts": {

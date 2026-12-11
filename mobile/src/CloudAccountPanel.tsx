@@ -1,15 +1,22 @@
 import React from 'react';
 import {Alert,StyleSheet,Text,View} from 'react-native';
 import {Button,Notice,colors} from './ui';
-import {GUARDADOS_URL,sharedQuery,sharedSearchLabel,sharedSearchUrl} from './cloud-guardados';
+import {GUARDADOS_URL,prepareSharedSearchImport,sharedQuery,sharedSearchLabel,sharedSearchUrl} from './cloud-guardados';
 import {PORTAL_ACCOUNT_ROUTES} from './portal';
 import type {CloudGuardados} from './useCloudGuardados';
-import type {SavedSearch} from './saved-searches';
+import {savedSearchIntervalError,type SavedSearch} from './saved-searches';
 import type {Vehicle} from './catalogue';
 export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle,currentSearch}:{
  cloud:CloudGuardados;favorites:string[];searches:SavedSearch[];items:Vehicle[];open:(url:string)=>void;onVehicle:(id:string)=>void;currentSearch?:SavedSearch;
 }){
  const selection=cloud.selection,q=currentSearch?sharedQuery(currentSearch):'';
+ const intervalError=currentSearch?savedSearchIntervalError(currentSearch):null;
+ const importLocal=()=>{
+  const imported=prepareSharedSearchImport(searches);
+  const skipped=imported.skipped?`\n\n${imported.skipped===1?'Uma pesquisa tem filtros incompatíveis e fica apenas neste dispositivo.':imported.skipped+' pesquisas têm filtros incompatíveis e ficam apenas neste dispositivo.'} Os favoritos e as restantes pesquisas serão importados.`:'';
+  Alert.alert('Juntar guardados à conta','A seleção local permanece neste dispositivo. Só serão importados favoritos e pesquisas, não o histórico de alertas.'+skipped,
+   [{text:'Cancelar',style:'cancel'},{text:'Importar',onPress:()=>void cloud.change({action:'import',favorites,searches:imported.queries})}]);
+ };
  return <View style={s.card}>
   <Text accessibilityRole="header" style={s.title}>Favoritos e pesquisas partilhados</Text>
   <Text style={s.text}>Liga os teus guardados ao site EletriGO. Esta ligação não dá acesso à administração nem à gestão de anúncios. Podes consultar e comparar viaturas sem conta.</Text>
@@ -26,7 +33,8 @@ export function CloudAccountPanel({cloud,favorites,searches,items,open,onVehicle
    <Text style={s.title}>{selection.account.name||'Conta ligada'}</Text>
    <Text style={s.text}>{selection.favorites.length} favoritos · {selection.searches.length} pesquisas partilhadas. A ligação é temporária (até 12 horas) e não guarda a palavra-passe.</Text>
    <Button title="Atualizar guardados e avisos" disabled={cloud.busy} onPress={()=>void cloud.refresh()}/>
-   <Button title="Importar favoritos e pesquisas locais" variant="secondary" disabled={cloud.busy} onPress={()=>Alert.alert('Juntar guardados à conta','A seleção local permanece neste dispositivo. Só serão importados favoritos e pesquisas, não o histórico de alertas.',[{text:'Cancelar',style:'cancel'},{text:'Importar',onPress:()=>void cloud.change({action:'import',favorites,searches:[...new Set(searches.map(sharedQuery).filter(Boolean))]})}])}/>
+   <Button title="Importar favoritos e pesquisas locais" variant="secondary" disabled={cloud.busy} onPress={importLocal}/>
+   {intervalError&&<Notice warning message={intervalError}/>}
    {q&&<Button title="Guardar pesquisa atual na conta" disabled={cloud.busy} variant="secondary" onPress={()=>void cloud.change({action:'save',query:q})}/>}
    <Text style={s.title}>Pesquisas e avisos da conta</Text>
    <Text style={s.text}>Os avisos de novas viaturas são atualizados ao consultar a conta, sem push ou e-mail. Os alertas locais de preços e disponibilidade continuam separados.</Text>

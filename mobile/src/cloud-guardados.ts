@@ -1,6 +1,6 @@
 import { isVehicleId, cleanVehicleIds, normalizeTimestamp,SELLER_LABELS,isSellerFilter,TECHNICAL_FILTER_LABELS,isTechnicalFilter } from './catalogue.ts';
 import { resolveSmartFilters } from './smart-search.ts';
-import {sanitizeSearch,type SavedSearch} from './saved-searches.ts';
+import {sanitizeSearch,savedSearchIntervalError,type SavedSearch} from './saved-searches.ts';
 export const GUARDADOS_URL='https://eletrigo.pt/guardados';
 const ENDPOINT='https://eletrigo.pt/api/guardados';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -39,7 +39,9 @@ export function normalizePairing(value:unknown):Pairing{
  if(!record(value)||typeof value.id!=='string'||!uuid.test(value.id)||typeof value.token!=='string'||!tokenPattern.test(value.token)||!value.token.startsWith(value.id+'.')||typeof value.code!=='string'||!/^\d{8}$/.test(value.code)||value.expiresIn!==600||value.url!=='https://eletrigo.pt/ligar-app?pedido='+value.id)throw Error('Não foi possível confirmar o pedido de ligação.');
  return {id:value.id,token:value.token,code:value.code,url:value.url,expiresIn:600};
 }
-export function sharedQuery(search:SavedSearch):string{
+// Catalogue navigation can represent an empty interval and show zero results.
+// Account writes use sharedQuery below, where those intervals are rejected.
+export function catalogueQuery(search:SavedSearch):string{
  const clean=sanitizeSearch(search);if(!clean)return '';
  const resolved=resolveSmartFilters(clean),p=new URLSearchParams();
  if(!resolved)return '';
@@ -56,6 +58,15 @@ export function sharedQuery(search:SavedSearch):string{
  }
  if(resolved.technical&&resolved.technical!=='all'&&isTechnicalFilter(resolved.technical))p.set('dadosTecnicos',resolved.technical);
  p.sort();const q=p.toString();return validQuery(q)?q:'';
+}
+export function sharedQuery(search:SavedSearch):string{
+ const clean=sanitizeSearch(search);
+ return !clean||savedSearchIntervalError(clean)?'':catalogueQuery(clean);
+}
+export function prepareSharedSearchImport(searches:readonly SavedSearch[]):{queries:string[];skipped:number}{
+ const queries=new Set<string>();let skipped=0;
+ for(const search of searches){const query=sharedQuery(search);if(query)queries.add(query);else skipped++;}
+ return {queries:[...queries],skipped};
 }
 export function sharedSearchUrl(query:string):string{
  if(!validQuery(query))throw Error('Pesquisa inválida.');

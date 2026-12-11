@@ -1,4 +1,5 @@
 import {isSellerFilter,SELLER_LABELS,isTechnicalFilter,TECHNICAL_FILTER_LABELS,type AdvancedSearchFilters,type CatalogueFuelFilter,type SortOrder,type SellerFilter} from './catalogue.ts';
+import {resolveSmartFilters} from './smart-search.ts';
 
 export const MAX_SAVED_SEARCHES = 12;
 const fuels = ['all', 'electric', 'hybrid'] as const;
@@ -53,6 +54,24 @@ export function savedSearchKey(search: SavedSearch): string {
     fold(search.fuelDetail??''),fold(search.location??''),search.minRange??null,search.minBattery??null,search.technical??'all']);
 }
 
+/** An empty intersection remains a valid catalogue filter, but cannot be saved
+ * to the shared account. Apply the same effective limits as smart search so a
+ * budget/year written in the query is checked as well as the visible fields.
+ */
+export function savedSearchIntervalError(search: SavedSearch): string | null {
+  const clean = sanitizeSearch(search, true);
+  if (!clean) return null;
+  const resolved = resolveSmartFilters(clean);
+  if (!resolved) return null;
+  if (resolved.minPrice != null && resolved.maxPrice != null && resolved.minPrice > Number(resolved.maxPrice)) {
+    return 'O preço mínimo não pode ser superior ao preço máximo. Confirma também o orçamento escrito na pesquisa.';
+  }
+  if (resolved.minYear != null && resolved.maxYear != null && resolved.minYear > resolved.maxYear) {
+    return 'O ano inicial não pode ser posterior ao ano final. Confirma também o ano escrito na pesquisa.';
+  }
+  return null;
+}
+
 export function cleanSavedSearches(value: unknown): SavedSearch[] {
   if (!Array.isArray(value)) return [];
   const result: SavedSearch[] = [];
@@ -87,11 +106,12 @@ export function savedSearchTitle(search: SavedSearch, priceLabel: (value: number
   ].filter(Boolean).join(' · ');
 }
 
-export type SaveSearchResult = 'saved' | 'duplicate' | 'limit' | 'invalid';
+export type SaveSearchResult = 'saved' | 'duplicate' | 'limit' | 'invalid' | 'invalid-range';
 export function addSavedSearch(current: readonly SavedSearch[], value: unknown): { result: SaveSearchResult; items: SavedSearch[] } {
   const items = cleanSavedSearches(current);
   const search = sanitizeSearch(value);
   if (!search) return { result: 'invalid', items };
+  if (savedSearchIntervalError(search)) return { result: 'invalid-range', items };
   const key = savedSearchKey(search);
   if (items.some(item => savedSearchKey(item) === key)) return { result: 'duplicate', items };
   if (items.length >= MAX_SAVED_SEARCHES) return { result: 'limit', items };

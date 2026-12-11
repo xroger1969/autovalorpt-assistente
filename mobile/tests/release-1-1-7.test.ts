@@ -4,8 +4,11 @@ import {readFileSync} from 'node:fs';
 test('release candidate preserves the existing distribution identity and disables financial services',()=>{
  const config=JSON.parse(readFileSync(new URL('../app.json',import.meta.url),'utf8')).expo;
  const eas=JSON.parse(readFileSync(new URL('../eas.json',import.meta.url),'utf8'));
+ const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
+ const lock=JSON.parse(readFileSync(new URL('../package-lock.json',import.meta.url),'utf8'));
  const app=readFileSync(new URL('../App.tsx',import.meta.url),'utf8');
  assert.equal(config.version,'1.1.8');
+ assert.equal(pkg.version,config.version);assert.equal(lock.version,config.version);assert.equal(lock.packages[''].version,config.version);
  assert.equal(config.ios.bundleIdentifier,'pt.autovalor.catalogo');
  assert.equal(config.android.package,'pt.autovalor.catalogo');
  assert.equal(config.extra.eas.projectId,'99e2814b-559a-42fe-899b-19b167c1c05c');
