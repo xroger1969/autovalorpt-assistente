@@ -1,12 +1,38 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { WebView, type WebViewProps } from 'react-native-webview';
+import * as WebBrowser from 'expo-web-browser';
 import { Button, colors, IconButton } from './ui';
-import { LIVE_CHAT_URL, isLiveChatNavigationAllowed } from './live-chat';
+import { LIVE_CHAT_URL, isOfficialChatLink, liveChatNavigationAction } from './live-chat';
 
 export function LiveChatSheet({ onClose, onOpenBrowser }: { onClose: () => void; onOpenBrowser: () => void }) {
   const [failed, setFailed] = useState(false);
+  const browserOpen = useRef(false);
+  const windowPromptOpen = useRef(false);
+  const openOfficialLink = async (url: string) => {
+    if (browserOpen.current || !isOfficialChatLink(url)) return;
+    browserOpen.current = true;
+    try { await WebBrowser.openBrowserAsync(url); }
+    catch { Alert.alert('Não foi possível abrir a ligação', 'Tenta novamente. A conversa continua disponível.'); }
+    finally { browserOpen.current = false; }
+  };
+
+  // WebView's new-window event has no user-gesture metadata, on either
+  // platform. Require a native action instead of trusting page scripts.
+  const requestOfficialWindow = (url: string) => {
+    if (liveChatNavigationAction({ url, newWindow: true }) !== 'confirm-external' ||
+      browserOpen.current || windowPromptOpen.current) return;
+    windowPromptOpen.current = true;
+    const dismiss = () => { windowPromptOpen.current = false; };
+    Alert.alert('Abrir ligação EletriGO?', 'Podes voltar ao chat depois de consultar a página.', [
+      { text: 'Continuar no chat', style: 'cancel', onPress: dismiss },
+      { text: 'Abrir página', onPress: () => { dismiss(); void openOfficialLink(url); } },
+    ], { cancelable: true, onDismiss: dismiss });
+  };
+  const windowProps: Pick<WebViewProps, 'onOpenWindow'> = {
+    onOpenWindow: event => requestOfficialWindow(event.nativeEvent.targetUrl),
+  };
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaProvider>
@@ -31,18 +57,24 @@ export function LiveChatSheet({ onClose, onOpenBrowser }: { onClose: () => void;
             </View>
           ) : (
             <WebView
+              {...windowProps}
               style={s.web}
               source={{ uri: LIVE_CHAT_URL }}
               javaScriptEnabled
+              javaScriptCanOpenWindowsAutomatically={false}
               domStorageEnabled
               startInLoadingState
               originWhitelist={['*']}
-              onShouldStartLoadWithRequest={request => isLiveChatNavigationAllowed(request.url)}
+              onShouldStartLoadWithRequest={request => {
+                const action = liveChatNavigationAction(request);
+                if (action === 'open-external') void openOfficialLink(request.url);
+                return action === 'allow';
+              }}
               allowFileAccess={false}
               allowFileAccessFromFileURLs={false}
               allowUniversalAccessFromFileURLs={false}
               mixedContentMode="never"
-              setSupportMultipleWindows={false}
+              setSupportMultipleWindows
               onError={() => setFailed(true)}
               onContentProcessDidTerminate={() => setFailed(true)}
               onHttpError={event => {

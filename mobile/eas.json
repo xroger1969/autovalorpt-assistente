@@ -22,7 +22,10 @@
     },
     "production": {
       "distribution": "store",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "ios": {
+        "resourceClass": "medium"
+      }
     }
   },
   "submit": {

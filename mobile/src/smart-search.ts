@@ -54,23 +54,37 @@ export function parseSmartSearch(input: string): SmartCriteria {
     hybrid = true; recognized = true; return ' ';
   });
   const fuel: CatalogueFuelFilter = electric === hybrid ? 'all' : electric ? 'electric' : 'hybrid';
+  // The published portal ignores these generic vehicle nouns even without a
+  // budget or fuel expression. Preserve ordinary model text otherwise.
+  const withoutGeneric = query.replace(/\b(?:carros?|automoveis|viaturas?)\b/g,' ').replace(/\s+/g,' ').trim();
+  if (!recognized && withoutGeneric !== query) return {query:withoutGeneric,fuel,maxPrice,maxMileage,minYear,recognized:true};
   if (!recognized) return { query: input, fuel, maxPrice, maxMileage, minYear, recognized };
   query = query.replace(/(?:^|\s)(?:carros?|viaturas?|automoveis?|de|com|e|ou|por)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
   return { query, fuel, maxPrice, maxMileage, minYear, recognized };
 }
 
-/** Compose extra criteria around the existing, tested filter and electric-first order. */
-export function filterSmartVehicles(items: readonly Vehicle[], filters: VehicleFilters = {}): Vehicle[] {
+/** Use the same intersection for native filtering, saved queries and portal navigation.
+ * Null denotes contradictory fuel constraints, never an unfiltered query.
+ */
+export function resolveSmartFilters(filters: VehicleFilters = {}): VehicleFilters | null {
   const criteria = parseSmartSearch(filters.query ?? '');
   const explicitFuel = filters.fuel ?? 'all';
-  if (criteria.fuel !== 'all' && explicitFuel !== 'all' && explicitFuel !== criteria.fuel) return [];
+  if (criteria.fuel !== 'all' && explicitFuel !== 'all' && explicitFuel !== criteria.fuel) return null;
   const fuel = explicitFuel === 'all' ? criteria.fuel : explicitFuel;
   const explicitPrice = filters.maxPrice == null || filters.maxPrice === '' ? null : Number(filters.maxPrice);
   const maxPrice = criteria.maxPrice === null ? explicitPrice
     : explicitPrice === null || !Number.isFinite(explicitPrice) ? criteria.maxPrice : Math.min(criteria.maxPrice, explicitPrice);
-  const rows = filterVehicles(items, { ...filters, query: criteria.query, fuel, maxPrice });
-  return rows.filter(item => (criteria.maxMileage === null || item.mileage !== null && item.mileage <= criteria.maxMileage)
-    && (criteria.minYear === null || item.year !== null && item.year >= criteria.minYear));
+  const maxMileage = criteria.maxMileage === null ? filters.maxMileage ?? null
+    : filters.maxMileage == null ? criteria.maxMileage : Math.min(criteria.maxMileage,filters.maxMileage);
+  const minYear = criteria.minYear === null ? filters.minYear ?? null
+    : filters.minYear == null ? criteria.minYear : Math.max(criteria.minYear,filters.minYear);
+  return {...filters,query:criteria.query,fuel,maxPrice,maxMileage,minYear};
+}
+
+/** Compose extra criteria around the existing, tested filter and electric-first order. */
+export function filterSmartVehicles(items: readonly Vehicle[], filters: VehicleFilters = {}): Vehicle[] {
+  const resolved=resolveSmartFilters(filters);
+  return resolved===null?[]:filterVehicles(items,resolved);
 }
 
 export function smartCriteriaLabel(criteria: SmartCriteria, priceLabel: (value: number) => string): string {

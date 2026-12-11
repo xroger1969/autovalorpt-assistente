@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_CHAT_URL, isLiveChatNavigationAllowed } from '../src/live-chat.ts';
+import { LIVE_CHAT_URL, isLiveChatNavigationAllowed, isOfficialChatLink, liveChatNavigationAction } from '../src/live-chat.ts';
 
 test('chat URL identifies the existing EletriGO widget', () => {
   assert.equal(LIVE_CHAT_URL, 'https://tawk.to/chat/6b114de886d7913d02fe1d27/1k8tpgl6a');
@@ -25,5 +25,52 @@ test('blocks untrusted hosts, credentials, nonstandard ports and external scheme
     'https://tawk.to@evil.example/', 'https://user@tawk.to/', 'https://tawk.to:8443/',
     'javascript:alert(1)', 'file:///etc/passwd', 'tel:+351123456789', 'not-a-url']) {
     assert.equal(isLiveChatNavigationAllowed(url), false, url);
+  }
+});
+
+test('a clicked official listing opens outside the chat without admitting it into the widget', () => {
+  for (const url of ['https://eletrigo.pt/anuncios/123', 'https://www.eletrigo.pt/conta',
+    'https://eletrigo.pt:443/anuncios?q=BMW%20X1#catalogo']) {
+    assert.equal(isOfficialChatLink(url), true, url);
+    assert.equal(isLiveChatNavigationAllowed(url), false, url);
+    assert.equal(liveChatNavigationAction({ url, navigationType: 'click', isTopFrame: true }), 'open-external', url);
+  }
+});
+
+test('new-window requests need a native action and cannot replace the conversation iframe', () => {
+  const url = 'https://eletrigo.pt/anuncios/123';
+  assert.equal(liveChatNavigationAction({ url, newWindow: true }), 'confirm-external');
+  assert.equal(liveChatNavigationAction({ url, navigationType: 'other', newWindow: true }), 'confirm-external');
+  assert.equal(liveChatNavigationAction({ url, navigationType: 'click', isTopFrame: false }), 'block');
+  assert.equal(liveChatNavigationAction({ url, navigationType: 'click' }), 'block');
+  for (const target of ['about:blank', 'https://example.org/', 'javascript:alert(1)', LIVE_CHAT_URL]) {
+    assert.equal(liveChatNavigationAction({ url: target, newWindow: true }), 'block', target);
+  }
+});
+
+test('redirects, iframe loads and missing gesture metadata cannot launch the browser', () => {
+  const url = 'https://eletrigo.pt/anunciar';
+  for (const navigationType of ['other', 'reload', 'formsubmit', 'backforward', undefined]) {
+    assert.equal(liveChatNavigationAction({ url, navigationType, isTopFrame: true }), 'block');
+  }
+  assert.equal(liveChatNavigationAction({ url, isTopFrame: false }), 'block');
+});
+
+test('external-link policy rejects misleading hosts, credentials, ports and arbitrary schemes even on a click', () => {
+  for (const url of ['http://eletrigo.pt/anuncios', 'https://eletrigo.pt.evil.example/',
+    'https://evileletrigo.pt/', 'https://eletrigo.pt@evil.example/', 'https://user@eletrigo.pt/',
+    'https://eletrigo.pt:8443/', 'https://other.eletrigo.pt/', 'https://eletrigo.pt\\@evil.example/',
+    ' https://eletrigo.pt/', 'https://eletri\ngo.pt/', 'https://example.org/',
+    'javascript:alert(1)', 'data:text/html,test', 'file:///etc/passwd',
+    'tel:+351123456789', 'mailto:test@example.org', 'whatsapp://send?phone=351123456789', 'not-a-url']) {
+    assert.equal(isOfficialChatLink(url), false, url);
+    assert.equal(liveChatNavigationAction({ url, navigationType: 'click', isTopFrame: true }), 'block', url);
+    assert.equal(liveChatNavigationAction({ url, newWindow: true }), 'block', url);
+  }
+});
+
+test('widget startup, reloads and inline conversation documents retain their existing policy', () => {
+  for (const url of [LIVE_CHAT_URL, 'https://embed.tawk.to/example', 'https://va.tawk.to/', 'about:blank', 'about:srcdoc']) {
+    assert.equal(liveChatNavigationAction({ url, navigationType: 'other', isTopFrame: false }), 'allow', url);
   }
 });

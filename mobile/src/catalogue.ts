@@ -2,6 +2,7 @@
 export const CATALOGUE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-app&version=3';
 const MANAGEMENT_ORIGIN = 'https://autovalorpt-assistente.vercel.app';
 export const ELETRIGO_ENDPOINT = 'https://eletrigo.pt/api/app-catalogo';
+export const PORTAL_CATALOGUE_ENDPOINT = 'https://eletrigo.pt/api/catalogo';
 const PORTAL_ORIGIN='https://eletrigo.pt';
 const MARKET_ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const WHATSAPP_NUMBER = '351965637736';
@@ -19,6 +20,8 @@ export interface Vehicle {
   id: string;
   title: string;
   brand: string;
+  model?: string;
+  trim?: string;
   year: number | null;
   mileage: number | null;
   price: number;
@@ -32,6 +35,7 @@ export interface Vehicle {
   location?: string;
   batteryKwh?: number|null;
   rangeKm?: number|null;
+  technicalSource?: string;
   priceNote?: string|null;
   aliases?: string[];
   image: string;
@@ -50,9 +54,31 @@ export interface Snapshot {
 export type FuelCategory = 'electric' | 'hybrid' | 'diesel' | 'petrol' | 'other';
 export type SortOrder = 'portal' | 'price-asc' | 'price-desc' | 'year-desc' | 'mileage-asc' | 'range-desc' | 'battery-desc' | 'title';
 export const SELLER_LABELS = {all:'Todos os anunciantes',own:'Stock AutoValorPT',stand:'Stands / empresas',particular:'Particulares'} as const;
+// Match the portal's searchable origin labels; plural picker labels are UI only.
+const SEARCH_SELLER_LABELS={stand:'Stand / empresa',particular:'Particular'} as const;
 export type SellerFilter=keyof typeof SELLER_LABELS;
 export function isSellerFilter(value:unknown):value is SellerFilter{return typeof value==='string'&&Object.hasOwn(SELLER_LABELS,value);}
-export interface VehicleFilters {
+export const TECHNICAL_FILTER_LABELS = {
+  all: 'Todos os anúncios', both: 'Com bateria e autonomia WLTP',
+  battery: 'Com capacidade da bateria', range: 'Com autonomia WLTP',
+} as const;
+export type TechnicalFilter = keyof typeof TECHNICAL_FILTER_LABELS;
+export function isTechnicalFilter(value: unknown): value is TechnicalFilter {
+  return typeof value === 'string' && Object.hasOwn(TECHNICAL_FILTER_LABELS, value);
+}
+export interface AdvancedSearchFilters {
+  model?: string;
+  minPrice?: number | null;
+  minYear?: number | null;
+  maxYear?: number | null;
+  maxMileage?: number | null;
+  fuelDetail?: string;
+  location?: string;
+  minRange?: number | null;
+  minBattery?: number | null;
+  technical?: TechnicalFilter;
+}
+export interface VehicleFilters extends AdvancedSearchFilters {
   query?: string;
   fuel?: CatalogueFuelFilter;
   brand?: string;
@@ -245,7 +271,11 @@ export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
   const aliases=[...new Set(row.aliases as string[])];
   if(typeof row.phone!=='string'||row.phone!==''&&!/^\+[1-9]\d{7,14}$/.test(row.phone))throw invalidInventory();
   const description=vehicleDescription(row.description);
-  return {id,seller,title:text(row.title,500),brand:text(row.brand,100),year:optionalNumber(row.year,1886,2100,true),
+  return {id,seller,title:text(row.title,500),brand:text(row.brand,100),
+   ...(row.model!==undefined?{model:text(row.model,200,true)}:{}),
+   ...(row.trim!==undefined?{trim:text(row.trim,200,true)}:{}),
+   ...(row.technicalSource!==undefined?{technicalSource:text(row.technicalSource,100,true)}:{}),
+   year:optionalNumber(row.year,1886,2100,true),
    mileage:optionalNumber(row.mileage,0,10000000,true),price,fuel,fuelGroup,...(description!==undefined?{description}:{}),
    images,image:images[0]||'',url:safePortalUrl(row.url,id),contactName:text(row.contactName,100,true),whatsapp:safeWhatsApp(row.whatsapp),phone:row.phone,
    location:text(row.location,100,true),batteryKwh:optionalNumber(row.batteryKwh,.01,1000),rangeKm:optionalNumber(row.rangeKm,1,2000,true),
@@ -253,6 +283,39 @@ export function normalizeMarketplaceInventory(payload:unknown):Snapshot{
  });
  for(const car of items)for(const id of [car.id,...car.aliases||[]]){if(allRefs.has(id))throw invalidInventory();allRefs.add(id);}
  return {schema:'eletrigo-marketplace-v1',updatedAt:normalizeTimestamp(payload.updatedAt),sourceUpdatedAt:payload.sourceUpdatedAt===null?null:normalizeTimestamp(payload.sourceUpdatedAt),revision:payload.revision,items};
+}
+
+/** Enrich the app contract only when the two public responses describe the same stock.
+ * A refresh racing a publication must not mix a new car/price with older model details.
+ * Only the additional public fields below enter the native cache.
+ */
+export function mergePortalCatalogueDetails(snapshot: Snapshot, payload: unknown): Snapshot {
+  if (snapshot.schema !== 'eletrigo-marketplace-v1' || !isRecord(payload) || payload.partial ||
+      !Array.isArray(payload.vehicles) || payload.vehicles.length !== snapshot.items.length) throw invalidInventory();
+  const rows = new Map<string, Record<string, unknown>>();
+  for (const raw of payload.vehicles) {
+    if (!isRecord(raw) || !isVehicleId(raw.id) || rows.has(raw.id)) throw invalidInventory();
+    rows.set(raw.id, raw);
+  }
+  const items = snapshot.items.map(item => {
+    const raw = rows.get(item.id);
+    if (!raw || text(raw.title,500) !== item.title || text(raw.make,100) !== item.brand ||
+        raw.price !== item.price || (raw.year ?? null) !== item.year || (raw.km ?? null) !== item.mileage ||
+        raw.fuelGroup !== item.fuelGroup || text(raw.fuelLabel,100) !== item.fuel ||
+        (raw.batteryKwh ?? null) !== (item.batteryKwh ?? null) || (raw.rangeKm ?? null) !== (item.rangeKm ?? null) ||
+        text(raw.location ?? '',100,true) !== (item.location ?? '') ||
+        text(raw.contactName ?? '',100,true) !== (item.contactName ?? '') || !Array.isArray(raw.photos)) throw invalidInventory();
+    const photos = [...new Set(raw.photos.map(value => {
+      if(typeof value!=='string'||value.length>4096||/[\s\\]/.test(value))throw invalidInventory();
+      return portalPhoto(new URL(value,PORTAL_ORIGIN).href,item.id,item.seller);
+    }))];
+    if (photos.length !== item.images.length || photos.some((photo,index) => photo !== item.images[index])) throw invalidInventory();
+    const seller = raw.source === 'marketplace' ? raw.sellerType : 'own';
+    if (seller !== item.seller) throw invalidInventory();
+    return {...item, model:text(raw.model ?? '',200,true), trim:text(raw.trim ?? '',200,true),
+      technicalSource:text(raw.technicalSource ?? '',100,true)};
+  });
+  return {...snapshot,items};
 }
 export function listingContactUrl(item:Vehicle,confirmed:boolean,technical=false):string{
  if(item.seller){
@@ -303,20 +366,38 @@ export function vehicleFuelCategory(item: Pick<Vehicle,'fuel'|'fuelGroup'>): Fue
 
 export function filterVehicles(items: readonly Vehicle[], {
   query = '', fuel = 'all', brand = 'all', seller = 'all', maxPrice = null,
+  model = '', minPrice = null, minYear = null, maxYear = null, maxMileage = null,
+  fuelDetail = '', location = '', minRange = null, minBattery = null, technical = 'all',
   sort = 'price-asc', favoritesOnly = false, favoriteIds = [],
 }: VehicleFilters = {}): Vehicle[] {
   const words = fold(query).split(' ').filter(Boolean);
   const wantedBrand = fold(brand);
   const favorites = new Set(favoriteIds);
   const limit = maxPrice === null || maxPrice === '' ? null : Number(maxPrice);
+  const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+  const nonnegative = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
   const filtered = items.filter(item => {
     const category = vehicleFuelCategory(item);
     if (category !== 'electric' && category !== 'hybrid' || fuel !== 'all' && category !== fuel) return false;
     if (wantedBrand && wantedBrand !== 'all' && fold(item.brand) !== wantedBrand) return false;
+    if (model && fold(item.model) !== fold(model)) return false;
+    if (fuelDetail && fold(item.fuel) !== fold(fuelDetail)) return false;
+    if (location && fold(item.location) !== fold(location)) return false;
     if(seller!=='all'&&(item.seller!==seller||(seller==='own'&&item.contactName!=='AutoValorPT')))return false;
-    if (limit !== null && Number.isFinite(limit) && item.price > limit) return false;
+    if (limit !== null && Number.isFinite(limit) && (!positive(item.price) || item.price > limit)) return false;
+    if (minPrice !== null && (!positive(item.price) || item.price < minPrice)) return false;
+    if (minYear !== null && (!positive(item.year) || item.year < minYear)) return false;
+    if (maxYear !== null && (!positive(item.year) || item.year > maxYear)) return false;
+    if (maxMileage !== null && (!nonnegative(item.mileage) || item.mileage > maxMileage)) return false;
+    if (minRange !== null && (!positive(item.rangeKm) || item.rangeKm < minRange)) return false;
+    if (minBattery !== null && (!positive(item.batteryKwh) || item.batteryKwh < minBattery)) return false;
+    if (!isTechnicalFilter(technical)) return false;
+    if ((technical === 'both' || technical === 'battery') && !positive(item.batteryKwh)) return false;
+    if ((technical === 'both' || technical === 'range') && !positive(item.rangeKm)) return false;
     if (favoritesOnly && !favorites.has(item.id) && !item.aliases?.some(id=>favorites.has(id))) return false;
-    const searchable = fold(`${item.title} ${item.brand} ${item.fuel} ${item.year ?? ''} ${item.id} ${item.location??''} ${item.contactName??''} ${item.seller?SELLER_LABELS[item.seller]:''}`);
+    const originLabel=item.seller==='stand'||item.seller==='particular'?SEARCH_SELLER_LABELS[item.seller]
+      :item.contactName==='AutoValorPT'?'Stock AutoValorPT':'';
+    const searchable = fold(`${item.title} ${item.brand} ${item.model??''} ${item.trim??''} ${item.fuel} ${item.year ?? ''} ${item.id} ${item.location??''} ${item.contactName??''} ${originLabel} ${category==='electric'?'elétrico electric BEV 100% elétrico':'híbrido hybrid'}`);
     return words.every(word => searchable.includes(word));
   });
   const title = (a: Vehicle, b: Vehicle): number => collator.compare(a.title, b.title) || collator.compare(a.id, b.id);
@@ -332,7 +413,7 @@ export function filterVehicles(items: readonly Vehicle[], {
   };
   const compare = comparators[sort] || comparators['price-asc'];
   return filtered.sort((a, b) => Number(vehicleFuelCategory(b) === 'electric') - Number(vehicleFuelCategory(a) === 'electric')
-    || compare(a, b) || (sort === 'portal' || sort === 'range-desc' || sort === 'battery-desc' ? 0 : title(a, b)));
+    || compare(a, b));
 }
 
 export function cleanVehicleIds(value: unknown, limit = MAX_VEHICLES): string[] {

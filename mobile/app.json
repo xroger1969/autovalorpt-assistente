@@ -52,7 +52,8 @@
         }
       ],
       "expo-image",
-      "expo-font"
+      "expo-font",
+      "expo-status-bar"
     ],
     "owner": "cvasconcelos1969s-team",
     "extra": {

@@ -1,5 +1,7 @@
-import type { SavedSearch } from './saved-searches.ts';
-import {isVehicleId,isSellerFilter} from './catalogue.ts';
+import {sanitizeSearch,type SavedSearch} from './saved-searches.ts';
+import {isVehicleId,type SortOrder} from './catalogue.ts';
+import {sharedQuery} from './cloud-guardados.ts';
+import {resolveSmartFilters} from './smart-search.ts';
 
 const ORIGIN='https://eletrigo.pt';
 export const PORTAL_URLS={
@@ -31,13 +33,13 @@ export const PORTAL_ACCOUNT_ROUTES={
 
 // Reuse the official search rather than implementing a second version of its
 // advanced rules. Pass only public search criteria; never tokens or user IDs.
+export function portalSortSupported(sort:SortOrder):boolean{return sort!=='price-desc'&&sort!=='title';}
 export function portalCatalogueUrl(search:SavedSearch):string{
-  const p=new URLSearchParams();
-  if(search.query.trim())p.set('q',search.query.trim().slice(0,200));
-  if(search.fuel==='electric'||search.fuel==='hybrid')p.set('motor',search.fuel);
-  if(search.brand!=='all'&&search.brand.trim())p.set('marca',search.brand.trim().slice(0,100));
-  if(search.seller&&search.seller!=='all'&&isSellerFilter(search.seller))p.set('vendedor',search.seller);
-  if(typeof search.maxPrice==='number'&&Number.isFinite(search.maxPrice)&&search.maxPrice>0)p.set('precoAte',String(search.maxPrice));
+  const clean=sanitizeSearch(search,true);
+  if(!clean)throw new Error('Revê os filtros antes de abrir o portal. Indica preços válidos e anos completos.');
+  if(resolveSmartFilters(clean)===null)throw new Error('A motorização escrita na pesquisa não corresponde ao filtro escolhido. Ajusta a pesquisa ou o filtro antes de abrir o portal.');
+  const serialized=sharedQuery(clean);
+  const p=new URLSearchParams(serialized);
   const order:Partial<Record<SavedSearch['sort'],string>>={'price-asc':'preco','mileage-asc':'km','year-desc':'ano','range-desc':'autonomia','battery-desc':'bateria'};
   const sort=order[search.sort];if(sort)p.set('ordem',sort);
   return PORTAL_URLS.catalogue+(p.size?'?'+p.toString():'')+'#catalogo';

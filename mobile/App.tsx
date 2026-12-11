@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, FlatList, Linking, Modal, Platform, Pressable, RefreshControl,
+  Alert, FlatList, InputAccessoryView, Keyboard, Linking, Modal, Platform, Pressable, RefreshControl,
   ScrollView, Share, Switch, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,14 +17,14 @@ import {useCloudGuardados} from './src/useCloudGuardados';
 import {CloudAccountPanel} from './src/CloudAccountPanel';
 import {sharedQuery} from './src/cloud-guardados';
 import { useSavedSearches } from './src/useSavedSearches';
-import { savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
+import { sanitizeSearch, savedSearchKey, savedSearchTitle, type SavedSearch } from './src/saved-searches';
 import { filterSmartVehicles, parseSmartSearch, smartCriteriaLabel, technicalRequestUrl } from './src/smart-search';
 import { ADVERTISE_URL, BIO_LINKS } from './src/links';
-import { PORTAL_URLS, PORTAL_ACCOUNT_ROUTES, portalCatalogueUrl, portalListingUrl, portalNoticeUrl } from './src/portal';
+import { PORTAL_URLS, PORTAL_ACCOUNT_ROUTES, portalCatalogueUrl, portalListingUrl, portalNoticeUrl, portalSortSupported } from './src/portal';
 import {
   formatMileage, formatPrice, vehicleFuelCategory, FUEL_LABELS, incomingVehicleId,
   whatsappUrl, vehicleShareMessage, vehicleShareUrl, WHATSAPP_NUMBER, listingContactUrl, sellerLabel, findVehicle, isFavorite,
-  SELLER_LABELS,type SellerFilter,type CatalogueFuelFilter, type SortOrder, type Vehicle,
+  SELLER_LABELS, TECHNICAL_FILTER_LABELS, type TechnicalFilter, type SellerFilter, type CatalogueFuelFilter, type SortOrder, type Vehicle,
 } from './src/catalogue';
 import { BrandMark, Button, Chip, colors, EmptyState, Icon, IconButton, Notice, VehicleImage, type IconName } from './src/ui';
 import { VehicleGallery } from './src/VehicleGallery';
@@ -72,6 +72,22 @@ const SORTS: { id: SortOrder; label: string }[] = [
   { id: 'year-desc', label: 'Mais recentes' }, { id: 'mileage-asc', label: 'Menos quilómetros' },
 ];
 const PRICES = [15000, 20000, 25000, 30000, 40000];
+const EXTRA_FILTER_KEYS = ['model', 'minPrice', 'minYear', 'maxYear', 'maxMileage', 'fuelDetail', 'location', 'minRange', 'minBattery', 'technical'] as const;
+type ExtraSearch = Pick<SavedSearch, typeof EXTRA_FILTER_KEYS[number]>;
+const activeExtraValue = (value: unknown) => value !== undefined && value !== null && value !== '' && value !== 'all';
+function extraSearch(search: SavedSearch): ExtraSearch {
+  return Object.fromEntries(EXTRA_FILTER_KEYS.filter(key => activeExtraValue(search[key])).map(key => [key, search[key]])) as ExtraSearch;
+}
+function extraFilterTitle(key: keyof ExtraSearch, value: NonNullable<ExtraSearch[keyof ExtraSearch]>): string {
+  if (key === 'technical') return TECHNICAL_FILTER_LABELS[value as TechnicalFilter];
+  if (key === 'minPrice') return 'Desde ' + formatPrice(Number(value));
+  if (key === 'minYear') return 'Ano desde ' + value;
+  if (key === 'maxYear') return 'Ano até ' + value;
+  if (key === 'maxMileage') return 'Até ' + Number(value).toLocaleString('pt-PT') + ' km';
+  if (key === 'minRange') return 'Autonomia desde ' + value + ' km';
+  if (key === 'minBattery') return 'Bateria desde ' + value + ' kWh';
+  return String(value);
+}
 
 async function openExternal(url: string) {
   try { await Linking.openURL(url); }
@@ -127,6 +143,7 @@ function CatalogueApp() {
   const [fuel, setFuel] = useState<CatalogueFuelFilter>('all');
   const [brand, setBrand] = useState('all');
   const [seller,setSeller]=useState<SellerFilter>('all');
+  const [extraFilters, setExtraFilters] = useState<ExtraSearch>({});
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [sort, setSort] = useState<SortOrder>('portal');
   const [filtersVisible, setFiltersVisible] = useState(false);
@@ -145,14 +162,40 @@ function CatalogueApp() {
   const favorites = useMemo(() => items.filter(item => isFavorite(item,favoriteIds)), [items, favoriteIds]);
   const comparison = [...new Map(preferences.comparisonIds.map(id => findVehicle(items,id)).filter((item): item is Vehicle => Boolean(item)).map(item=>[item.id,item])).values()];
   const brands = [...new Set(items.map(item => item.brand))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+  const models = [...new Set(items.map(item => item.model ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+  const locations = [...new Set(items.map(item => item.location ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+  const fuelDetails = [...new Set(items.map(item => item.fuel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
   const filtered = useMemo(() => filterSmartVehicles(items, {
-    query, fuel, brand, seller, maxPrice, sort, favoritesOnly: tab === 'favorites', favoriteIds,
-  }), [items, query, fuel, brand, seller, maxPrice, sort, tab, favoriteIds]);
-  const hasFilters = query.length > 0 || fuel !== 'all' || brand !== 'all' || maxPrice !== null || seller!=='all';
-  const advancedFilterCount = Number(brand !== 'all') + Number(maxPrice !== null)+Number(seller!=='all');
+    ...extraFilters, query, fuel, brand, seller, maxPrice, sort, favoritesOnly: tab === 'favorites', favoriteIds,
+  }), [items, query, fuel, brand, seller, maxPrice, sort, tab, favoriteIds, extraFilters]);
+  const activeExtraKeys = EXTRA_FILTER_KEYS.filter(key => activeExtraValue(extraFilters[key]));
+  const hasFilters = query.length > 0 || fuel !== 'all' || brand !== 'all' || maxPrice !== null || seller!=='all' || activeExtraKeys.length > 0;
+  const advancedFilterCount = Number(brand !== 'all') + Number(maxPrice !== null) + Number(seller!=='all') + activeExtraKeys.length;
   const smartCriteria = useMemo(() => parseSmartSearch(query), [query]);
   const smartLabel = smartCriteriaLabel(smartCriteria, formatPrice);
-  const currentSearch: SavedSearch = { query, fuel, brand, maxPrice, ...(seller!=='all'?{seller}:{}), sort };
+  const currentSearch: SavedSearch = { ...extraFilters, query, fuel, brand, maxPrice, ...(seller!=='all'?{seller}:{}), sort };
+  function setExtraFilter<K extends keyof ExtraSearch>(key: K, value: ExtraSearch[K]) {
+    setExtraFilters(current => ({ ...current, [key]: value }));
+  }
+  function openCurrentPortalSearch() {
+    try {
+      const url = portalCatalogueUrl(currentSearch);
+      const open = () => void openFinancePortal(url);
+      if (portalSortSupported(sort)) open();
+      else Alert.alert('Ordenação no site', 'O site apresenta esta pesquisa com os elétricos primeiro. A ordenação escolhida na app mantém-se quando regressares.', [
+        { text: 'Cancelar', style: 'cancel' }, { text: 'Abrir pesquisa', onPress: open },
+      ]);
+    } catch (error) {
+      Alert.alert('Revê os filtros', error instanceof Error ? error.message : 'Confirma os critérios da pesquisa antes de abrir o site.');
+    }
+  }
+  function showFilteredVehicles() {
+    if (!sanitizeSearch(currentSearch, true)) {
+      Alert.alert('Revê os filtros', 'Indica um preço máximo superior a zero e anos completos entre 1886 e 2100. Podes deixar os campos vazios para pesquisar sem limite.');
+      return;
+    }
+    Keyboard.dismiss(); setFiltersVisible(false);
+  }
   const alreadySaved = savedSearches.items.some(search => savedSearchKey(search) === savedSearchKey({ ...currentSearch, query: query.trim().replace(/\s+/g, ' ') }));
 
   useEffect(() => {
@@ -168,7 +211,7 @@ function CatalogueApp() {
     const currentIds = new Set(catalogue.snapshot.items.flatMap(item => [item.id,...item.aliases||[]]));
     for (const id of preferences.comparisonIds) if (!currentIds.has(id)) preferences.toggleComparison(id);
   }, [catalogue.snapshot, catalogue.isStale, preferences.isReady, preferences.comparisonIds, preferences.toggleComparison]);
-  const resetFilters = useCallback(() => { setQuery(''); setFuel('all'); setBrand('all'); setSeller('all');setMaxPrice(null); }, []);
+  const resetFilters = useCallback(() => { setQuery(''); setFuel('all'); setBrand('all'); setSeller('all'); setMaxPrice(null); setExtraFilters({}); }, []);
   const changeTab = (next: Tab) => { listRef.current?.scrollToOffset({ offset: 0, animated: false }); setTab(next); setMorePage('menu'); resetFilters(); };
   const saveCurrentSearch = () => {
     const result = savedSearches.save(currentSearch);
@@ -180,7 +223,7 @@ function CatalogueApp() {
   const applySavedSearch = (search: SavedSearch) => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
     setTab('stock'); setQuery(search.query); setFuel(search.fuel); setBrand(search.brand);
-    setMaxPrice(search.maxPrice);setSeller(search.seller??'all');setSort(search.sort); setSavedVisible(false);
+    setMaxPrice(search.maxPrice); setSeller(search.seller??'all'); setExtraFilters(extraSearch(search)); setSort(search.sort); setSavedVisible(false);
   };
   const compareVehicle = (vehicle: Vehicle) => {
     if (!preferences.isReady) return;
@@ -266,9 +309,11 @@ function CatalogueApp() {
             {preferences.storageError && <Notice warning message={preferences.storageError} />}
             {cloud.error && <Notice warning message={cloud.error} />}
             {tab === 'stock' && savedSearches.storageError && <Notice warning message={savedSearches.storageError} />}
-            {(brand !== 'all' || maxPrice !== null) && <View style={s.activeFilters}>
+            {advancedFilterCount > 0 && <View style={s.activeFilters}>
               {brand !== 'all' && <Chip title={`${brand} ×`} selected onPress={() => setBrand('all')} />}
               {maxPrice !== null && <Chip title={`Até ${formatPrice(maxPrice)} ×`} selected onPress={() => setMaxPrice(null)} />}
+              {seller !== 'all' && <Chip title={`${SELLER_LABELS[seller]} ×`} selected onPress={() => setSeller('all')} />}
+              {activeExtraKeys.map(key => <Chip key={key} title={extraFilterTitle(key, extraFilters[key]!) + ' ×'} selected onPress={() => setExtraFilter(key, undefined)} />)}
             </View>}
           </View>}
           renderItem={({ item }) => <VehicleCard vehicle={item} priceNote={priceNotes?.get(item.id)} width={cardWidth} favorite={isFavorite(item,favoriteIds)}
@@ -348,7 +393,7 @@ function CatalogueApp() {
         <Text style={s.eyebrow}>ELETRIGO</Text><Text accessibilityRole="header" style={s.pageTitle}>Tudo à mão</Text>
         <Text style={s.lead}>O teu próximo carro começa aqui.</Text>
         <Text accessibilityRole="header" style={s.sectionTitle}>Conta e anúncios</Text>
-        <ExternalLink title="A minha conta e anúncios" description="Abre a tua área oficial: particular, stand ou administração. A gestão e as atualizações do site ficam disponíveis sem uma nova build."
+        <ExternalLink title="A minha conta e anúncios" description="Entra na tua área de particular, stand ou administração para gerir a tua conta e os anúncios."
           icon="person-outline" onPress={() => void openFinancePortal(PORTAL_ACCOUNT_ROUTES.entry)} />
         <Button title="Anunciar viatura" icon="add-circle-outline" variant="secondary" onPress={()=>void openAdvertiserPortal()}/>
         <Text accessibilityRole="header" style={s.sectionTitle}>Os meus guardados</Text>
@@ -428,25 +473,51 @@ function CatalogueApp() {
       </SafeAreaView></SafeAreaProvider>
     </Modal>
 
-    <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFiltersVisible(false)}>
+    <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={showFilteredVehicles}>
       <SafeAreaProvider><SafeAreaView style={s.modalRoot} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style="dark" />
-        <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Encontra a combinação certa</Text><IconButton name="close" label="Fechar filtros" onPress={() => setFiltersVisible(false)} /></View>
-        <ScrollView contentContainerStyle={s.filterContent}>
+        <View style={s.modalHeader}><Text accessibilityRole="header" style={s.modalTitle}>Encontra a combinação certa</Text><IconButton name="close" label="Fechar filtros" onPress={showFilteredVehicles} /></View>
+        <ScrollView contentContainerStyle={s.filterContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
           <Text style={s.sectionTitle}>Marca</Text><View style={s.wrap}><Chip title="Todas" selected={brand === 'all'} onPress={() => setBrand('all')} />
             {brands.map(value => <Chip key={value} title={value} selected={brand === value} onPress={() => setBrand(value)} />)}</View>
+          <SearchChoiceField label="Modelo" options={models} value={extraFilters.model ?? ''} onChange={value => setExtraFilter('model', value)} />
+          <Text style={s.sectionTitle}>Motorização</Text><View style={s.wrap}>
+            {(['all', 'electric', 'hybrid'] as const).map(value => <Chip key={value} title={FUEL_LABELS[value]} selected={fuel === value} onPress={() => setFuel(value)} />)}
+          </View>
+          <Text style={s.filterLabel}>Combustível anunciado</Text><View style={s.wrap}>
+            <Chip title="Todos" selected={!extraFilters.fuelDetail} onPress={() => setExtraFilter('fuelDetail', '')} />
+            {fuelDetails.map(value => <Chip key={value} title={value} selected={extraFilters.fuelDetail === value} onPress={() => setExtraFilter('fuelDetail', value)} />)}
+          </View>
           <Text style={s.sectionTitle}>Tipo de anunciante</Text><View style={s.wrap}>{(Object.keys(SELLER_LABELS) as SellerFilter[]).map(value=><Chip key={value} title={SELLER_LABELS[value]} selected={seller===value} onPress={()=>setSeller(value)} />)}</View>
-          <Text style={s.sectionTitle}>Preço até</Text><View style={s.wrap}><Chip title="Sem limite" selected={maxPrice === null} onPress={() => setMaxPrice(null)} />
+          <SearchChoiceField label="Localidade" options={locations} value={extraFilters.location ?? ''} onChange={value => setExtraFilter('location', value)} />
+          <Text style={s.sectionTitle}>Preço</Text><View style={s.filterFields}>
+            <SearchNumberField label="Desde (€)" accessibilityLabel="Preço desde, em euros" value={extraFilters.minPrice} onChange={value => setExtraFilter('minPrice', value)} />
+            <SearchNumberField label="Até (€)" accessibilityLabel="Preço até, em euros" value={maxPrice} onChange={setMaxPrice} />
+          </View>
+          <View style={s.wrap}><Chip title="Sem preço máximo" selected={maxPrice === null} onPress={() => setMaxPrice(null)} />
             {PRICES.map(value => <Chip key={value} title={formatPrice(value)} selected={maxPrice === value} onPress={() => setMaxPrice(value)} />)}</View>
+          <Text style={s.sectionTitle}>Ano e quilómetros</Text><View style={s.filterFields}>
+            <SearchNumberField label="Ano desde" value={extraFilters.minYear} onChange={value => setExtraFilter('minYear', value)} max={2100} />
+            <SearchNumberField label="Ano até" value={extraFilters.maxYear} onChange={value => setExtraFilter('maxYear', value)} max={2100} />
+            <SearchNumberField label="Quilómetros até" value={extraFilters.maxMileage} onChange={value => setExtraFilter('maxMileage', value)} max={10000000} />
+          </View>
+          <Text style={s.sectionTitle}>Bateria e autonomia</Text><View style={s.filterFields}>
+            <SearchNumberField label="Bateria desde (kWh)" value={extraFilters.minBattery} onChange={value => setExtraFilter('minBattery', value)} decimal max={1000} />
+            <SearchNumberField label="Autonomia desde (km WLTP)" value={extraFilters.minRange} onChange={value => setExtraFilter('minRange', value)} max={2000} />
+          </View>
+          <Text style={s.filterLabel}>Dados técnicos disponíveis</Text><View style={s.wrap}>
+            {(Object.keys(TECHNICAL_FILTER_LABELS) as TechnicalFilter[]).map(value => <Chip key={value} title={TECHNICAL_FILTER_LABELS[value]} selected={(extraFilters.technical ?? 'all') === value} onPress={() => setExtraFilter('technical', value)} />)}
+          </View>
+          <Text style={s.infoCopy}>Bateria e autonomia são dados facultativos. Ao aplicares estes filtros, só aparecem anúncios que indiquem os valores pedidos.</Text>
           <Text style={s.sectionTitle}>Ordenar por</Text><View style={s.sortOptions}>{SORTS.map(value =>
             <Pressable key={value.id} onPress={() => setSort(value.id)} accessibilityRole="radio" accessibilityState={{ checked: sort === value.id }} style={s.sortOption}>
               <Text style={s.sortLabel}>{value.label}</Text><Icon name={sort === value.id ? 'radio-button-on' : 'radio-button-off'} color={sort === value.id ? colors.navy : colors.muted} />
             </Pressable>)}</View>
           <Button title="Limpar filtros" variant="secondary" onPress={resetFilters} />
-          <Text style={s.infoCopy}>Para aplicar todos os filtros do site (modelo, intervalo de preço e ano, quilómetros, localidade, anunciante, bateria e autonomia), abre a pesquisa oficial com os critérios atuais.</Text>
-          <Button title="Pesquisa avançada do EletriGO" icon="options-outline" variant="secondary" onPress={() => void openFinancePortal(portalCatalogueUrl(currentSearch))} />
+          <Button title="Continuar esta pesquisa no site" icon="open-outline" variant="secondary" onPress={openCurrentPortalSearch} />
         </ScrollView>
-        <View style={s.modalFooter}><Button title={`Mostrar ${filtered.length} ${filtered.length === 1 ? 'viatura' : 'viaturas'}`} onPress={() => setFiltersVisible(false)} /></View>
+        <View style={s.modalFooter}><Button title={`Mostrar ${filtered.length} ${filtered.length === 1 ? 'viatura' : 'viaturas'}`} onPress={showFilteredVehicles} /></View>
+        {Platform.OS === 'ios' && <InputAccessoryView nativeID="eletrigo-filters-keyboard"><View style={s.keyboardAccessory}><Button title="Concluir" variant="secondary" onPress={Keyboard.dismiss} /></View></InputAccessoryView>}
       </SafeAreaView></SafeAreaProvider>
     </Modal>
 
@@ -471,10 +542,13 @@ function CatalogueApp() {
                 <Spec icon="speedometer-outline" label="Quilómetros" value={formatMileage(selected.mileage)} />
                 <Spec icon="flash-outline" label="Combustível" value={selected.fuel || 'Por confirmar'} />
                 <Spec icon="car-sport-outline" label="Marca" value={selected.brand} />
+                {!!selected.model && <Spec icon="car-outline" label="Modelo" value={selected.model} />}
+                {!!selected.trim && <Spec icon="car-sport-outline" label="Versão" value={selected.trim} />}
                 <Spec icon="battery-charging-outline" label="Bateria" value={selected.batteryKwh!=null?selected.batteryKwh+' kWh':'Não indicada'} />
                 <Spec icon="speedometer-outline" label="Autonomia WLTP" value={selected.rangeKm!=null?selected.rangeKm+' km':'Não indicada'} />
                 {!!selected.location && <Spec icon="location-outline" label="Localidade" value={selected.location} />}
               </View>
+              {!!selected.technicalSource && <Text selectable style={s.detailNote}>{selected.technicalSource}</Text>}
               {selected.description ? <View style={s.descriptionBlock}>
                 <Text accessibilityRole="header" style={s.sectionTitle}>Descrição</Text>
                 <Text selectable style={s.descriptionText}>{selected.description}</Text>
@@ -500,6 +574,46 @@ function CatalogueApp() {
         {toast && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: 125 }]}><Text style={s.toastText}>{toast}</Text></View>}
       </SafeAreaView></SafeAreaProvider>
     </Modal>
+  </View>;
+}
+
+function SearchChoiceField({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (value: string) => void }) {
+  const [query, setQuery] = useState('');
+  const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const matches = options.filter(option => fold(option).includes(fold(query)));
+  const visible = [...new Set([...(value ? [value] : []), ...matches.slice(0, 12)])];
+  return <View style={s.filterTextField}>
+    <Text style={s.filterLabel}>{label}</Text>
+    {options.length > 8 && <TextInput value={query} onChangeText={setQuery} accessibilityLabel={'Procurar ' + label.toLowerCase()} placeholder={'Procurar ' + label.toLowerCase()} placeholderTextColor={colors.muted} maxLength={100} autoCorrect={false} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID="eletrigo-filters-keyboard" style={s.filterInput} />}
+    <View style={s.wrap}>
+      <Chip title="Todos" selected={!value} onPress={() => { onChange(''); setQuery(''); }} />
+      {visible.map(option => <Chip key={option} title={option} selected={value === option} onPress={() => { onChange(option); Keyboard.dismiss(); }} />)}
+    </View>
+    {matches.length > 12 && <Text style={s.detailNote}>Escreve para encontrar mais opções.</Text>}
+    {!matches.length && !!query && <Text style={s.detailNote}>Sem opções para este texto no catálogo atual.</Text>}
+  </View>;
+}
+
+function SearchNumberField({ label, accessibilityLabel = label, value, onChange, decimal = false, max = 9999999 }: {
+  label: string; accessibilityLabel?: string; value?: number | null; onChange: (value: number | null) => void; decimal?: boolean; max?: number;
+}) {
+  const [draft, setDraft] = useState(value == null ? '' : String(value).replace('.', ','));
+  const committed = useRef(value);
+  useEffect(() => {
+    if (value !== committed.current) {
+      committed.current = value;
+      setDraft(value == null ? '' : String(value).replace('.', ','));
+    }
+  }, [value]);
+  const change = (raw: string) => {
+    if (!(decimal ? /^\d*(?:[.,]\d{0,2})?$/ : /^\d*$/).test(raw) || raw === '.' || raw === ',') return;
+    const next = raw === '' ? null : Number(raw.replace(',', '.'));
+    if (next !== null && (!Number.isFinite(next) || next > max)) return;
+    setDraft(raw); committed.current = next; onChange(next);
+  };
+  return <View style={s.filterField}>
+    <Text style={s.filterLabel}>{label}</Text>
+    <TextInput value={draft} onChangeText={change} accessibilityLabel={accessibilityLabel} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} placeholder="Sem limite" placeholderTextColor={colors.muted} maxLength={10} inputAccessoryViewID="eletrigo-filters-keyboard" style={s.filterInput} />
   </View>;
 }
 
@@ -563,6 +677,12 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
 }
 
 const s = StyleSheet.create({
+  filterFields: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  filterTextField: { gap: 9 },
+  filterField: { flexGrow: 1, flexBasis: 140, minWidth: 140, gap: 7 },
+  filterLabel: { color: colors.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  filterInput: { minHeight: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.white, color: colors.ink, fontSize: 16, paddingHorizontal: 13, paddingVertical: 12 },
+  keyboardAccessory: { alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 6, backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.line },
   smartBanner: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 10, padding: 10, backgroundColor: colors.navyLight, marginTop: 9 },
   smartText: { flex: 1, color: colors.teal, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   savedActions: { flexDirection: 'row', alignItems: 'stretch', gap: 8, marginTop: 10, flexWrap: 'wrap' },

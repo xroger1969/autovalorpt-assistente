@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { ELETRIGO_ENDPOINT, isSnapshotStale, normalizeInventory, reconcileCatalogueSnapshot, type Snapshot } from './catalogue';
+import { ELETRIGO_ENDPOINT, PORTAL_CATALOGUE_ENDPOINT, isSnapshotStale, normalizeInventory, mergePortalCatalogueDetails, reconcileCatalogueSnapshot, type Snapshot } from './catalogue';
 import { readCachedCatalogue, saveCachedCatalogue } from './storage';
 
 const REFRESH_INTERVAL_MS = 60_000;
@@ -56,13 +56,19 @@ export function useCatalogue(): CatalogueState {
 
     const promise = Promise.resolve().then(async () => {
       try {
-        const response = await fetch(ELETRIGO_ENDPOINT, {
+        const options:RequestInit = {
           method: 'GET', credentials: 'omit', redirect:'error', signal: controller.signal,
           headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
-        });
-        if (!response.ok) throw new PublicCatalogueError('O catálogo está temporariamente indisponível. Tente atualizar dentro de instantes.');
+        };
+        const [response,portalResponse] = await Promise.all([
+          fetch(ELETRIGO_ENDPOINT,options),fetch(PORTAL_CATALOGUE_ENDPOINT,options),
+        ]);
+        if (!response.ok||!portalResponse.ok) throw new PublicCatalogueError('O catálogo está temporariamente indisponível. Tente atualizar dentro de instantes.');
         let next: Snapshot;
-        try { next = normalizeInventory(await response.json()); if(next.schema!=='eletrigo-marketplace-v1')throw Error('wrong catalogue'); }
+        try {
+          const [appPayload,portalPayload]=await Promise.all([response.json(),portalResponse.json()]);
+          next=mergePortalCatalogueDetails(normalizeInventory(appPayload),portalPayload);
+        }
         catch { throw new PublicCatalogueError('Não foi possível confirmar os dados do catálogo. Tente atualizar novamente.'); }
         if (!mounted.current || requestSequence !== sequence.current) return;
         const checkedAt = new Date().toISOString();
@@ -87,6 +93,8 @@ export function useCatalogue(): CatalogueState {
           : failure instanceof PublicCatalogueError ? failure.message
             : 'Não foi possível ligar ao catálogo. Verifique a ligação à internet e tente novamente.');
       } finally {
+        // A failed request must also stop its concurrent public-catalogue read.
+        controller.abort();
         clearTimeout(timeout);
         if (mounted.current && requestSequence === sequence.current) {
           pending.current = null;

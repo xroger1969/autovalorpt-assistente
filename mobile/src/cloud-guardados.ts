@@ -1,6 +1,6 @@
-import { isVehicleId, cleanVehicleIds, normalizeTimestamp,SELLER_LABELS,isSellerFilter } from './catalogue.ts';
-import { parseSmartSearch } from './smart-search.ts';
-import type { SavedSearch } from './saved-searches.ts';
+import { isVehicleId, cleanVehicleIds, normalizeTimestamp,SELLER_LABELS,isSellerFilter,TECHNICAL_FILTER_LABELS,isTechnicalFilter } from './catalogue.ts';
+import { resolveSmartFilters } from './smart-search.ts';
+import {sanitizeSearch,type SavedSearch} from './saved-searches.ts';
 export const GUARDADOS_URL='https://eletrigo.pt/guardados';
 const ENDPOINT='https://eletrigo.pt/api/guardados';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -40,16 +40,21 @@ export function normalizePairing(value:unknown):Pairing{
  return {id:value.id,token:value.token,code:value.code,url:value.url,expiresIn:600};
 }
 export function sharedQuery(search:SavedSearch):string{
- const parsed=parseSmartSearch(search.query),p=new URLSearchParams();
- if(parsed.fuel!=='all'&&search.fuel!=='all'&&parsed.fuel!==search.fuel)return '';
- const fuel=search.fuel==='all'?parsed.fuel:search.fuel;
- if(fuel!=='all')p.set('motor',fuel);
- if(search.brand!=='all')p.set('marca',search.brand);
- if(search.seller&&search.seller!=='all'&&isSellerFilter(search.seller))p.set('vendedor',search.seller);
- if(parsed.query)p.set('q',parsed.query);
- const price=Math.min(search.maxPrice??Infinity,parsed.maxPrice??Infinity);if(Number.isFinite(price))p.set('precoAte',String(price));
- if(parsed.minYear!==null)p.set('anoDesde',String(parsed.minYear));
- if(parsed.maxMileage!==null)p.set('kmAte',String(parsed.maxMileage));
+ const clean=sanitizeSearch(search);if(!clean)return '';
+ const resolved=resolveSmartFilters(clean),p=new URLSearchParams();
+ if(!resolved)return '';
+ if(resolved.fuel&&resolved.fuel!=='all')p.set('motor',resolved.fuel);
+ if(resolved.brand&&resolved.brand!=='all')p.set('marca',resolved.brand);
+ if(resolved.seller&&resolved.seller!=='all'&&isSellerFilter(resolved.seller))p.set('vendedor',resolved.seller);
+ if(resolved.query)p.set('q',resolved.query);
+ for(const [field,key] of [['model','modelo'],['fuelDetail','combustivel'],['location','local']] as const){
+  const value=resolved[field]?.trim();if(value)p.set(key,value);
+ }
+ for(const [field,key] of [['minPrice','precoDesde'],['maxPrice','precoAte'],['minYear','anoDesde'],['maxYear','anoAte'],
+  ['maxMileage','kmAte'],['minRange','autonomiaDesde'],['minBattery','bateriaDesde']] as const){
+  const value=resolved[field];if(typeof value==='number'&&Number.isFinite(value))p.set(key,String(value));
+ }
+ if(resolved.technical&&resolved.technical!=='all'&&isTechnicalFilter(resolved.technical))p.set('dadosTecnicos',resolved.technical);
  p.sort();const q=p.toString();return validQuery(q)?q:'';
 }
 export function sharedSearchUrl(query:string):string{
@@ -58,7 +63,10 @@ export function sharedSearchUrl(query:string):string{
 }
 export function sharedSearchLabel(query:string):string{
  if(!validQuery(query))return 'Pesquisa guardada';
- return [...new URLSearchParams(query)].map(([k,v])=>(({vendedor:isSellerFilter(v)?SELLER_LABELS[v]:v,q:v,marca:v,motor:v==='electric'?'Elétricos':'Híbridos',precoAte:'Até '+v+' €',kmAte:'Até '+v+' km',anoDesde:'Desde '+v} as Record<string,string>)[k]||k+': '+v)).join(' · ');
+ return [...new URLSearchParams(query)].map(([k,v])=>(({vendedor:isSellerFilter(v)?SELLER_LABELS[v]:v,q:v,marca:v,modelo:v,
+  combustivel:v,local:v,motor:v==='electric'?'Elétricos':'Híbridos',precoDesde:'Desde '+v+' €',precoAte:'Até '+v+' €',
+  kmAte:'Até '+v+' km',anoDesde:'Ano desde '+v,anoAte:'Ano até '+v,autonomiaDesde:'Autonomia desde '+v+' km',
+  bateriaDesde:'Bateria desde '+v+' kWh',dadosTecnicos:isTechnicalFilter(v)?TECHNICAL_FILTER_LABELS[v]:v} as Record<string,string>)[k]||k+': '+v)).join(' · ');
 }
 export async function cloudRequest({mode='',token,body,request=fetch}: {mode?:''|'start'|'disconnect';token?:string;body?:object;request?:typeof fetch}={}):Promise<unknown>{
  if(!['','start','disconnect'].includes(mode)||token!==undefined&&!tokenPattern.test(token))throw Error('Ligação inválida.');
