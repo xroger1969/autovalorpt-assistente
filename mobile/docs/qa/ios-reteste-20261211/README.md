@@ -2,9 +2,9 @@
 
 ## Estado
 
-**As correções públicas abaixo foram repetidas na nova build iOS. Os três perfis autenticados continuam pendentes dentro da app.** Os logins e percursos já executados no browser cloud estão no [relatório web](../perfis-web-autenticados-20261211.md).
+**As correções públicas abaixo foram repetidas na nova build iOS. Esta sessão terminou sem confirmação de login dos três perfis dentro da app.** Os logins e percursos já executados no browser cloud estão no [relatório web](../perfis-web-autenticados-20261211.md).
 
-Este documento é um ponto de situação da sessão ainda em curso, até às 12:09 (Lisboa). Não demonstra igualdade integral entre app e site.
+Este documento conserva os testes registados até às 12:09 (Lisboa) e o encerramento posterior da sessão às 12:20:19. Não demonstra igualdade integral entre app e site.
 
 ## Execução
 
@@ -12,9 +12,15 @@ Este documento é um ponto de situação da sessão ainda em curso, até às 12:
 - Código instalado: `534cb8350ad7543aea8286cb66717e49bc0e5c8e`.
 - Referência do site reconfirmada: `e7a9fd3034a8214dd9ba8061d0b788517831d2f2`.
 - [Build Expo 89ab10fc](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/builds/89ab10fc-5bb3-4657-8dfd-2b88d86c0267): concluída às 12:02:29 UTC.
-- [Sessão de simulador](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/simulator-sessions/01a264fc-1466-761f-8656-c122a2eaaf08): iPhone 17, 402 × 874 pontos; iniciada às 12:03:09 UTC.
+- [Sessão de simulador](https://expo.dev/accounts/cvasconcelos1969s-team/projects/autovalorpt-catalogo/simulator-sessions/01a264fc-1466-761f-8656-c122a2eaaf08): iPhone 17, 402 × 874 pontos; iniciada às 12:03:09 UTC e terminada às 12:20:19 UTC. Estado final: **STOPPED**; duração apresentada: **17 minutos e 10 segundos**; sem erros reportados pelo serviço da sessão.
 - Autorização: uma compilação adicional e até 30 minutos de simulador. Sessão com paragem após 5 minutos sem atividade. O saldo observado antes da sessão era 25,5 de 60 minutos incluídos já utilizados.
 - [CI da versão instalada](https://github.com/xroger1969/autovalorpt-assistente/actions/runs/48778072319): concluído com sucesso.
+
+## Encerramento da sessão
+
+A consulta ao Expo `simulator_get` e `simulator_list`, feita às 13:29 UTC, confirmou o encerramento desta sessão. A última captura de ecrã listada, criada às 12:15:21 UTC, ainda mostrava o formulário oficial de administração, com o campo de palavra-passe vazio. Esse registo não confirma uma sessão autenticada e não é incluído nas capturas públicas por conter um identificador de conta.
+
+**Nenhum login nativo de administrador, stand ou particular foi confirmado nesta execução.** Os resultados de autenticação no browser cloud mantêm-se separados dos testes dentro da app. A sessão terminada já não permite continuar a navegação no dispositivo que foi usado.
 
 ## Resultados observados
 
@@ -41,4 +47,4 @@ A sessão web externa e a sessão do navegador integrado da app são distintas. 
 
 Mantêm-se por executar os percursos privados nativos, a gestão de anúncios existentes, guardados com conteúdo, importação/carregamento de ficheiros, processamento por IA, notificações e validação no iPhone físico. As contas de stand e particular estavam vazias na referência web. Nenhum anúncio real foi alterado.
 
-As imagens são capturas da nova build e mostram apenas páginas públicas, antes de introduzir identificadores de conta. A sessão, os resultados e este relatório serão atualizados após os próximos testes.
+As imagens são capturas da nova build e mostram apenas páginas públicas, antes de introduzir identificadores de conta. Os testes posteriores serão registados com a sua própria identificação de sessão.

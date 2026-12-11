@@ -99,5 +99,17 @@
     "particular": "pending"
   },
   "observedThrough": "2026-12-11 12:09 UTC",
-  "status": "Em curso; autenticação nativa pendente."
+  "status": "Terminada; autenticação nativa não confirmada nesta sessão.",
+  "sessionStatus": "STOPPED",
+  "finishedAt": "2026-12-11T12:20:19.954Z",
+  "durationDisplay": "17m 10s",
+  "jobErrors": [],
+  "closureVerifiedAt": "2026-12-11T13:29:51Z",
+  "closureEvidence": {
+    "source": "Expo simulator_get e simulator_list",
+    "screenshotArtifactCreatedAt": "2026-12-11T12:15:21.482Z",
+    "lastObservedScreen": "Formulário oficial de administração com o campo de palavra-passe vazio.",
+    "nativeLoginConfirmed": false,
+    "screenshotPublished": false
+  }
 }
