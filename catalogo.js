@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const review = globalThis.AutoValorCatalogReview;
   const isVehicleId = id => typeof id === 'string' && /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/.test(id);
   const count = n => Number.isSafeInteger(n) && n >= 0 && n <= 5000 ? String(n) : '—';
   let busy = false; let privateAccess = false; let configuration = null; let report = null;
@@ -99,6 +100,16 @@
       : 'A aprovação para WhatsApp ou a publicação no catálogo continua por confirmar.');
     messages.push('A apresentação dos artigos no WhatsApp continua por verificar.');
     status.textContent = messages.join(' ');
+  }
+  function showMonitoring(data, r) {
+    const info = review.monitoring(data.monitoring || r.monitoring, r);
+    $('monitoringStatus').textContent = info.label + (info.text ? '. ' + info.text : '.');
+    $('monitoringTime').textContent = info.time;
+    const entries = review.details(r), list = $('reviewDetails'); list.replaceChildren();
+    for (const entry of entries) {
+      const li = document.createElement('li'); li.textContent = review.detailLine(entry); list.appendChild(li);
+    }
+    $('reviewPanel').hidden = !entries.length;
   }
   function setBusy(value) {
     busy = value;
@@ -215,6 +226,7 @@
     }
     $('differencePanel').hidden = !list.children.length;
     showPublication(r, dataConfirmed);
+    showMonitoring(data, r);
     showPhotos(r, dataConfirmed || legacyGallery);
     $('accessView').hidden = true; $('dashboard').hidden = false;
     setBusy(busy);

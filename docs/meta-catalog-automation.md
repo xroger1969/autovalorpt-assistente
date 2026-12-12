@@ -46,13 +46,13 @@ A integração não escreve na folha Google. Os publicadores usam o novo invent�
 
 ## Execução sem sessão de navegador
 
-A rotina [morning-flow](morning-flow.md), iniciada a partir das **08h00 Europe/Lisbon**, chama esta operação depois de sincronizar e validar os inventários completos Samucar e AutoValorPT. O antigo cron independente das 12h00 UTC foi removido:
+A rotina [catalog-sync](catalog-sync.md) acompanha automaticamente o site e o catálogo através do agendamento existente, com prioridade para esses dois destinos. A leitura completa das origens ocorre entre as **08h00 e as 20h00 Europe/Lisbon**; o acompanhamento das importações e avaliações por confirmar continua durante a noite. O agendamento chama:
 
 ```text
-/api/stock?integration=meta-catalog&action=run
+/api/stock?integration=catalog-sync&action=scheduled
 ```
 
-O cron usa o `CRON_SECRET` já configurado. A consulta privada está disponível em `/catalogo.html` com a sessão administrativa existente. A página não abre autenticação Meta, não pede tokens e não cria outra sessão. A automação não depende de a página estar aberta.
+O cron usa o `CRON_SECRET` já configurado. A consulta privada está disponível em `/catalogo.html` com a sessão administrativa existente. A página não abre autenticação Meta, não pede tokens e não cria outra sessão. A automação não depende de a página estar aberta e não inicia o fluxo de publicações sociais.
 
 As ações `status`, `check` e `run` exigem autenticação administrativa ou a credencial de cron. `check` guarda o diagnóstico e `run` pode pedir importação. Para acesso por navegador, estas duas ações exigem POST da mesma origem. A credencial do trabalhador de Stories não autoriza operações do catálogo.
 
@@ -98,11 +98,13 @@ As escritas usam ETag para impedir sobreposição de operações. A intenção d
 
 `meta_catalog_result` e `meta_catalog_failed` registam apenas estado, razão sanitizada e contagens. O registo privado preserva o resultado mesmo depois da retenção de logs da Vercel. Não existem notificações externas novas nem pedidos automáticos de login.
 
-`catalog_matches` confirma os identificadores, a pertença ao feed, os preços, a disponibilidade, a fotografia principal, a galeria exportada, a publicação (`visibility=published`) e a aprovação específica do WhatsApp devolvida pela Meta. A aprovação exige uma única entrada `{key: "WHATSAPP", value: "APPROVED"}` em `capability_to_review_status`. Uma entrada `REJECTED` é apresentada como rejeição; campos ausentes, vazios, ambíguos, malformados ou estados `NO_REVIEW`, `PENDING` e `OUTDATED` continuam por confirmar. A aprovação de outro canal não substitui a do WhatsApp. O antigo `review_status`, que pode ser vazio, não é usado como prova.
+`catalog_matches` confirma os identificadores, a pertença ao feed, os preços, a disponibilidade, o texto, a fotografia principal, a galeria exportada, a publicação (`visibility=published`) e a aprovação específica do WhatsApp devolvida pela Meta. A aprovação exige uma única entrada `{key: "WHATSAPP", value: "APPROVED"}` em `capability_to_review_status`. Uma entrada `REJECTED` é apresentada como rejeição; campos ausentes, vazios, ambíguos, malformados ou estados `NO_REVIEW`, `PENDING` e `OUTDATED` continuam por confirmar. `reviewDetails` conserva o diagnóstico específico, com ID, título, estado e razão sanitizados: só `PENDING` é descrito como avaliação pendente; `NO_REVIEW` significa apenas que não foi comunicada uma avaliação. A aprovação de outro canal não substitui a do WhatsApp. O antigo `review_status`, que pode ser vazio, não é usado como prova.
+
+O coordenador acompanha estes resultados automaticamente a cada 15 minutos, também de noite. As verificações intermédias e noturnas usam a snapshot guardada, sem reler anúncios ou galerias; o resultado identifica `comparisonBasis=saved_snapshot` e conserva `sourceCheckedAt`. A atualização das origens continua de hora a hora entre as 08h00 e as 20h00 de Lisboa. Nenhuma verificação de estado ou de aprovação provoca uma reimportação por si só. O diagnóstico privado distingue acompanhamento ativo de uma ação necessária, sem notificações externas ou pedidos de revisão automáticos.
 
 A comparação remota consulta `image_url`, `additional_image_urls` e `image_fetch_status`. Exige a capa e todas as fotografias adicionais esperadas, na ordem correta, e o estado `FETCHED`; reconhece redimensionamentos OLX do mesmo original. `imageRevision` e `additionalImageRevision` vinculam essas expectativas à origem, novamente conferida antes da importação. Uma diferença apenas na galeria desencadeia a correção mesmo quando IDs, preços e capa coincidem.
 
-Um campo `additional_image_urls` omitido numa consulta explícita é tratado como zero imagens. Se forem esperadas fotografias adicionais, o catálogo continua por confirmar e pode receber uma importação corretiva. A confirmação posterior exige a lista exata; o hash da importação concluída impede ciclos de reimportação do mesmo resultado incompleto. Valores malformados ou URLs inválidos exigem revisão. Título e descrição são auditados na origem, mas não fazem parte da comparação remota. **A integração não declara visibilidade WhatsApp comprovada apenas por a contagem, aprovação de canal ou importação coincidir.**
+Um campo `additional_image_urls` omitido numa consulta explícita é tratado como zero imagens. Se forem esperadas fotografias adicionais, o catálogo continua por confirmar e pode receber uma importação corretiva. A confirmação posterior exige a lista exata; o hash da importação concluída impede ciclos de reimportação do mesmo resultado incompleto. Valores malformados ou URLs inválidos exigem revisão. Título e descrição são auditados na origem e comparados com os textos devolvidos pela Meta. **A integração não declara visibilidade WhatsApp comprovada apenas por a contagem, aprovação de canal ou importação coincidir.**
 
 ## Validação
 

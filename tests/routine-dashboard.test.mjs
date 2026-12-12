@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const script = (await Promise.all(['editorial-preview.js', 'extra-editorial.js', 'stock-selection-panel.js', 'catalog-sync-panel.js', 'rotina.js'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
+const script = (await Promise.all(['editorial-preview.js', 'extra-editorial.js', 'stock-selection-panel.js', 'catalog-review.js', 'catalog-sync-panel.js', 'rotina.js'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const startedAt = `${today()}T08:00:00Z`;
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
@@ -161,14 +161,14 @@ test('catalog data verification stays distinct from WhatsApp approval and Meta v
   assert.equal(app.get('catalogBadge').textContent, 'Dados conferidos na Meta');
   assert.equal(app.get('catalogBadge').className, 'badge good');
   assert.equal(app.get('catalogApprovalBadge').hidden, false);
-  assert.equal(app.get('catalogApprovalBadge').textContent, 'Aprovação WhatsApp: 1 viatura pendente');
+  assert.equal(app.get('catalogApprovalBadge').textContent, 'WhatsApp: 1 viatura por confirmar');
   assert.equal(app.get('catalogApprovalBadge').className, 'badge pending');
   assert.match(app.get('catalogSummary').textContent, /preços, disponibilidade e fotografias conferidos/);
-  assert.match(app.get('checkStatus').textContent, /Catálogo WhatsApp · aprovação whatsapp: 1 viatura pendente/i);
+  assert.match(app.get('checkStatus').textContent, /Catálogo WhatsApp · whatsapp: 1 viatura por confirmar/i);
 
   lastResult.pendingReviewIds = ['ID12345', 'ID67890'];
   await app.get('refreshButton').handlers.click();
-  assert.equal(app.get('catalogApprovalBadge').textContent, 'Aprovação WhatsApp: 2 viaturas pendentes');
+  assert.equal(app.get('catalogApprovalBadge').textContent, 'WhatsApp: 2 viaturas por confirmar');
 
   lastResult.pendingReviewIds = [];
   lastResult.notPublishedIds = ['ID12345'];
@@ -1203,4 +1203,106 @@ test('a disabled publishing service is not labelled as available merely because 
   assert.match(app.get('storySummary').textContent, /Publicação manual indisponível/);
   assert.match(app.get('publicationOverview').textContent, /Story com publicação desativada ou por configurar/);
   assert.doesNotMatch(app.get('checkStatus').textContent, /Story/);
+});
+
+function monitoredCatalogue() {
+  const monitoring = { active: true, independentOfBrowser: true, mode: 'automatic', cadenceMinutes: 15,
+    lastCheckedAt: startedAt, nextCheckAt: `${today()}T08:15:00Z`, actionRequired: false };
+  return { ok: true, monitoring, lastResult: { ok: true, status: 'products_pending', checkedAt: startedAt,
+    sourceCount: 2, expectedCount: 2, actualCount: 2, sourceValid: true, imagesVerified: true,
+    catalogDataConfirmed: true, catalogConfirmed: false, pendingReviewIds: ['ID12345'], rejectedIds: [], notPublishedIds: [],
+    reviewDetails: [
+      { id: 'ID12345', title: 'Renault Zoe', status: 'pending', reason: 'whatsapp_pending' },
+      { id: 'ID67890', title: 'Peugeot e-2008', status: 'approved', reason: 'whatsapp_approved' },
+    ], monitoring } };
+}
+const monitorOptions = catalog => ({ catalog, cycle: finishedCycle(), whatsapp: { device: { valid: true } },
+  inventory: { ok: true, total: 2, electric: 2, hybrid: 0 } });
+
+test('real WhatsApp review is followed automatically without becoming a general failure or a success claim', async () => {
+  const catalog = monitoredCatalogue();
+  const app = await dashboard(monitorOptions(catalog));
+  assert.equal(app.get('catalogApprovalBadge').textContent, 'WhatsApp: 1 viatura em análise');
+  assert.match(app.get('catalogMonitoring').textContent, /Acompanhamento automático ativo.*página fechada/);
+  assert.match(app.get('catalogMonitoringTime').textContent, /Próxima verificação prevista/);
+  assert.match(app.get('checkStatus').textContent, /WhatsApp em acompanhamento automático; aprovação ainda por confirmar/);
+  assert.equal(app.get('checkStatus').className, 'status');
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Verificação concluída|Tudo confirmado/);
+  assert.match(app.get('catalogReviewDetails').children[0].textContent, /Renault Zoe.*Em análise/);
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+  catalog.lastResult.reviewDetails[0] = { id: 'ID12345', title: 'Renault Zoe', status: 'unverified', reason: 'missing_whatsapp_status' };
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('catalogApprovalBadge').textContent, 'WhatsApp: 1 viatura por confirmar');
+  assert.match(app.get('catalogReviewDetails').children[0].textContent, /Estado por confirmar.*não inclui o estado específico do WhatsApp/);
+  assert.doesNotMatch(app.get('catalogReviewDetails').children[0].textContent, /Em análise|aprovar manualmente/);
+});
+
+test('automatic follow-up never hides rejections, missing evidence or unavailable Meta publication', async () => {
+  for (const change of [
+    c => { c.lastResult.status = 'products_rejected'; c.lastResult.rejectedIds = ['ID12345']; c.monitoring.actionRequired = true; },
+    c => { c.lastResult.reviewDetails = []; },
+    c => { c.lastResult.notPublishedIds = ['ID12345']; },
+    c => { c.monitoring.active = false; },
+  ]) {
+    const catalog = monitoredCatalogue(); change(catalog);
+    const app = await dashboard(monitorOptions(catalog));
+    assert.equal(app.get('checkStatus').className, 'status attention');
+    assert.doesNotMatch(app.get('checkStatus').textContent, /WhatsApp em acompanhamento automático;/);
+    assert.doesNotMatch(app.get('checkStatus').textContent, /Verificação concluída/);
+  }
+});
+
+test('synchronization awaiting only monitored WhatsApp approval needs no repeated import', async () => {
+  const catalog = monitoredCatalogue();
+  const result = { ok: false, status: 'partial', jobId: 'monitor-only', updatedAt: startedAt,
+    source: { confirmed: true, beforeCount: 2, afterCount: 2 }, app: { confirmed: true, electricFirst: true }, site: { status: 'synced', confirmed: true, electricFirst: true }, catalog: catalog.lastResult };
+  const app = await dashboard({ ...monitorOptions(catalog), fetch: endpoint => endpoint.includes('integration=catalog-sync') ? response(result) : null });
+  assert.equal(app.get('syncStatus').className, 'status');
+  assert.match(app.get('syncStatus').textContent, /Dados sincronizados.*acompanhamento automático/);
+  assert.doesNotMatch(app.get('syncStatus').textContent, /tenta novamente|Sincronização concluída/);
+  assert.match(app.get('syncChanges').textContent, /servidor continua a consultar.*página fechada/);
+  assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+  result.site = { status: 'unverified' }; await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('syncStatus').className, 'status attention');
+  assert.match(app.get('syncChanges').textContent, /Site EletriGO: atualização por confirmar/);
+});
+
+test('WhatsApp monitoring cannot hide an unconfirmed site or electric-first ordering failure', async () => {
+  for (const [channel,field,value] of [['app','electricFirst',false],['app','electricFirst',undefined],['site','confirmed',false],['site','confirmed',undefined],['site','electricFirst',false],['site','electricFirst',undefined]]) {
+    const catalog = monitoredCatalogue();
+    const result = { status: 'partial', source: { confirmed: true }, app: { confirmed: true, electricFirst: true },
+      site: { status: 'synced', confirmed: true, electricFirst: true }, catalog: catalog.lastResult };
+    result[channel][field] = value;
+    const app = await dashboard({ ...monitorOptions(catalog), fetch: endpoint => endpoint.includes('integration=catalog-sync') ? response(result) : null });
+    assert.equal(app.get('syncStatus').className, 'status attention', `${channel}.${field}=${value}`);
+    assert.match(app.get('syncStatus').textContent, /destinos por confirmar/);
+    assert.doesNotMatch(app.get('syncStatus').textContent, /Dados sincronizados/);
+    if (field==='electricFirst'&&value===false) assert.match(app.get('syncChanges').textContent, /ordem das viaturas a corrigir/);
+  }
+});
+
+test('routine distinguishes the recent Meta check from the older saved source snapshot', async () => {
+  const catalog = monitoredCatalogue();
+  catalog.lastResult.comparisonBasis = 'saved_snapshot';
+  catalog.lastResult.sourceCheckedAt = `${today()}T07:30:00Z`;
+  const app = await dashboard(monitorOptions(catalog));
+  assert.match(app.get('catalogMonitoring').textContent, /Meta comparada com o último stock guardado/);
+  const formatted = value => new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  assert.ok(app.get('catalogMonitoringTime').textContent.includes('Última verificação: ' + formatted(startedAt)));
+  assert.ok(app.get('catalogMonitoringTime').textContent.includes('stock de origem: ' + formatted(catalog.lastResult.sourceCheckedAt)));
+  delete catalog.lastResult.sourceCheckedAt; await app.get('refreshButton').handlers.click();
+  assert.doesNotMatch(app.get('catalogMonitoringTime').textContent, /stock de origem/);
+  catalog.lastResult.comparisonBasis = 'live_source'; await app.get('refreshButton').handlers.click();
+  assert.doesNotMatch(app.get('catalogMonitoring').textContent, /último stock guardado/);
+});
+
+test('private review names and monitoring dates are cleared after session expiry', async () => {
+  let expired = false;
+  const app = await dashboard({ ...monitorOptions(monitoredCatalogue()), fetch: endpoint => expired && endpoint.includes('integration=meta-catalog') ? response({ error: 'private_access_required' }, 401) : null });
+  assert.equal(app.get('catalogReviewDetails').children.length, 2);
+  expired = true; await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('catalogReviewDetails').children.length, 0);
+  assert.equal(app.get('catalogReviewPanel').hidden, true);
+  assert.equal(app.get('catalogMonitoring').textContent, '');
+  assert.equal(app.get('catalogMonitoringTime').textContent, '');
 });

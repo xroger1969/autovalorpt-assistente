@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const review = globalThis.AutoValorCatalogReview;
   const endpoint = '/api/stock?integration=catalog-sync&action=';
   const terminal = new Set(['finished', 'partial', 'failed']);
   const progress = {
@@ -73,11 +74,13 @@
       return;
     }
     const verifiedResult = recorded.status !== 'finished' || confirmed(recorded);
-    let message = 'Última execução automática registada: ' + date(recorded.updatedAt || recorded.startedAt) + ' — ' + (verifiedResult ? resultLabels[recorded.status] : 'resultado por confirmar') + '.';
+    const following = review.syncFollowupOnly(recorded);
+    const result = following ? 'dados conferidos; aprovação WhatsApp em acompanhamento automático' : verifiedResult ? resultLabels[recorded.status] : 'resultado por confirmar';
+    let message = 'Última execução automática registada: ' + date(recorded.updatedAt || recorded.startedAt) + ' — ' + result + '.';
     if (automaticStale(recorded, data)) {
       message += ' Não há uma execução automática recente registada no horário de atualização.';
       element.className = 'hint attention';
-    } else if (!verifiedResult || ['failed', 'partial'].includes(recorded.status)) element.className = 'hint attention';
+    } else if (!verifiedResult || ['failed', 'partial'].includes(recorded.status) && !following) element.className = 'hint attention';
     element.textContent = message;
   }
   function renderDestinations(data) {
@@ -91,6 +94,7 @@
         (!['app', 'site'].includes(key) || value.electricFirst === true);
       let outcome = checked ? (key === 'catalog' ? 'conferido na Meta' : 'conferido') :
         data.status === 'running' && data.step === key ? 'em atualização' : 'por confirmar';
+      if (key === 'catalog' && review.syncFollowupOnly(data)) outcome = 'dados conferidos; aprovação WhatsApp em acompanhamento automático';
       if (key === 'site' && validCount(value?.noPhotoCount) && value.noPhotoCount > 0) outcome += ' · ' + value.noPhotoCount + ' viatura(s) sem fotografias';
       if (key === 'site' && validPhotoCount(value?.photoReviewPending) && value.photoReviewPending > 0) outcome += ' · ' + value.photoReviewPending + ' fotografia(s) por rever';
       if (key === 'site' && validPhotoCount(value?.photoReviewFailed) && value.photoReviewFailed > 0) outcome += ' · ' + value.photoReviewFailed + ' descarga(s) de fotografias falharam';
@@ -111,7 +115,8 @@
     for (const item of recent) {
       const count = validCount(item.sourceCount) ? item.sourceCount : item.source?.afterCount;
       const total = validCount(count) ? ' · ' + count + ' viaturas' : '';
-      const result = item.status === 'finished' && !confirmed(item) ? 'resultado por confirmar' : resultLabels[item.status];
+      const result = review.syncFollowupOnly(item) ? 'dados conferidos; aprovação WhatsApp em acompanhamento automático' :
+        item.status === 'finished' && !confirmed(item) ? 'resultado por confirmar' : resultLabels[item.status];
       append(list, 'li', date(item.updatedAt) + ' · ' + origin(item.trigger) + ' · ' + result + total + '.');
     }
     text('syncHistoryNote', recent.length ? 'Até 20 execuções guardadas, da mais recente para a mais antiga. Execuções antigas sem registo disponível não são reconstruídas.' :
@@ -142,10 +147,12 @@
     initialized = true;
     updateState(data);
     button();
-    $('syncStatus').className = 'status' + (['partial', 'failed'].includes(data.status) ? ' attention' : '');
+    const following = review.syncFollowupOnly(data);
+    $('syncStatus').className = 'status' + (['partial', 'failed'].includes(data.status) && !following ? ' attention' : '');
     let message = '';
     if (running) message = progress[data.step] || 'Pedido aceite. A iniciar a sincronização…';
     else if (data.status === 'finished') message = 'Última sincronização concluída: app, site e catálogo Meta conferidos.';
+    else if (following) message = 'Dados sincronizados. A aprovação WhatsApp continua em acompanhamento automático.';
     else if (data.status === 'partial') message = data.source?.confirmed === true
       ? 'O stock foi atualizado, mas há destinos por confirmar. Consulta os resultados abaixo.'
       : 'A sincronização ficou por confirmar. Consulta os resultados abaixo e tenta novamente.';
@@ -167,11 +174,14 @@
       if (names.length) changes.push(label + ': ' + names.slice(0, 8).join('; ') + (names.length > 8 ? '; e mais ' + (names.length - 8) : '') + '.');
     }
     if (data.status === 'partial') {
+      if (data.app?.electricFirst === false) changes.push('App EletriGO: ordem das viaturas a corrigir.');
+      if (data.site?.electricFirst === false) changes.push('Site EletriGO: ordem das viaturas a corrigir.');
       if (data.site?.reason === 'photos_pending' && validCount(data.site.noPhotoCount)) changes.push('Site EletriGO: ' + data.site.noPhotoCount + ' viatura(s) sem fotografias. A revisão/importação de fotografias está pendente; repetir a sincronização de stock não resolve.');
       else if (data.site?.reason !== 'photos_review_pending' && data.site?.confirmed !== true) changes.push('Site EletriGO: atualização por confirmar.');
       if (validPhotoCount(data.site?.photoReviewPending) && data.site.photoReviewPending > 0) changes.push(data.site.photoReviewPending + ' fotografia(s) novas por preparar/rever no EletriGO. Abre Administração → Qualidade do catálogo → Fotografias de stock por rever.');
       if (validPhotoCount(data.site?.photoReviewFailed) && data.site.photoReviewFailed > 0) changes.push(data.site.photoReviewFailed + ' descarga(s) de fotografias falharam neste ciclo.');
-      if (data.catalog?.catalogConfirmed !== true) changes.push('Catálogo Meta / WhatsApp: atualização por confirmar.');
+      if (following) changes.push('Catálogo Meta: dados conferidos. O servidor continua a consultar a aprovação WhatsApp, mesmo com esta página fechada.');
+      else if (data.catalog?.catalogConfirmed !== true) changes.push('Catálogo Meta / WhatsApp: atualização por confirmar.');
     }
     $('syncChanges').textContent = changes.join(' ');
     renderAutomatic(data); renderDestinations(data); renderHistory(data);

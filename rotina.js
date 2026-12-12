@@ -2,6 +2,7 @@
   'use strict';
   const { imageUrl, renderPreviewLinks, appendHistoryCaptions } = globalThis.AutoValorEditorialPreview;
   const $ = id => document.getElementById(id);
+  const review = globalThis.AutoValorCatalogReview;
   const STEPS = [['source', 'Standvirtual Samucar e AutoValorPT + site Samucar'], ['catalog', 'Catálogo Meta / WhatsApp'], ['retirements', 'Histórico Instagram'], ['photo', 'Fotografia Instagram'], ['story', 'Vídeo e Story Instagram'], ['verify', 'Verificação final']];
   const LABELS = { source_matches: 'Stock conferido', source_waiting: 'A aguardar o ficheiro', catalog_matches: 'Catálogo conferido', matched: 'Catálogo conferido', synced: 'Catálogo conferido', published: 'Publicação confirmada', mapped: 'Publicação confirmada', no_new_stock: 'Sem novas viaturas', retired: 'Retirada confirmada', canceled: 'Cancelado', checked: 'Verificação terminada', disabled: 'Desativado', authorization_required: 'Autorização pendente', sync_disabled: 'Correção desativada', import_requested: 'Importação pedida', import_pending: 'Importação em curso', upload_requested: 'Importação pedida', upload_pending: 'Importação em curso', preparing: 'Em processamento', busy: 'Em curso', mapping_pending: 'Confirmação em curso', baseline_initialized: 'Registo inicial criado', review_required: 'Precisa de atenção', source_invalid: 'Origem por confirmar', source_blocked: 'Origem por confirmar', mismatch: 'Diferença encontrada', catalog_mismatch: 'Diferença encontrada', check_failed: 'Verificação por concluir', check_deferred: 'Verificação adiada', deferred: 'Adiado', unknown: 'Resultado por confirmar', publish_unknown: 'Publicação por confirmar', import_unknown: 'Importação por confirmar', ready: 'Vídeo pronto', preview_ready: 'Vídeo pronto', expired: 'Story expirado', products_pending: 'Aprovação pendente', products_rejected: 'Artigos rejeitados', unverified: 'Por confirmar' };
   Object.assign(LABELS, { preserved: 'Publicações preservadas', daily_limit_reached: 'Limite diário atingido', other_cycle_in_progress: 'Outra atualização em curso', no_retirements: 'Sem retiradas pendentes', partial: 'Concluído parcialmente', failed: 'Operação não concluída', upload_unknown: 'Importação por confirmar' });
@@ -41,14 +42,7 @@
   }
   function kind(result) { return ISSUES.has(result?.status) ? 'error' : result?.remaining > 0 ? 'pending' : (GOOD.has(result?.status) || result?.status === 'checked' && result?.catalogConfirmed === true) && result?.ok !== false ? 'good' : 'pending'; }
   function catalogApprovalLabel(result) {
-    if (result.status === 'products_rejected') return 'Artigos rejeitados pela Meta';
-    const reviewCount = Array.isArray(result.pendingReviewIds) ? result.pendingReviewIds.length : 0;
-    const review = reviewCount > 0;
-    const visibility = result.notPublishedIds?.length > 0;
-    if (review && visibility) return 'Aprovação e visibilidade por confirmar';
-    if (review) return `Aprovação WhatsApp: ${reviewCount} ${reviewCount === 1 ? 'viatura pendente' : 'viaturas pendentes'}`;
-    if (visibility) return 'Visibilidade na Meta por confirmar';
-    return 'Publicação no catálogo por confirmar';
+    return review.approvalLabel(result);
   }
   function finalIssues(data) {
     if (!data?.verification) return data?.status === 'finished' ? ['verificação final sem registo'] : [];
@@ -105,6 +99,7 @@
       for (const id of ['sourceCount', 'feedCount', 'metaCount']) text(id, '—');
       badge('cycleBadge', 'Por consultar'); badge('catalogBadge', 'Por consultar'); badge('whatsappBadge', 'Por consultar'); $('stepsList').replaceChildren();
       $('catalogApprovalBadge').hidden = true; text('catalogApprovalBadge', '');
+      text('catalogMonitoring', ''); text('catalogMonitoringTime', ''); $('catalogReviewDetails').replaceChildren(); $('catalogReviewPanel').hidden = true;
     }
   }
   function setBusy(value) { busy = value; for (const id of ['refreshButton', 'todayButton', 'cycleDay']) $(id).disabled = value; }
@@ -208,7 +203,7 @@
     if (current?.unavailable) alerts.unshift('Catálogo das três origens por consultar');
     const sync = globalThis.AutoValorCatalogSync.getState?.();
     if (sync?.status === 'failed') alerts.push('Última sincronização não concluída');
-    else if (sync?.status === 'partial') alerts.push('Última sincronização com resultados por confirmar');
+    else if (sync?.status === 'partial' && !review.syncFollowupOnly(sync)) alerts.push('Última sincronização com resultados por confirmar');
     text('syncCurrentNotice', sync?.status === 'finished' && alerts.length && channelCheck.checkedAt > Date.parse(sync.updatedAt)
       ? 'Uma verificação posterior à última sincronização encontrou pontos por confirmar. Consulta o resumo atual abaixo.' : '');
     const publicationAlerts = [...(channelCheck.publicationAlerts || [])];
@@ -226,7 +221,9 @@
     } else alerts.unshift('Stock das três origens por consultar');
     text('checkDetails', current?.detail || '');
     if (alerts.length) line.push(...new Set(alerts));
-    else line.push(sync?.status === 'running' ? 'Sincronização em curso' : 'Verificação concluída');
+    else if (sync?.status === 'running') line.push('Sincronização em curso');
+    else if (!channelCheck.catalogFollowup) line.push('Verificação concluída');
+    if (channelCheck.catalogFollowup) line.push('WhatsApp em acompanhamento automático; aprovação ainda por confirmar');
     if (current?.time) line.push(current.time);
     const element = $('checkStatus');
     element.className = 'status' + (alerts.length ? ' attention' : '');
@@ -267,6 +264,7 @@
     const diagnostic = catalog?.lastResult;
     const stamp = Date.parse(diagnostic?.checkedAt || diagnostic?.at);
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
+    const catalogFollowup = !catalog?.active && catalog?.ok !== false && review.automaticFollowup(diagnostic, catalog?.monitoring || diagnostic?.monitoring);
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
     if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
@@ -274,9 +272,9 @@
     if (!catalog || catalog.ok === false) alerts.push('Catálogo WhatsApp por consultar');
     else if (!catalog.active && diagnostic?.status === 'images_failed') alerts.push('Catálogo WhatsApp · falha no carregamento das fotografias');
     else if (!catalog.active && diagnostic?.status === 'images_pending') alerts.push('Catálogo WhatsApp · fotografias por confirmar');
-    else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true)
+    else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true && !catalogFollowup)
       alerts.push('Catálogo WhatsApp · ' + catalogApprovalLabel(diagnostic).toLowerCase());
-    else if (catalog.active || diagnostic?.catalogConfirmed !== true || diagnostic?.ok === false) alerts.push('Catálogo WhatsApp por confirmar');
+    else if (catalog.active || !catalogFollowup && diagnostic?.catalogConfirmed !== true || diagnostic?.ok === false) alerts.push('Catálogo WhatsApp por confirmar');
     if (inventory && currentDiagnostic && !catalog.active && Number.isSafeInteger(diagnostic.actualCount) &&
         diagnostic.actualCount !== inventory.total) alerts.push('Contagem do catálogo WhatsApp por atualizar');
     const wa = whatsapp?.active;
@@ -294,7 +292,7 @@
       alerts.some(item => item.startsWith('App iPhone')) ? Date.parse(destinations?.appCheckedAt) : NaN,
     ].filter(Number.isFinite);
     channelCheck = { inventory, checkedAt: alertTimes.length ? Math.max(...alertTimes) : null,
-      alerts: alerts.filter(Boolean), publicationAlerts: publicationAlerts.filter(Boolean) };
+      alerts: alerts.filter(Boolean), publicationAlerts: publicationAlerts.filter(Boolean), catalogFollowup };
     showCheckOverview();
   }
   async function verifyPanel(checkStock) {
@@ -420,6 +418,12 @@
     text('catalogSummary', summary);
     text('catalogTime', r.checkedAt || r.at ? `Diagnóstico: ${date(r.checkedAt || r.at)}.` : 'Ainda sem diagnóstico datado.');
     text('catalogAccess', error ? 'Acesso e configuração por confirmar.' : `Correção automática: ${data?.configuration?.enabled === true ? 'ativa' : 'desativada ou ainda não configurada'}. Acesso de servidor: ${r.authorization?.ready === true ? 'validado no diagnóstico' : 'por confirmar'}.`);
+    const monitor = review.monitoring(error ? null : data?.monitoring || r.monitoring, error ? {} : r);
+    text('catalogMonitoring', monitor.label + (monitor.text ? '. ' + monitor.text : '.'));
+    text('catalogMonitoringTime', monitor.time);
+    const entries = error ? [] : review.details(r), list = $('catalogReviewDetails'); list.replaceChildren();
+    for (const entry of entries) list.appendChild(node('li', review.detailLine(entry)));
+    $('catalogReviewPanel').hidden = !entries.length;
   }
   function showPublication(id, title, data, error) {
     if (error) { text(id, `${title}: ${errorText(error)}`); return; }

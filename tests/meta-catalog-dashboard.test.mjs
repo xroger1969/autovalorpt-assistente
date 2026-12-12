@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const script = await readFile(new URL('../catalogo.js', import.meta.url), 'utf8');
+const script = (await Promise.all(['catalog-review.js', 'catalogo.js'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 
 async function dashboard(report, options = {}) {
   const elements = new Map(); const calls = [];
@@ -363,4 +363,45 @@ test('new authorization failure remains explicit while an import is unresolved',
   assert.equal(text.element('stateBadge').className, 'badge pending');
   assert.match(text('stateText'), /importação por confirmar/);
   assert.equal(text.element('publicationStatus').hidden, true);
+});
+
+test('catalogue shows real monitoring times and individual review states without treating missing status as a queue', async () => {
+  const report = { ...verifiedDataReport, expectedCount: 3, actualCount: 3,
+    pendingReviewIds: ['ID12345', 'ID67890'], notPublishedIds: [], rejectedIds: [],
+    checkedAt: '2026-12-12T10:00:00Z', reviewDetails: [
+      { id: 'ID12345', title: 'Renault Zoe', status: 'pending', reason: 'whatsapp_pending' },
+      { id: 'ID67890', title: 'Peugeot e-2008', status: 'no_review', reason: 'whatsapp_no_review' },
+      { id: 'IDabcde', title: 'BMW X1', status: 'approved', reason: 'whatsapp_approved' },
+    ],
+    monitoring: { active: true, independentOfBrowser: true, lastCheckedAt: '2026-12-12T10:00:00Z', nextCheckAt: '2026-12-12T10:15:00Z' } };
+  const text = await dashboard(report);
+  assert.match(text('monitoringStatus'), /Acompanhamento automático ativo.*página fechada/);
+  assert.match(text('monitoringTime'), /Última verificação:.*10:00.*Próxima verificação prevista:.*10:15/);
+  const rows = text.element('reviewDetails').children.map(item => item.textContent);
+  assert.match(rows[0], /Renault Zoe.*Em análise na Meta/);
+  assert.match(rows[1], /Peugeot e-2008.*Sem avaliação comunicada pela Meta/);
+  assert.doesNotMatch(rows[1], /fila|Em análise|aprovar manualmente/);
+  assert.match(rows[2], /BMW X1.*Aprovado para WhatsApp/);
+  assert.match(text('publicationStatus'), /por confirmar/);
+});
+
+test('missing monitoring evidence cannot claim automatic follow-up or manufacture a next check', async () => {
+  const text = await dashboard({ ...verifiedDataReport, reviewDetails: [],
+    monitoring: { active: true, independentOfBrowser: false, nextCheckAt: '2026-12-12T10:15:00Z' } });
+  assert.equal(text('monitoringStatus'), 'Acompanhamento automático por confirmar.');
+  assert.doesNotMatch(text('monitoringTime'), /Próxima verificação/);
+  assert.equal(text.element('reviewPanel').hidden, true);
+  assert.match(text('publicationStatus'), /por confirmar/);
+});
+
+test('catalogue reports saved-stock comparison and preserves the actual source-check time', async () => {
+  const report = { ...verifiedDataReport, checkedAt: '2026-12-12T10:00:00Z', comparisonBasis: 'saved_snapshot', sourceCheckedAt: '2026-12-12T08:03:00Z',
+    monitoring: { active: true, independentOfBrowser: true, lastCheckedAt: '2026-12-12T10:00:00Z', nextCheckAt: '2026-12-12T10:15:00Z' } };
+  const text = await dashboard(report);
+  assert.match(text('monitoringStatus'), /Meta comparada com o último stock guardado/);
+  assert.match(text('monitoringTime'), /Última verificação:.*10:00.*stock de origem:.*08:03/);
+  const missing = await dashboard({ ...report, sourceCheckedAt: null });
+  assert.doesNotMatch(missing('monitoringTime'), /stock de origem/);
+  const live = await dashboard({ ...report, comparisonBasis: 'live_source' });
+  assert.doesNotMatch(live('monitoringStatus'), /último stock guardado/);
 });

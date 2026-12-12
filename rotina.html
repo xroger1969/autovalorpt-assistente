@@ -151,8 +151,9 @@
   <script src="/extra-editorial.js?v=20261206-manual" defer></script>
   <script src="/whatsapp-editorial.js?v=20261126-4" defer></script>
   <script src="/stock-selection-panel.js?v=20261212-sync-audit" defer></script>
-  <script src="/catalog-sync-panel.js?v=20261212-sync-audit" defer></script>
-  <script src="/rotina.js?v=20261212-sync-audit" defer></script>
+  <script src="/catalog-review.js?v=20261212-acompanhamento" defer></script>
+  <script src="/catalog-sync-panel.js?v=20261212-acompanhamento" defer></script>
+  <script src="/rotina.js?v=20261212-acompanhamento" defer></script>
 </head>
 <body>
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
@@ -256,6 +257,8 @@
           <div class="details-body">
             <div class="stats"><div class="stat"><span>Stock das três origens</span><strong id="sourceCount">—</strong></div><div class="stat"><span>Para a Meta</span><strong id="feedCount">—</strong></div><div class="stat"><span>Na Meta</span><strong id="metaCount">—</strong></div></div>
             <p id="catalogSummary" class="status"></p><p id="catalogTime" class="time"></p><p id="catalogAccess" class="status"></p>
+            <p id="catalogMonitoring" class="status"></p><p id="catalogMonitoringTime" class="time"></p>
+            <details id="catalogReviewPanel" hidden><summary>Estado WhatsApp por viatura</summary><ul id="catalogReviewDetails"></ul></details>
             <p class="hint">O ficheiro de sincronização coloca os 100% elétricos antes dos híbridos. A ordem apresentada dentro do WhatsApp pode ser diferente e ainda não está confirmada.</p>
             <div class="links"><a class="link" href="/catalogo.html">Gerir só o catálogo</a></div>
           </div>

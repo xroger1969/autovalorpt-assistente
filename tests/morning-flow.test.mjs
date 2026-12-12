@@ -229,7 +229,7 @@ test('stock-only scheduler preserves unrelated lead retry and never starts the s
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.equal(config.crons.some(c => c.path.includes('morning-flow')), false);
   assert.deepEqual(config.crons.filter(c => c.path.includes('catalog-sync')), [
-    { path: '/api/stock?integration=catalog-sync&action=scheduled', schedule: '*/15 7-20 * * *' },
+    { path: '/api/stock?integration=catalog-sync&action=scheduled', schedule: '*/15 * * * *' },
   ]);
   assert.equal(config.crons.some(c => /instagram-sync|meta-catalog/.test(c.path)), false);
   assert.ok(config.crons.some(c => c.path === '/api/notify-lead?action=retry-pending' && c.schedule === '0 8 * * *'));

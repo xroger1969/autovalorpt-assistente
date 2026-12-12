@@ -610,6 +610,84 @@ test('other channels neither confer nor veto an explicit WhatsApp approval', asy
   assert.equal((await f.service.check()).catalogConfirmed, true);
 });
 
+test('per-vehicle WhatsApp review details survive status reads without changing strict legacy arrays', async () => {
+  const cases = [
+    ['APPROVED', 'approved', 'whatsapp_approved'],
+    ['REJECTED', 'rejected', 'whatsapp_rejected'],
+    ['PENDING', 'pending', 'whatsapp_pending'],
+    ['NO_REVIEW', 'no_review', 'whatsapp_no_review'],
+    ['OUTDATED', 'outdated', 'whatsapp_outdated'],
+    [undefined, 'unverified', 'missing_status_field'],
+    ['PRIVATE_PROVIDER_VALUE', 'unverified', 'unrecognized_whatsapp_status'],
+  ];
+  for (const [value, status, reason] of cases) {
+    const audit = textAudit();
+    const products = galleryProducts(audit).map(item => ({ ...item, ...audit.expectedText[item.retailer_id] }));
+    products[0].capability_to_review_status = value === undefined ? undefined : [{ key: 'WHATSAPP', value }];
+    const f = fixture({ auditSource: async () => structuredClone(audit), remote: { products } });
+    const report = await f.service.check();
+    assert.equal(report.reviewDetails.length, audit.items.length);
+    assert.deepEqual(report.reviewDetails[0], { id: items[0].id, title: audit.items[0].title, status, reason });
+    assert.equal(report.reviewDetails[1].status, 'approved');
+    assert.deepEqual(report.pendingReviewIds, ['approved', 'rejected'].includes(status) ? [] : [items[0].id]);
+    assert.deepEqual(report.rejectedIds, status === 'rejected' ? [items[0].id] : []);
+    assert.equal(report.catalogConfirmed, status === 'approved');
+    assert.deepEqual((await f.service.status()).lastResult.reviewDetails, report.reviewDetails);
+    assert.doesNotMatch(JSON.stringify(report), /PRIVATE_PROVIDER_VALUE/);
+    assert.equal(f.posts().length, 0);
+  }
+});
+
+test('a later explicit approval clears an earlier pending state through checking alone', async () => {
+  const f = fixture();
+  f.remote.products[0].capability_to_review_status = [{ key: 'WHATSAPP', value: 'PENDING' }];
+  assert.equal((await f.service.check()).reviewDetails[0].status, 'pending');
+  f.remote.products[0].capability_to_review_status = [{ key: 'WHATSAPP', value: 'APPROVED' }];
+  const approved = await f.service.check();
+  assert.equal(approved.reviewDetails[0].status, 'approved');
+  assert.deepEqual(approved.pendingReviewIds, []);
+  assert.equal(approved.catalogConfirmed, true);
+  assert.equal(f.posts().length, 0);
+});
+
+test('a missing Meta product has an explicit diagnosis without becoming a channel-review pending item', async () => {
+  const f = fixture();
+  f.remote.products.shift();
+  const report = await f.service.check();
+  assert.equal(report.reviewDetails[0].reason, 'product_missing');
+  assert.deepEqual(report.missingIds, [items[0].id]);
+  assert.deepEqual(report.pendingReviewIds, []);
+  assert.equal(report.catalogConfirmed, false);
+  assert.equal(f.posts().length, 0);
+});
+
+test('cached monitoring preserves the original source check time separately from the fresh Meta check', async () => {
+  const sourceTime = new Date(TIME - 45 * 60_000).toISOString();
+  const audit = textAudit();
+  const products = galleryProducts(audit).map(item => ({ ...item, ...audit.expectedText[item.retailer_id] }));
+  const f = fixture({ auditSource: async () => ({ ...structuredClone(audit),
+    comparisonBasis: 'saved_snapshot', checkedAt: sourceTime }), remote: { products } });
+  const report = await f.service.check();
+  assert.equal(report.comparisonBasis, 'saved_snapshot');
+  assert.equal(report.sourceCheckedAt, sourceTime);
+  assert.equal(report.checkedAt, new Date(TIME).toISOString());
+  const persisted = (await f.service.status()).lastResult;
+  assert.equal(persisted.comparisonBasis, 'saved_snapshot');
+  assert.equal(persisted.sourceCheckedAt, sourceTime);
+  assert.equal(f.posts().length, 0);
+});
+
+test('live source checks identify their basis and malformed audit dates are never exposed', async () => {
+  for (const checkedAt of [new Date(TIME).toISOString(), 'PRIVATE_INVALID_DATE']) {
+    const f = fixture({ auditSource: async () => ({ valid: true, sourceCount: items.length,
+      expectedCount: items.length, items: structuredClone(items), checkedAt }) });
+    const report = await f.service.check();
+    assert.equal(report.comparisonBasis, 'live_source');
+    assert.equal(report.sourceCheckedAt, checkedAt === 'PRIVATE_INVALID_DATE' ? null : checkedAt);
+    assert.doesNotMatch(JSON.stringify(report), /PRIVATE_INVALID_DATE/);
+  }
+});
+
 test('data confirmation is independent of WhatsApp approval and publication with complete galleries', async () => {
   const audit = galleryAudit();
   for (const [patch, status] of [

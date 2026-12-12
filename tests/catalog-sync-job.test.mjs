@@ -480,7 +480,7 @@ test('scheduled endpoint requires the server credential and does not weaken sess
   assert.equal(JSON.stringify(result.body).includes(secret), false);
 });
 
-test('automatic stock work follows 08:00–20:00 Lisbon in both seasons', async () => {
+test('automatic stock work follows 08:00–20:00 Lisbon and other ticks only monitor saved stock in both seasons', async () => {
   const secret = 'synthetic-only-catalog-cron-secret-0000';
   for (const [iso, expected] of [
     ['2026-12-11T07:00:00Z', false], ['2026-12-11T08:00:00Z', true],
@@ -488,13 +488,13 @@ test('automatic stock work follows 08:00–20:00 Lisbon in both seasons', async 
     ['2026-07-11T07:00:00Z', true], ['2026-07-11T19:00:00Z', true],
     ['2026-07-11T19:15:00Z', false],
   ]) {
-    let runs = 0;
+    const modes = [];
     const handler = createCatalogSyncHandler({ env: { VERCEL_ENV: 'production', CRON_SECRET: secret }, now: () => Date.parse(iso),
-      report() {}, job: { start: async () => { runs++; return { accepted: false, result: { ok: true, status: 'idle' } }; } } });
+      report() {}, job: { start: async mode => { modes.push(mode); return { accepted: false, result: { ok: true, status: 'idle' } }; } } });
     const res = response();
     await handler({ method: 'GET', query: { action: 'scheduled' }, headers: { authorization: `Bearer ${secret}` } }, res);
-    assert.equal(res.code, 200); assert.equal(runs, expected ? 1 : 0, iso);
-    if (!expected) assert.equal(res.body.status, 'outside_window');
+    assert.equal(res.code, 200);
+    assert.deepEqual(modes, [{ scheduled: true, ...(!expected ? { monitorOnly: true } : {}) }], iso);
   }
 });
 
@@ -622,4 +622,81 @@ test('history summaries are bounded and discard provider payloads, untrusted fie
   assert.equal(state.lastScheduled.site.photoReviewPending, undefined);
   assert.equal(state.lastScheduled.catalog.expectedCount, undefined);
   assert.equal(state.lastSuccess.status, 'finished');
+});
+
+test('night monitoring follows a pending review from saved stock without a source/site read or an import', async () => {
+  const f = fixture();
+  f.services.runCatalog = async () => ({ status: 'import_requested', catalogConfirmed: false });
+  const before = await f.run();
+  f.advance(12 * 60 * 60_000); f.calls.length = 0;
+  f.services.monitorCatalog = async () => { f.calls.push('monitor'); return {
+    status: 'catalog_matches', catalogConfirmed: true, catalogDataConfirmed: true,
+    imagesVerified: true, checkedAt: new Date(baseline + 12 * 60 * 60_000).toISOString(),
+    comparisonBasis: 'saved_snapshot', sourceCheckedAt: before.source.checkedAt,
+    reviewDetails: [{ id: rows[0].id, title: 'Renault Zoe', status: 'approved', reason: 'whatsapp_approved' }],
+  }; };
+  const runs = await Promise.all([f.job.start({ scheduled: true, monitorOnly: true }), f.job.start({ scheduled: true, monitorOnly: true })]);
+  assert.equal(runs.filter(run => run.accepted).length, 1);
+  const run = runs.find(run => run.accepted);
+  await Promise.all([f.job.execute(run.jobId), f.job.execute(run.jobId)]);
+  const after = await f.job.status();
+  assert.equal(after.status, 'finished');
+  assert.equal(after.source.checkedAt, before.source.checkedAt);
+  assert.equal(after.catalog.comparisonBasis, 'saved_snapshot');
+  assert.equal(after.catalog.sourceCheckedAt, before.source.checkedAt);
+  assert.equal(after.catalog.reviewDetails[0].status, 'approved');
+  assert.deepEqual(f.calls, ['app', 'monitor', 'app']);
+  f.advance(15 * 60_000);
+  assert.equal((await f.job.start({ scheduled: true, monitorOnly: true })).accepted, false);
+});
+
+test('night monitoring never falls back to expensive checks or starts source work without a valid prior snapshot', async () => {
+  const f = fixture();
+  assert.equal((await f.job.start({ scheduled: true, monitorOnly: true })).accepted, false);
+  assert.deepEqual(f.calls, []);
+  f.services.runCatalog = async () => ({ status: 'import_requested', catalogConfirmed: false });
+  await f.run(); f.advance(12 * 60 * 60_000); f.calls.length = 0;
+  const run = await f.job.start({ scheduled: true, monitorOnly: true });
+  await f.job.execute(run.jobId);
+  assert.equal((await f.job.status()).catalog.reason, 'catalog_monitor_unavailable');
+  assert.deepEqual(f.calls, ['app', 'app']);
+});
+
+test('automatic recovery uses the lightweight monitor and safely repairs a real mismatch on the next daytime tick', async () => {
+  const f = fixture();
+  f.services.runCatalog = async () => ({ status: 'import_requested', catalogConfirmed: false });
+  await f.run(); f.advance(15 * 60_000); f.calls.length = 0;
+  f.services.monitorCatalog = async () => { f.calls.push('monitor'); return { status: 'catalog_mismatch', catalogConfirmed: false }; };
+  let run = await f.job.start({ scheduled: true });
+  await f.job.execute(run.jobId);
+  assert.deepEqual(f.calls, ['app', 'monitor', 'app']);
+  f.advance(15 * 60_000); f.calls.length = 0;
+  f.services.runCatalog = async () => { f.calls.push('catalog'); return { status: 'catalog_matches', catalogConfirmed: true }; };
+  run = await f.job.start({ scheduled: true });
+  await f.job.execute(run.jobId);
+  assert.deepEqual(f.calls, ['app', 'catalog', 'app']);
+  assert.equal((await f.job.status()).status, 'finished');
+});
+
+test('provider rejection and unavailable review states stay distinct through the coordinator without becoming approvals', async () => {
+  const f = fixture();
+  f.options.env.CRON_SECRET = 'synthetic-only-catalog-cron-secret-0000';
+  f.services.runCatalog = async () => ({ status: 'products_rejected', catalogConfirmed: false, catalogDataConfirmed: true,
+    imagesVerified: true, expectedCount: 3, actualCount: 3,
+    pendingReviewIds: [rows[0].id], rejectedIds: [rows[1].id], notPublishedIds: [],
+    reviewDetails: [
+      { id: rows[0].id, title: 'Renault Zoe', status: 'no_review', reason: 'whatsapp_no_review' },
+      { id: rows[1].id, title: 'Tesla Model 3', status: 'rejected', reason: 'whatsapp_rejected' },
+    ],
+  });
+  f.services.checkCatalog = undefined;
+  const result = await f.run();
+  assert.equal(result.status, 'partial');
+  assert.equal(result.catalog.catalogDataConfirmed, true);
+  assert.equal(result.catalog.catalogConfirmed, false);
+  assert.equal(result.catalog.reviewDetails[0].status, 'no_review');
+  assert.equal(result.catalog.reviewDetails[1].status, 'rejected');
+  assert.equal(result.catalog.monitoring.active, true);
+  assert.equal(result.catalog.monitoring.actionRequired, true);
+  assert.deepEqual(result.catalog.rejectedIds, [rows[1].id]);
 });

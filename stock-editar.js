@@ -1,5 +1,6 @@
 import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, availabilitySyncPayload, batchAvailabilityPayload, excludeCataloguePayload } from './stock-edit-model.js?v=20261207-exclude';
 import { assessEditSync } from './stock-edit-sync-state.js?v=20261204-editor1';
+import './catalog-review.js?v=20261212-acompanhamento';
 
 const $ = id => document.getElementById(id);
 const ENDPOINT = '/api/stock?integration=stock-edit';
@@ -292,20 +293,21 @@ function renderSync(data) {
   $('syncTitle').textContent = syncJob ? 'Resultado desta sincronização' : 'Última sincronização';
   const progress = { source: 'A atualizar o catálogo central…', app: 'A confirmar o catálogo da app…', site: 'A atualizar o site EletriGO…', catalog: 'A atualizar o catálogo WhatsApp…', verify: 'A confirmar os três destinos…' };
   const syncTime = !syncing && Number.isFinite(Date.parse(data.updatedAt)) ? ' ' + date.format(new Date(data.updatedAt)) + '.' : '';
+  const review = globalThis.AutoValorCatalogReview, following = review.syncFollowupOnly(data);
   status('syncStatus', (syncing ? progress[data.step] || 'A iniciar a sincronização…' : data.status === 'finished'
-    ? 'Sincronização concluída. App, site e catálogo WhatsApp confirmados.' : 'Há destinos por confirmar; consulta o resultado abaixo.') + syncTime, data.status === 'finished' ? 'good' : '');
+    ? 'Sincronização concluída. App, site e catálogo Meta conferidos.' : following ? 'Dados sincronizados. A aprovação WhatsApp continua em acompanhamento automático.' : 'Há destinos por confirmar; consulta o resultado abaixo.') + syncTime, data.status === 'finished' ? 'good' : '');
   const states = [
     ['App EletriGO', data.app?.confirmed === true, data.app?.confirmed === true ? 'Catálogo atualizado' : 'Por confirmar'],
     ['Site EletriGO', data.site?.status === 'synced', data.site?.status === 'synced' ? 'Atualizado' : 'Por confirmar'],
-    ['Catálogo WhatsApp', data.catalog?.catalogConfirmed === true, data.catalog?.catalogConfirmed === true ? 'Confirmado na Meta' : 'Por confirmar'],
+    ['Catálogo WhatsApp', data.catalog?.catalogConfirmed === true, data.catalog?.catalogConfirmed === true ? 'Confirmado na Meta' : following ? 'Dados conferidos; WhatsApp em acompanhamento automático' : 'Por confirmar'],
   ];
   $('syncDestinations').replaceChildren(...states.map(([label, good, text]) => {
     const row = node('li'); row.append(node('strong', label), node('span', syncing && !good ? 'A sincronizar…' : text, 'destination-state' + (good ? ' good' : ''))); return row;
   }));
-  $('retrySync').hidden = syncing || data.status === 'finished';
+  $('retrySync').hidden = syncing || data.status === 'finished' || following;
   if (terminal && syncJob && data.jobId === syncJob) {
     syncJob = ''; syncIntent = null;
-    status('saveStatus', data.status === 'finished' ? 'Alterações guardadas e sincronizadas.' : 'Alterações guardadas. Falta confirmar a sincronização de todos os destinos.', data.status === 'finished' ? 'good' : '');
+    status('saveStatus', data.status === 'finished' ? 'Alterações guardadas e sincronizadas.' : following ? 'Alterações guardadas e dados sincronizados. A aprovação WhatsApp será acompanhada automaticamente.' : 'Alterações guardadas. Falta confirmar a sincronização de todos os destinos.', data.status === 'finished' ? 'good' : '');
   }
 }
 async function readSync() {

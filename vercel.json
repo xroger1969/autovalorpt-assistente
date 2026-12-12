@@ -40,7 +40,7 @@
     },
     {
       "path": "/api/stock?integration=catalog-sync&action=scheduled",
-      "schedule": "*/15 7-20 * * *"
+      "schedule": "*/15 * * * *"
     },
     {
       "path": "/api/stock?integration=editorial&action=run&season=summer",

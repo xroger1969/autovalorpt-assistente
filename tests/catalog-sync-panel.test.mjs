@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const script = await readFile(new URL('../catalog-sync-panel.js', import.meta.url), 'utf8');
+const script = (await Promise.all(['catalog-review.js', 'catalog-sync-panel.js'].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))).join('\n');
 const time = '2026-12-12T10:08:26Z';
 const result = (overrides = {}) => ({
   ok: true, jobId: 'run-one', status: 'finished', trigger: 'manual', startedAt: time, updatedAt: time,
@@ -284,4 +284,30 @@ test('history notes describe bounded recorded evidence without promising reconst
   await app.api.refresh();
   assert.match(app.get('syncHistoryNote').textContent, /Até 20 execuções guardadas/);
   assert.match(app.get('syncHistoryNote').textContent, /sem registo disponível não são reconstruídas/);
+});
+
+test('a monitored WhatsApp review keeps automatic execution, destinations and history informative without claiming approval', async () => {
+  const monitoring = { active: true, independentOfBrowser: true, actionRequired: false };
+  const dto = result({ ok: false, status: 'partial', trigger: 'scheduled',
+    catalog: { ok: true, status: 'products_pending', confirmed: false, catalogConfirmed: false,
+      catalogDataConfirmed: true, imagesVerified: true, expectedCount: 1,
+      pendingReviewIds: ['ID12345'], rejectedIds: [], notPublishedIds: [], monitoring,
+      reviewDetails: [{ id: 'ID12345', title: 'Renault Zoe', status: 'pending', reason: 'whatsapp_pending' }] } });
+  const app = panel({ request: async () => dto });
+  await app.api.refresh();
+  assert.equal(app.get('syncStatus').className, 'status');
+  assert.match(app.get('syncStatus').textContent, /Dados sincronizados.*acompanhamento automático.*Automática/);
+  assert.equal(app.get('syncAutomaticStatus').className, 'hint');
+  assert.match(app.get('syncAutomaticStatus').textContent, /Última execução automática registada:.*aprovação WhatsApp em acompanhamento automático/);
+  assert.match(app.get('syncDestinationSummary').textContent, /Catálogo WhatsApp: dados conferidos; aprovação WhatsApp em acompanhamento automático/);
+  assert.match(app.get('syncHistoryList').textContent, /Automática.*aprovação WhatsApp em acompanhamento automático/);
+  assert.doesNotMatch(app.get('syncStatus').textContent, /concluída|tenta novamente/);
+  assert.ok(app.calls.every(call => !call.init.method));
+
+  dto.app.electricFirst = false;
+  await app.api.refresh();
+  assert.equal(app.get('syncStatus').className, 'status attention');
+  assert.equal(app.get('syncAutomaticStatus').className, 'hint attention');
+  assert.doesNotMatch(app.get('syncAutomaticStatus').textContent, /aprovação WhatsApp em acompanhamento automático/);
+  assert.match(app.get('syncChanges').textContent, /App EletriGO: ordem das viaturas a corrigir/);
 });
