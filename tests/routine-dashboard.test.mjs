@@ -872,6 +872,19 @@ test('matching counts cannot imply electric-first ordering and malformed order e
   }
 });
 
+test('confirmed withdrawals explain the difference between source and public stock', async () => {
+  const destinations = synchronizedDestinations();
+  Object.assign(destinations.site, { sourceCount: 30, actualCount: 27, matchedCount: 27, moderatedCount: 3 });
+  const app = await dashboard({ destinations });
+  assert.equal(app.get('siteSyncBadge').className, 'badge good');
+  assert.equal(app.get('siteSourceCount').textContent, '30');
+  assert.equal(app.get('siteActualCount').textContent, '27');
+  assert.match(app.get('siteSyncSummary').textContent, /retirou 3 anúncios do site/);
+  destinations.site.moderatedCount = 2;
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('siteSyncBadge').textContent, 'Sincronização por confirmar');
+});
+
 test('site discrepancies remain visible alongside a healthy app and are included in verify-all', async () => {
   const destinations = synchronizedDestinations();
   destinations.site = { ...destinations.site, status: 'mismatch', sourceCount: 36, actualCount: 35, matchedCount: 33, missingCount: 2, extraCount: 1, changedCount: 1 };

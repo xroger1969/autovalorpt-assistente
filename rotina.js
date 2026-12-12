@@ -631,9 +631,10 @@
     const appCounts = app && [app.total, app.electric, app.hybrid].every(validCount) && app.electric + app.hybrid === app.total;
     const appEvidence = appCounts && validTime(app.checkedAt) && validTime(app.updatedAt) && /^[a-f0-9]{64}$/.test(app.revision || '');
     const appStatus = appEvidence && ['available', 'stale'].includes(app.status) ? app.status : 'unavailable';
-    const siteCounts = site && [site.sourceCount, site.actualCount, site.matchedCount, site.missingCount, site.extraCount, site.changedCount].every(validCount);
+    const moderatedCount = site?.moderatedCount === undefined ? 0 : site.moderatedCount;
+    const siteCounts = site && [site.sourceCount, site.actualCount, site.matchedCount, site.missingCount, site.extraCount, site.changedCount, moderatedCount].every(validCount) && moderatedCount <= site.sourceCount;
     const siteEvidence = siteCounts && validTime(site.checkedAt);
-    const siteMatches = siteEvidence && site.sourceCount === site.actualCount && site.matchedCount === site.sourceCount &&
+    const siteMatches = siteEvidence && site.sourceCount === site.actualCount + moderatedCount && site.matchedCount === site.actualCount &&
       site.missingCount === 0 && site.extraCount === 0 && site.changedCount === 0;
     let siteStatus = site?.status === 'partial' ? 'unverified' : site && ['synced', 'mismatch', 'stale', 'unverified', 'unavailable'].includes(site.status) ? site.status : 'unavailable';
     if ((siteStatus === 'synced' && !siteMatches) || (siteStatus === 'mismatch' && !siteEvidence)) siteStatus = 'unverified';
@@ -650,13 +651,16 @@
     const missingSitePhotos = siteStatus === 'unverified' && siteMatches && site.reason === 'photos_pending' && validCount(site.noPhotoCount) && site.noPhotoCount > 0;
     badge('siteSyncBadge', missingSitePhotos ? count(site.noPhotoCount) + (site.noPhotoCount === 1 ? ' viatura sem fotografias' : ' viaturas sem fotografias') : siteLabels[siteStatus], siteStatus === 'synced' ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
     text('siteSourceCount', count(site?.sourceCount)); text('siteActualCount', count(site?.actualCount)); text('siteMatchedCount', count(site?.matchedCount));
-    text('siteSyncSummary', siteStatus === 'synced' ? 'Viaturas, preços e dados principais comparados com o catálogo da app. O stock coincide.'
+    const siteSummary = siteStatus === 'synced' ? 'Viaturas, preços e dados principais conferidos para todos os anúncios previstos no site.'
       : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.'
       : siteStatus === 'stale' ? 'A última atualização do stock precisa de ser confirmada antes de dar a sincronização como concluída.'
       : missingSitePhotos ? 'As viaturas e os preços coincidem. ' + count(site.noPhotoCount) + (site.noPhotoCount === 1 ? ' viatura ainda tem a galeria por rever no site.' : ' viaturas ainda têm as galerias por rever no site.')
       : siteStatus === 'unverified' && site.reason === 'photo_coverage_unverified' ? 'Não foi possível verificar as referências de fotografias do site.'
       : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
-      : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.');
+      : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.';
+    const withdrawals = siteEvidence && moderatedCount > 0
+      ? ' A administração retirou ' + count(moderatedCount) + (moderatedCount === 1 ? ' anúncio do site.' : ' anúncios do site.') : '';
+    text('siteSyncSummary', siteSummary + withdrawals);
     text('siteSyncTime', times(site, 'Dados do site atualizados em '));
     const showOrder = (id, value, evidence) => {
       const state = evidence && value === true ? 'verified' : evidence && value === false ? 'mismatch' : 'unverified';

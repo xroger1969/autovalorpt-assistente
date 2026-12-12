@@ -98,3 +98,25 @@ test('new private gallery review is reported separately from successful stock re
  const good=fixture();good.data.receipt={...receipt,photoReview:{pending:0,prepared:0,failed:0}};assert.equal((await good.sync(snapshot)).confirmed,true);
  const invalid=fixture();invalid.data.receipt={...receipt,photoReview:{pending:0,prepared:3,failed:0}};await assert.rejects(invalid.sync(snapshot),{code:'site_sync_unverified'});
 });
+
+test('reconciles moderated receipt IDs against the same source and public set', async () => {
+  const withdrawnId = 'ID8Qdrop1';
+  const withdrawn = { ...vehicle, id: withdrawnId, url: vehicle.url.replace(vehicle.id,withdrawnId) };
+  const twoCars = { ...snapshot, total: 2, items: [vehicle,withdrawn] };
+  const f = fixture(); f.data.receipt = { ...receipt, moderatedIds: [withdrawnId] };
+  const result = await f.sync(twoCars);
+  assert.equal(result.status,'synced'); assert.equal(result.count,1); assert.equal(result.moderatedCount,1);
+  assert.equal(f.calls.length,2);
+  for (const moderatedIds of [[],[withdrawnId,withdrawnId],['ID8Qwrong'],null]) {
+    const invalid=fixture(); invalid.data.receipt={...receipt,moderatedIds};
+    await assert.rejects(invalid.sync(twoCars), {code:'site_sync_unverified'});
+  }
+  for (const published of [
+    { ...visible, vehicles: [{...visible.vehicles[0],id:withdrawnId}] }, { ...visible, vehicles: [] },
+    { ...visible, updatedAt: '2026-12-04T10:14:00.000Z' },
+    { ...visible, vehicles: [...visible.vehicles, {...visible.vehicles[0],id:withdrawnId}] },
+  ]) {
+    const conflict=fixture(); conflict.data.receipt=f.data.receipt; conflict.data.visible=published;
+    assert.equal((await conflict.sync(twoCars)).confirmed,false);
+  }
+});
