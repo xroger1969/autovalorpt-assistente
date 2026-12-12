@@ -57,7 +57,7 @@
     if (!mode) { controls(); return; }
     $('stockPickHelp').textContent = mode === 'all'
       ? 'Os anúncios assinalados como possíveis duplicados serão incluídos. Se forem o mesmo carro, toca em «Escolher viaturas» e marca só um. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.'
-      : 'Marca os anúncios que queres incluir. Os que deixares por marcar ficam de fora até à próxima sincronização integral. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.';
+      : 'Marca os anúncios que queres incluir. Os que deixares por marcar ficam de fora até pedires a reposição das viaturas retiradas. Nas viaturas confirmadas como repetidas, usamos o anúncio da tua conta AutoValorPT.';
     const related = review.related || [], inCatalog = new Set(related.map(row => row.id));
     const allRows = new Map([...related, ...review.pending].map(row => [row.id, row]));
     const groups = new Map();
@@ -108,9 +108,9 @@
     if (previous?.revision !== next.revision) edit('');
     const n = next.pending.length;
     let summary = n ? (n === 1 ? '1 anúncio novo aguarda' : n + ' anúncios novos aguardam') +
-      ' a tua escolha para o catálogo WhatsApp e a app iOS.' : 'Sem anúncios novos por escolher.';
+      ' a tua escolha para a app, o site EletriGO e o catálogo WhatsApp.' : 'Sem anúncios novos por escolher.';
     const included = next.defaultIds.length;
-    if (n > included) summary += included ? ' «Sincronizar tudo» inclui ' + included +
+    if (n > included) summary += included ? ' «Incluir todas as novas» inclui ' + included +
       (included === 1 ? ' viatura' : ' viaturas') + ' após retirar duplicados confirmados.' : 'Estas viaturas já constam do catálogo.';
     $('stockPickStatus').textContent = summary;
     controls();
@@ -133,6 +133,12 @@
     return read;
   }
   function resultText(result) {
+    if (result.sync?.status === 'queued')
+      return 'Escolha guardada. A atualização da app, do site EletriGO e do catálogo WhatsApp foi iniciada. Acompanha o resultado em «O meu stock».';
+    if (result.sync?.status === 'pending')
+      return result.sync.reason === 'sync_in_progress'
+        ? 'Escolha guardada. Já há uma sincronização em curso. Confirma o resultado e volta a sincronizar se a seleção ainda não aparecer nos destinos.'
+        : 'Escolha guardada para a app. A atualização do site EletriGO e do catálogo WhatsApp ficou por confirmar. Toca em «Sincronizar tudo» para concluir.';
     switch (result.whatsapp?.status) {
       case 'catalog_matches': case 'matched': case 'synced': return 'Escolha guardada. O catálogo WhatsApp foi conferido.';
       case 'import_requested': case 'upload_requested': case 'import_pending': case 'upload_pending':
@@ -155,19 +161,20 @@
     } catch (error) {
       if (version !== current) return;
       if (error.status === 401) { expire(); return; }
-      outcome = error.status === 409 ? 'A lista mudou. Revê os anúncios atuais antes de confirmar.' :
+      outcome = error.code === 'stock_sync_in_progress' ? 'Há uma sincronização em curso. Aguarda que termine e confirma novamente a escolha.' :
+        error.status === 409 ? 'A lista mudou. Revê os anúncios atuais antes de confirmar.' :
         'O pedido ficou por confirmar. Consulta a lista atualizada antes de repetir.';
     }
     if (version !== current) return;
     review = null; edit(''); submitting = false;
     $('stockPickResult').textContent = outcome;
-    await Promise.all([refresh(), refreshDashboard?.()]);
+    await Promise.all([refresh(), refreshDashboard?.(), globalThis.AutoValorCatalogSync?.refresh()]);
   }
   $('stockPickAll').addEventListener('click', () => {
-    if (submitting) return;
-    // The global full-sync operation reimports even previously ignored IDs,
-    // restores removals and verifies all three destinations.
-    return globalThis.AutoValorCatalogSync?.start();
+    if (submitting || !review?.pending.length) return;
+    // Include only this reviewed batch. Old exclusions and manual hides are
+    // restored solely by the separate, explicitly labelled restore action.
+    return save('all');
   });
   $('stockPickChoose').addEventListener('click', () => { if (!submitting && review?.pending.length) edit('choose'); });
   $('stockPickBack').addEventListener('click', () => { if (!submitting) edit(''); });

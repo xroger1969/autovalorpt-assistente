@@ -18,6 +18,7 @@ async function dashboard(options = {}) {
   const element = () => ({ textContent: '', className: '', children: [], hidden: false, checked: true, value: '', handlers: {},
     addEventListener(name, callback) { this.handlers[name] = callback; }, replaceChildren() { this.children = []; }, appendChild(child) { this.children.push(child); }, removeAttribute(name) { delete this[name]; }, getAttribute(name) { return this[name] || null; } });
   const document = { hidden: false, getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }, createElement: element };
+  if (options.historyOpen) document.getElementById('historyPanel').open = true;
   const fetch = async (endpoint, init = {}) => {
     calls.push({ endpoint, init });
     if (options.fetch) { const custom = await options.fetch(endpoint, init); if (custom) return custom; }
@@ -48,8 +49,8 @@ test('private monitor makes no status requests before authentication', async () 
   assert.equal(app.calls.length, 1);
 });
 
-test('counts stay independent and a finished cycle does not hide catalog authorization failure', async () => {
-  const app = await dashboard({ cycle: { status: 'finished', day: today(), startedAt, updatedAt: startedAt, results: {
+test('counts stay independent and a finished archived cycle does not hide catalog authorization failure', async () => {
+  const app = await dashboard({ historyOpen: true, cycle: { status: 'finished', day: today(), startedAt, updatedAt: startedAt, results: {
     source: { status: 'source_matches', ok: true, at: startedAt }, catalog: { status: 'authorization_required', ok: false, catalogConfirmed: false, at: startedAt }, verify: { status: 'checked', ok: true, catalogConfirmed: false, at: startedAt }
   } } });
   assert.equal(app.get('sourceCount').textContent, '9');
@@ -87,18 +88,18 @@ test('last cycle search stops at a recorded day and never marks today started', 
     dayReads++;
     return dayReads === 3 ? response({ status: 'finished', startedAt: '2026-11-12T08:00:00Z' }) : null;
   } });
-  assert.equal(dayReads, 1);
+  assert.equal(dayReads, 0, 'the retired workflow is not read until its archive is opened');
   app.get('historyPanel').open = true;
-  app.get('historyPanel').handlers.toggle();
+  await app.get('historyPanel').handlers.toggle();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(dayReads, 3);
-  assert.equal(app.get('cycleBadge').textContent, 'Ainda não iniciada');
-  assert.match(app.get('latestCycle').textContent, /Última execução encontrada/);
-  assert.match(app.get('cycleSummary').textContent, /Não há uma execução registada para este dia/);
+  assert.equal(app.get('cycleBadge').textContent, 'Sem registo antigo neste dia');
+  assert.match(app.get('latestCycle').textContent, /Último registo da rotina antiga/);
+  assert.match(app.get('cycleSummary').textContent, /histórico das sincronizações atuais/);
 });
 
 test('hidden page does not poll and rendered provider content is never used as HTML', async () => {
-  const app = await dashboard({ cycle: { status: 'finished', day: today(), startedAt, results: {} }, catalog: { lastResult: { status: '<img src=x onerror=alert(1)>', actualCount: '9' } } });
+  const app = await dashboard({ historyOpen: true, cycle: { status: 'finished', day: today(), startedAt, results: {} }, catalog: { lastResult: { status: '<img src=x onerror=alert(1)>', actualCount: '9' } } });
   const before = app.calls.length; app.document.hidden = true; app.tick(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(app.calls.length, before);
   assert.equal(app.get('catalogBadge').textContent, 'Resultado por confirmar');
@@ -190,7 +191,7 @@ test('catalog data verification stays distinct from WhatsApp approval and Meta v
 
 test('failed final Story verification is visible even after all operations finished', async () => {
   const cycle = finishedCycle(); cycle.verification.story = { status: 'unverified', ok: false };
-  const app = await dashboard({ cycle });
+  const app = await dashboard({ historyOpen: true, cycle });
   assert.equal(app.get('cycleBadge').textContent, 'Terminada com pendências');
   const row = app.get('stepsList').children.at(-1);
   assert.equal(row.children[1].textContent, 'Verificação com pendências');
@@ -198,7 +199,7 @@ test('failed final Story verification is visible even after all operations finis
 });
 
 test('no retirements and published historical results without ok do not create a false failure', async () => {
-  const app = await dashboard({ cycle: finishedCycle() });
+  const app = await dashboard({ historyOpen: true, cycle: finishedCycle() });
   assert.equal(app.get('cycleBadge').textContent, 'Etapas do servidor terminadas');
   assert.equal(app.get('stepsList').children[2].children[1].textContent, 'Sem retiradas pendentes');
   assert.equal(app.get('stepsList').children.at(-1).children[1].textContent, 'Verificação terminada');
@@ -214,7 +215,7 @@ test('active photo configuration does not hide an expired or failed token renewa
 
 test('a readable final check with unknown outcome remains unconfirmed', async () => {
   const cycle = finishedCycle(); cycle.verification.retirements = { status: 'unknown', ok: true, active: false };
-  const app = await dashboard({ cycle });
+  const app = await dashboard({ historyOpen: true, cycle });
   assert.equal(app.get('cycleBadge').textContent, 'Terminada com pendências');
   assert.match(app.get('stepsList').children.at(-1).children.at(-1).textContent, /retiradas/);
 });
@@ -232,7 +233,8 @@ test('a Story render timeout names the failed stage alongside the confirmed Inst
   assert.match(app.get('photoSummary').textContent, /Publicação confirmada/);
   assert.match(app.get('storySummary').textContent, /Tempo esgotado ao criar o vídeo.*antes do envio ao Instagram/);
   assert.match(app.get('storySummary').textContent, /Viatura ID8Q1tsD/);
-  assert.match(app.get('checkStatus').textContent, /Story por criar: tempo esgotado/);
+  assert.match(app.get('publicationOverview').textContent, /Story por criar: tempo esgotado/);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Story/);
   assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
 });
 
@@ -388,7 +390,7 @@ test('the installed shortcut keeps its URL and resolves the full panel without a
   assert.match(policy, /media-src 'self';/);
 });
 
-test('the installed shortcut only resumes existing queued work', async () => {
+test('opening the installed shortcut reads queued publication work and resumes only after a click', async () => {
   for (const entry of [{ pathname: '/stock-rapido.html' }, { hash: '#atalho' }]) {
     let state = 'queued';
     const app = await dashboard({ ...entry, fetch: path => {
@@ -396,6 +398,9 @@ test('the installed shortcut only resumes existing queued work', async () => {
       if (path.includes('mode=manual')) return response({ status: state, startedAt: new Date(Date.now() - 180000).toISOString(), updatedAt: new Date(Date.now() - 120000).toISOString() });
       return null;
     } });
+    assert.equal(app.calls.filter(c => c.init.method === 'POST').length, 0);
+    assert.equal(app.get('runNow').textContent, 'Continuar atualização');
+    await app.get('runNow').handlers.click();
     assert.equal(app.calls.filter(c => c.init.method === 'POST').length, 1);
     assert.equal(app.calls.some(c => c.endpoint.includes('manual-start')), false);
   }
@@ -426,7 +431,7 @@ test('active cycle polls only its own status and refreshes channels once after c
   assert.match(app.calls.at(-1).endpoint, /mode=manual/);
   state = { status: 'finished', results: {} };
   app.tick(); await new Promise(resolve => setImmediate(resolve));
-  assert.equal(app.calls.length, before + 10);
+  assert.equal(app.calls.length, before + 9);
   assert.equal(app.get('runNow').textContent, 'Verificar tudo');
   const completed = app.calls.length;
   app.tick(); await new Promise(resolve => setImmediate(resolve));
@@ -529,7 +534,7 @@ test('intentional preservation of Instagram posts is not an outstanding retireme
   const cycle=finishedCycle();
   cycle.results.retirements={status:'preserved',ok:true,retired:0,at:startedAt};
   cycle.verification.retirements={status:'preserved',ok:true,retired:0,active:false};
-  const app=await dashboard({cycle});
+  const app=await dashboard({historyOpen:true,cycle});
   assert.equal(app.get('cycleBadge').textContent,'Etapas do servidor terminadas');
   assert.equal(app.get('stepsList').children[2].children[1].textContent,'Publicações preservadas');
 });
@@ -556,8 +561,8 @@ test('full check shows progress, deduplicates clicks and waits for the synchroni
     assert.equal(button.disabled, true);
     assert.match(app.get('checkStatus').textContent, /verific|consult/i);
     const calls = app.calls.slice(start);
-    assert.equal(calls.length, 11);
-    assert.equal(new Set(calls.map(c => c.endpoint)).size, 11);
+    assert.equal(calls.length, 10);
+    assert.equal(new Set(calls.map(c => c.endpoint)).size, 10);
     assert.ok(readOnly(calls));
   } finally { stock.resolve(response(dualInventory)); }
   await Promise.all([check, second]);
@@ -676,7 +681,7 @@ test('creative details show source links and select electric or extra artwork wi
   assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
 });
 
-test('the closed dashboard shows a single verified stock count, then replaces success with a live Story warning', async () => {
+test('stock remains verified while a separate publication overview reports a live Story warning', async () => {
   let story = { configuration: { enabled: true }, lastResult: { status: 'published', at: startedAt } };
   const app = await dashboard({ cycle: finishedCycle(), whatsapp: { device: { valid: true } },
     catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 9 } },
@@ -685,9 +690,9 @@ test('the closed dashboard shows a single verified stock count, then replaces su
   assert.ok(!app.get('stockActionDetails').open);
   story = { ...story, active: { phase: 'unknown' } };
   await app.get('refreshButton').handlers.click();
-  assert.match(app.get('checkStatus').textContent, /36 viaturas · 7 elétricos · 29 híbridos · Story por confirmar/);
-  assert.doesNotMatch(app.get('checkStatus').textContent, /concluída/);
-  assert.match(app.get('checkStatus').className, /attention/);
+  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · Verificação concluída');
+  assert.match(app.get('publicationOverview').textContent, /Story por confirmar/);
+  assert.doesNotMatch(app.get('checkStatus').className, /attention/);
 });
 
 test('compact stock overview uses current counts, distinguishes zero from a missing count and flags diverging catalog numbers', async () => {
@@ -702,11 +707,13 @@ test('compact stock overview uses current counts, distinguishes zero from a miss
   assert.match(app.get('checkStatus').textContent, /0 viaturas · 0 elétricos · 0 híbridos · Contagem do catálogo WhatsApp por atualizar/);
 });
 
-test('a failed Story in today’s final check stays visible by the button without opening its details', async () => {
+test('an uncertain archived Story cannot override the current publication results', async () => {
   const cycle = finishedCycle();
   cycle.verification.story = { status: 'unverified', ok: false };
   const app = await dashboard({ cycle });
-  assert.match(app.get('checkStatus').textContent, /Story por confirmar/);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Story por confirmar/);
+  assert.doesNotMatch(app.get('publicationOverview').textContent, /Story por confirmar/);
+  assert.equal(app.get('cycleBadge').textContent, 'Arquivo');
   assert.ok(!app.get('stockActionDetails').open);
   assert.doesNotMatch(app.get('checkStatus').textContent, /concluída/);
 });
@@ -770,21 +777,21 @@ test('stock selection keeps all electrics above hybrids even when both accounts 
   assert.equal(app.posts.length, 0);
 });
 
-test('manual selection still shows possible matches, while sync all invokes the full three-channel import', async () => {
+test('including all new vehicles approves only the pending batch without restoring older exclusions', async () => {
   const review = { revision: 'suggestion', defaultIds: ['A'], pending: [candidate('A','samucar',{possibleDuplicateIds:['B']})],
     related:[candidate('B','autovalorpt',{title:'Renault ZOE Intens'})] };
   const app = await selectionDashboard(review);
   app.get('stockPickChoose').handlers.click();
   assert.equal(app.posts.length,0);
-  assert.match(app.get('stockPickHelp').textContent,/próxima sincronização integral/);
+  assert.match(app.get('stockPickHelp').textContent,/até pedires a reposição/);
   const note = app.get('stockPickRows').children[0].children[1].children.at(-1);
   assert.match(note.textContent,/Possível duplicado/);
   assert.match(note.children[0].textContent,/AutoValorPT.*ZOE Intens/);
   assert.match(note.children[0].href,/\/B$/);
   await app.get('stockPickAll').handlers.click();
-  assert.equal(app.posts.length,0);
+  assert.deepEqual(app.posts,[{revision:'suggestion',mode:'all'}]);
   assert.deepEqual(app.calls.filter(call => call.init.method === 'POST').map(call => call.endpoint),
-    ['/api/stock?integration=catalog-sync&action=start-full']);
+    ['/api/stock?integration=stock-selection']);
 });
 
 test('an explicit empty decision is supported and a stale list reloads before another submission',async () => {
@@ -950,8 +957,8 @@ test('destination authorization loss clears app and site status and closes priva
 test('synchronize now runs again after a finished daily cycle and reports the removed Zoe without social posts', async () => {
   let runs = 0;
   const result = () => ({ ok: true, status: 'finished', jobId: 'sync-' + runs, updatedAt: new Date().toISOString(),
-    source: { beforeCount: runs === 1 ? 26 : 25, afterCount: 25, removed: runs === 1 ? [{ id: 'ID8Q1pLS', title: 'Renault Zoe' }] : [], added: [] },
-    site: { status: 'synced' }, catalog: { catalogConfirmed: true } });
+    source: { confirmed: true, beforeCount: runs === 1 ? 26 : 25, afterCount: 25, removed: runs === 1 ? [{ id: 'ID8Q1pLS', title: 'Renault Zoe' }] : [], added: [] },
+    app: { confirmed: true, electricFirst: true }, site: { status: 'synced', confirmed: true, electricFirst: true }, catalog: { confirmed: true, catalogConfirmed: true } });
   const app = await dashboard({ cycle: finishedCycle(), fetch: (endpoint, init) => {
     if (!endpoint.includes('integration=catalog-sync')) return null;
     if (init.method === 'POST') { runs++; return response(result(), 202); }
@@ -961,13 +968,13 @@ test('synchronize now runs again after a finished daily cycle and reports the re
   await app.get('syncNow').handlers.click();
   assert.equal(runs, 1);
   assert.match(app.get('syncChanges').textContent, /26 → 25.*Retiradas: Renault Zoe/);
-  assert.match(app.get('syncStatus').textContent, /Sincronização concluída/);
+  assert.match(app.get('syncStatus').textContent, /Última sincronização concluída/);
   assert.equal(app.get('syncNow').disabled, false);
   await app.get('syncNow').handlers.click();
   assert.equal(runs, 2);
   assert.equal(app.get('syncNow').textContent, 'Sincronizar tudo');
   assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 2);
-  assert.ok(app.calls.filter(call => call.init.method === 'POST').every(call => call.endpoint === '/api/stock?integration=catalog-sync&action=start-full'));
+  assert.ok(app.calls.filter(call => call.init.method === 'POST').every(call => call.endpoint === '/api/stock?integration=catalog-sync&action=start'));
 });
 
 test('synchronize now deduplicates taps, polls only active work and refreshes counts after completion', async () => {
@@ -977,7 +984,7 @@ test('synchronize now deduplicates taps, polls only active work and refreshes co
     if (!endpoint.includes('integration=catalog-sync')) return null;
     if (init.method === 'POST') return new Promise(resolve => { accept = () => { active = true; resolve(response({ ok: true, status: 'running', jobId: 'one', step: 'source' }, 202)); }; });
     return response(!active ? { ok: true, status: 'idle' } : finished
-      ? { ok: true, status: 'finished', jobId: 'one', updatedAt: new Date().toISOString(), source: { beforeCount: 26, afterCount: 25 }, site: { status: 'synced' }, catalog: { catalogConfirmed: true } }
+      ? { ok: true, status: 'finished', jobId: 'one', updatedAt: new Date().toISOString(), source: { confirmed: true, beforeCount: 26, afterCount: 25 }, app: { confirmed: true, electricFirst: true }, site: { status: 'synced', confirmed: true, electricFirst: true }, catalog: { confirmed: true, catalogConfirmed: true } }
       : { ok: true, status: 'running', jobId: 'one', step: 'site' });
   } });
   const before = app.calls.length;
@@ -1005,7 +1012,7 @@ test('completed synchronization reads fresh counts after an older dashboard requ
   let committed = false, catalogReads = 0, summaryReads = 0;
   const completed = { ok: true, status: 'finished', jobId: 'fresh-after-old-read', updatedAt: new Date().toISOString(),
     source: { confirmed: true, beforeCount: 26, afterCount: 25, removed: [{ title: 'Renault Zoe' }] },
-    app: { confirmed: true }, site: { status: 'synced', confirmed: true }, catalog: { catalogConfirmed: true } };
+    app: { confirmed: true, electricFirst: true }, site: { status: 'synced', confirmed: true, electricFirst: true }, catalog: { confirmed: true, catalogConfirmed: true } };
   const app = await dashboard({ cycle: finishedCycle(), fetch: (endpoint, init) => {
     if (endpoint.includes('integration=meta-catalog&action=status') && ++catalogReads === 1) return oldCatalogRead.promise;
     if (endpoint.includes('integration=catalogue-app') && endpoint.includes('view=summary')) {
@@ -1019,7 +1026,7 @@ test('completed synchronization reads fresh counts after an older dashboard requ
   try {
     assert.equal(summaryReads, 1);
     await app.get('syncNow').handlers.click();
-    assert.match(app.get('syncStatus').textContent, /Sincronização concluída/);
+    assert.match(app.get('syncStatus').textContent, /Última sincronização concluída/);
     assert.equal(summaryReads, 1, 'completion waits for the old dashboard read before issuing its new read');
   } finally { oldCatalogRead.resolve(response({ configuration: { enabled: true } })); }
   await settle();
@@ -1129,4 +1136,71 @@ test('Story à espera da decisão manual é um estado normal, sem publicação a
   assert.equal(app.get('instagramBrief').className, 'badge good');
   assert.doesNotMatch(app.get('checkStatus').textContent, /Story a aguardar escolha manual/);
   assert.ok(app.calls.every(call => !call.init.method || call.init.method === 'GET'));
+});
+
+test('a missing retired routine never raises a current stock warning or starts publications', async () => {
+  const app = await dashboard({ historyOpen: true, cycle: { status: 'not_started', day: today() },
+    catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 36, actualCount: 36 } },
+    editorial: { ok: true, enabled: false, configuration: { production: true, tokenConfigured: true, accountConfigured: true, validApi: true, imagesConfigured: true }, history: [] } });
+  assert.equal(app.get('cycleBadge').textContent, 'Sem registo antigo neste dia');
+  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · Verificação concluída');
+  assert.doesNotMatch(app.get('checkStatus').textContent, /08h00|sem registo|Story|Estado WhatsApp|pausada/);
+  assert.equal(app.get('editorialBadge').textContent, 'Rotina pausada');
+  assert.ok(readOnly(app.calls));
+});
+
+test('a newer failed catalogue diagnostic is identified separately from the last successful synchronization', async () => {
+  const successAt = new Date(Date.now() - 300000).toISOString();
+  const checkedAt = new Date().toISOString();
+  const completed = { ok: true, status: 'finished', jobId: 'earlier-success', trigger: 'manual', updatedAt: successAt,
+    source: { confirmed: true, beforeCount: 26, afterCount: 26 },
+    app: { confirmed: true, electricFirst: true }, site: { status: 'synced', confirmed: true, electricFirst: true },
+    catalog: { status: 'catalog_matches', confirmed: true, catalogConfirmed: true } };
+  const app = await dashboard({
+    catalog: { lastResult: { status: 'source_invalid', reason: 'stock_source_changed', checkedAt, catalogConfirmed: false } },
+    fetch: endpoint => endpoint.includes('integration=catalog-sync') ? response(completed) : null });
+  assert.match(app.get('syncStatus').textContent, /Última sincronização concluída/);
+  assert.match(app.get('syncCurrentNotice').textContent, /verificação posterior.*pontos por confirmar/);
+  assert.match(app.get('checkStatus').textContent, /Catálogo WhatsApp por confirmar/);
+  assert.equal(app.get('catalogBadge').textContent, 'Origem por confirmar');
+  assert.ok(readOnly(app.calls));
+});
+
+test('closing a session clears the new current and automatic evidence along with publication notes', async () => {
+  let expired = false;
+  const app = await dashboard({ fetch: endpoint => expired && endpoint.includes('integration=catalog-sync')
+    ? response({ error: 'private_access_required' }, 401) : null });
+  expired = true;
+  await app.get('refreshButton').handlers.click();
+  assert.equal(app.get('dashboardView').hidden, true);
+  for (const id of ['syncStatus', 'syncCurrentNotice', 'syncAutomaticStatus', 'syncHistoryNote', 'publicationOverview'])
+    assert.equal(app.get(id).textContent, '');
+  assert.equal(app.get('syncHistoryList').children.length, 0);
+  assert.equal(app.get('syncDestinationSummary').children.length, 0);
+  assert.equal(app.get('syncRestore').disabled, true);
+});
+
+test('a later site discrepancy uses its own timestamp even when the Meta diagnostic is older', async () => {
+  const successAt = new Date(Date.now() - 300000).toISOString();
+  const checkedAt = new Date().toISOString();
+  const destinations = synchronizedDestinations();
+  destinations.site = { ...destinations.site, status: 'mismatch', checkedAt, matchedCount: 35, missingCount: 1 };
+  const completed = { ok: true, status: 'finished', jobId: 'earlier-site-success', trigger: 'manual', updatedAt: successAt,
+    source: { confirmed: true, beforeCount: 36, afterCount: 36 },
+    app: { confirmed: true, electricFirst: true }, site: { status: 'synced', confirmed: true, electricFirst: true },
+    catalog: { status: 'catalog_matches', confirmed: true, catalogConfirmed: true } };
+  const app = await dashboard({ destinations,
+    catalog: { lastResult: { status: 'catalog_matches', checkedAt: startedAt, catalogConfirmed: true, sourceCount: 36, actualCount: 36 } },
+    fetch: endpoint => endpoint.includes('integration=catalog-sync') ? response(completed) : null });
+  assert.match(app.get('syncCurrentNotice').textContent, /verificação posterior/);
+  assert.match(app.get('checkStatus').textContent, /Site EletriGO · diferenças no stock/);
+  assert.equal(app.get('catalogBadge').textContent, 'Dados conferidos na Meta');
+});
+
+test('a disabled publishing service is not labelled as available merely because publication is manual', async () => {
+  const app = await dashboard({ fetch: endpoint => endpoint.includes('integration=instagram-sync&action=stories-status')
+    ? response({ configuration: { enabled: false } }) : null });
+  assert.match(app.get('storySummary').textContent, /Publicação manual indisponível/);
+  assert.match(app.get('publicationOverview').textContent, /Story com publicação desativada ou por configurar/);
+  assert.doesNotMatch(app.get('checkStatus').textContent, /Story/);
 });
