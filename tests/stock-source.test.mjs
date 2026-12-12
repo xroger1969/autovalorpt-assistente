@@ -790,3 +790,17 @@ test('explicit full import restores ignored and new active IDs but not sold IDs'
   assert.deepEqual(full.items.map(item => item.id).sort(), ['ID8new01', 'ID8stock2']);
   assert.equal((await f.source.sync()).items.some(item => item.id === added.id), true);
 });
+test('normal catalogue sync includes new electrified stock and respects an earlier exclusion',async()=>{
+  const f=fixture();
+  await f.source.sync();
+  const omitted=car('ID8omit01',{sourceYear:2017});
+  f.data.items.push(omitted);
+  const review=await f.source.review();
+  assert.equal((await f.source.decide({revision:review.revision,mode:'choose',selectedIds:[]})).valid,true);
+  const added=car('ID8fresh1',{sourceYear:2024});
+  f.data.items.push(added);
+  const result=await f.source.sync({includeNewStock:true});
+  assert.equal(result.valid,true);
+  assert.ok(result.items.some(item=>item.id===added.id));
+  assert.ok(!result.items.some(item=>item.id===omitted.id));
+});

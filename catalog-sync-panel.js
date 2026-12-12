@@ -96,7 +96,7 @@
         data.status === 'running' && data.step === key ? 'em atualização' : 'por confirmar';
       if (key === 'catalog' && review.syncFollowupOnly(data)) outcome = 'dados conferidos; aprovação WhatsApp em acompanhamento automático';
       if (key === 'site' && validCount(value?.noPhotoCount) && value.noPhotoCount > 0) outcome += ' · ' + value.noPhotoCount + ' viatura(s) sem fotografias';
-      if (key === 'site' && validPhotoCount(value?.photoReviewPending) && value.photoReviewPending > 0) outcome += ' · ' + value.photoReviewPending + ' fotografia(s) por rever';
+      if (key === 'site' && validPhotoCount(value?.photoReviewPending) && value.photoReviewPending > 0) outcome += ' · ' + value.photoReviewPending + (value.photoReviewAutomatic?' fotografia(s) em processamento automático':' fotografia(s) por rever');
       if (key === 'site' && validPhotoCount(value?.photoReviewFailed) && value.photoReviewFailed > 0) outcome += ' · ' + value.photoReviewFailed + ' descarga(s) de fotografias falharam';
       append(list, 'li', name + ': ' + outcome + '.');
     }
@@ -176,9 +176,9 @@
     if (data.status === 'partial') {
       if (data.app?.electricFirst === false) changes.push('App EletriGO: ordem das viaturas a corrigir.');
       if (data.site?.electricFirst === false) changes.push('Site EletriGO: ordem das viaturas a corrigir.');
-      if (data.site?.reason === 'photos_pending' && validCount(data.site.noPhotoCount)) changes.push('Site EletriGO: ' + data.site.noPhotoCount + ' viatura(s) sem fotografias. A revisão/importação de fotografias está pendente; repetir a sincronização de stock não resolve.');
+      if (data.site?.reason === 'photos_pending' && !data.site.photoReviewAutomatic && validCount(data.site.noPhotoCount)) changes.push('Site EletriGO: ' + data.site.noPhotoCount + ' viatura(s) sem fotografias. A revisão/importação de fotografias está pendente; repetir a sincronização de stock não resolve.');
       else if (data.site?.reason !== 'photos_review_pending' && data.site?.confirmed !== true) changes.push('Site EletriGO: atualização por confirmar.');
-      if (validPhotoCount(data.site?.photoReviewPending) && data.site.photoReviewPending > 0) changes.push(data.site.photoReviewPending + ' fotografia(s) novas por preparar/rever no EletriGO. Abre Administração → Qualidade do catálogo → Fotografias de stock por rever.');
+      if (validPhotoCount(data.site?.photoReviewPending) && data.site.photoReviewPending > 0) changes.push(data.site.photoReviewAutomatic ? data.site.photoReviewPending+' fotografia(s) em processamento automático.' : data.site.photoReviewPending + ' fotografia(s) novas por preparar/rever no EletriGO. Abre Administração → Qualidade do catálogo → Fotografias de stock por rever.');
       if (validPhotoCount(data.site?.photoReviewFailed) && data.site.photoReviewFailed > 0) changes.push(data.site.photoReviewFailed + ' descarga(s) de fotografias falharam neste ciclo.');
       if (following) changes.push('Catálogo Meta: dados conferidos. O servidor continua a consultar a aprovação WhatsApp, mesmo com esta página fechada.');
       else if (data.catalog?.catalogConfirmed !== true) changes.push('Catálogo Meta / WhatsApp: atualização por confirmar.');
