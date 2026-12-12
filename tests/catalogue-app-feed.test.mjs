@@ -6,6 +6,7 @@ import { createStockSource, stockFeedCsv, stockFeedRow } from '../lib/stock-sour
 import { META_CATALOG_SOURCE_URLS } from '../lib/meta-catalog-source.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
 import stockHandler from '../api/stock.js';
+import { createWhatsAppCatalogFeed } from '../lib/whatsapp-catalog-feed.js';
 
 // Vercel builds expose the production environment. An injected source must
 // not leave its newly added private override reader connected to live Blob.
@@ -115,6 +116,35 @@ test('clients expecting Samucar keep their complete saved catalogue if that snap
   const legacy = await call(handler);
   assert.equal(legacy.code, 200);
   assert.equal(legacy.body.total, 1);
+});
+
+test('v3 and WhatsApp receive announced battery/range while legacy feeds retain their contract', async () => {
+  const rows = [car('ID8Qzoe01', { title: 'Renault Zoe Intens 50', brand: 'Renault', fuel: 'Elétrico',
+    batteryKwh: 52, advertisedRangeKm: 395 })];
+  const saved = snapshot(rows);
+  const samucar = { latest: async () => ({ checkedAt, revision: fingerprint('[]'), items: [] }) };
+  const blob = memoryBlob();
+  const options = { env: { VERCEL_ENV: 'production' }, storage: blob.storage,
+    source: { feed: async () => saved }, stockSource: { feed: async () => saved }, samucar };
+  const handler = createCatalogueAppFeed(options);
+  const modern = await call(handler, 'GET', { version: '3' });
+  assert.equal(modern.code, 200);
+  assert.equal(modern.body.items[0].batteryKwh, 52);
+  assert.equal(modern.body.items[0].advertisedRangeKm, 395);
+  assert.equal(modern.body.items[0].rangeKm, undefined);
+  assert.equal(modern.body.items[0].technicalSource, rows[0].link);
+  assert.equal(modern.body.items[0].description, undefined);
+  for (const version of ['1', '2']) {
+    const legacy = await call(handler, 'GET', { version });
+    assert.equal(legacy.code, 200);
+    assert.equal(legacy.body.items[0].batteryKwh, undefined);
+    assert.equal(legacy.body.items[0].fuel, 'Elétrico');
+  }
+  const whatsapp = await createWhatsAppCatalogFeed(options).snapshot(rows);
+  assert.match(whatsapp.items[0].description, /Bateria: 52 kWh/);
+  assert.match(whatsapp.items[0].description, /395 km \(ciclo não indicado\)/);
+  assert.doesNotMatch(whatsapp.items[0].description, /WLTP/);
+  assert.equal(whatsapp.vehicles[0].batteryKwh, 52);
 });
 
 test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or dropping ambiguous matches', async () => {

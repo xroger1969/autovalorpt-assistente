@@ -59,6 +59,20 @@ test('Samucar only accepts an empty hybrid list from a verified complete stock p
   assert.throws(() => parseSamucarHybrids(page([vehicle(1), vehicle(1)])), { code: 'samucar_stock_invalid_vehicle' });
 });
 
+test('Samucar reuses its authorised stock response for explicit technical facts without copying commercial text', () => {
+  const [item] = parseSamucarHybrids(page([vehicle(1, { description:
+    'Bateria útil: 13,6 kWh. Autonomia WLTP combinada: até 54 km. Financiamento disponível.' })]), 2026);
+  assert.equal(item.batteryKwh, 13.6);
+  assert.equal(item.batteryCapacityType, 'usable');
+  assert.equal(item.rangeKm, 54);
+  assert.equal(item.rangeStandard, 'WLTP');
+  assert.equal(item.technicalSource, item.url);
+  assert.equal(item.description, undefined);
+  assert.equal(validateSamucarHybrids([item], 2026), true);
+  assert.equal(validateSamucarHybrids([{ ...item, technicalSource: 'https://unrelated.test/' }], 2026), false);
+  assert.equal(validateSamucarHybrids([{ ...item, batteryKwh: '13.6' }], 2026), false);
+});
+
 test('Samucar refuses redirected, rewritten and malformed image or advert links', () => {
   for (const photo of [
     '//samucar.pt/api/images/migrated/123/1.jpg', `${ORIGIN}.unrelated.test${firstPhoto}`,

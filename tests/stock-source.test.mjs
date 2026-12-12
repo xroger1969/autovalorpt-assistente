@@ -34,6 +34,7 @@ const html = (items, count = items.length) => `<script id="__NEXT_DATA__" type="
 const advertHtml = (item, owner) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: {
   advertDetailsId: item.id, advert: { title: item.sourceTitle || 'Tesla Model 3', url: item.link, status: 'ACTIVE',
     price: { currency: 'EUR', value: item.price.split(' ')[0] }, seller: { sellerUrl: owner },
+    ...(item.advertDescription ? { description: item.advertDescription } : {}),
     images: { photos: (item.photos || [item.image_link]).map(url => ({ url })) } }
 } } })}</script>`;
 
@@ -102,6 +103,42 @@ test('real source sync preserves owner corrections and social projection but pru
   vehicles = catalogueVehicles(synced.items, [], synced.galleries);
   const restored = await edits.project(vehicles, { sourceOrigins: synced.sourceOrigins });
   assert.equal(restored.items.find(item => item.id === 'ID8stock1').price, 31000);
+});
+
+test('authorised detail facts survive snapshot sync and manual descriptions without inferring WLTP', async () => {
+  const f = fixture({ items: [car('ID8stock1', { advertDescription:
+    '<p>Bateria: 52 kWh</p><p>Autonomia: até 395 km</p><p>Financiamento disponível.</p>' }), car('ID8stock2')] });
+  let synced = await f.source.sync();
+  assert.equal(synced.valid, true);
+  const sourceRow = synced.items.find(item => item.id === 'ID8stock1');
+  assert.match(sourceRow.description, /Bateria: 52 kWh/);
+  assert.match(sourceRow.description, /395 km \(ciclo não indicado\)/);
+  assert.doesNotMatch(sourceRow.description, /Financiamento/);
+  const firstPhotos = [...synced.galleries.ID8stock1];
+  let vehicles = catalogueVehicles(synced.items, [], synced.galleries);
+  const sourceVehicle = vehicles.find(item => item.id === 'ID8stock1');
+  assert.equal(sourceVehicle.batteryKwh, 52);
+  assert.equal(sourceVehicle.rangeKm, undefined);
+  assert.equal(sourceVehicle.advertisedRangeKm, 395);
+  assert.equal(sourceVehicle.technicalSource, sourceVehicle.url);
+  assert.equal(sourceVehicle.description, undefined);
+  const edits = createStockOwnerEdits({ env, storage: f.blob.storage, now });
+  let context = { sourceOrigins: synced.sourceOrigins };
+  const review = await edits.review(vehicles, context);
+  await edits.save(vehicles, { action: 'save', id: 'ID8stock1', revision: review.revision,
+    changes: { description: 'Texto revisto pelo proprietário.' } }, context);
+  synced = await f.source.sync();
+  assert.equal(synced.valid, true);
+  assert.deepEqual(synced.galleries.ID8stock1, firstPhotos);
+  vehicles = catalogueVehicles(synced.items, [], synced.galleries);
+  context = { sourceOrigins: synced.sourceOrigins };
+  const projected = await edits.project(vehicles, context);
+  const edited = projected.items.find(item => item.id === 'ID8stock1');
+  assert.equal(edited.description, 'Texto revisto pelo proprietário.');
+  assert.equal(edited.batteryKwh, 52);
+  assert.equal(edited.advertisedRangeKm, 395);
+  assert.equal(edited.rangeKm, undefined);
+  assert.equal((await f.source.audit()).valid, true);
 });
 
 async function acceptReviewed(source) {
