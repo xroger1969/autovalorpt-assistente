@@ -31,6 +31,7 @@ As publicações Instagram, vídeos, dicas e Estados WhatsApp são escolhas manu
 | Abrir o atalho podia retomar uma rotina antiga de publicações em fila. | A abertura é de leitura; a retoma exige um clique do utilizador. | Consultar o painel não inicia nem retoma publicações. |
 | Um sucesso antigo podia aparecer ao lado de um diagnóstico posterior pendente sem explicar a diferença. | A mensagem identifica a última sincronização; a consulta atual indica quando há uma verificação posterior por confirmar. | O utilizador distingue o resultado de uma execução do estado consultado depois dela. |
 | Uma falha precoce na leitura da origem não passava pelo registo normal de diagnóstico. | O resultado é registado com motivo sanitizado e tipo de execução. | Os logs incluem também falhas anteriores à atualização dos destinos. |
+| O botão «Consultar estado» estava oculto no HTML, embora o seu funcionamento já existisse. | O botão fica visível dentro da área autenticada. | O utilizador pode atualizar a consulta sem iniciar uma nova sincronização. |
 
 ## Comportamento dos comandos
 
