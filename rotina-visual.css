@@ -1,0 +1,297 @@
+/* Visual layer for the stock dashboard. Application behaviour stays in the existing modules. */
+html:has(body.routine-ui) { background: #07111c; color-scheme: dark; }
+body.routine-ui {
+  --ui-background: #07111c;
+  --ui-surface: #0b1622;
+  --ui-panel: #112636;
+  --ui-panel-hover: #18374a;
+  --ui-orange: #ff7a00;
+  --ui-teal: #00e5d6;
+  --ui-text: #f6f8fa;
+  --ui-muted: #c2d2db;
+  --navy: #07111c;
+  --navy-light: #112636;
+  --gold: #ff7a00;
+  --line: #284354;
+  --muted: #c2d2db;
+  background: var(--ui-background);
+  color: var(--ui-text);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+.routine-ui [hidden] { display: none !important; }
+.routine-ui header { background: transparent; }
+.routine-ui .top, .routine-ui main { max-width: 760px; padding-inline: clamp(18px, 4.5vw, 32px); }
+.routine-ui .top { min-height: calc(86px + env(safe-area-inset-top)); gap: 16px; }
+.routine-ui .brand { color: var(--ui-text); font-size: clamp(24px, 4vw, 29px); }
+.routine-ui .brand span { color: var(--ui-orange); }
+.routine-ui main { padding-top: 20px; padding-bottom: max(44px, env(safe-area-inset-bottom)); }
+.routine-ui h1 { font-size: clamp(34px, 7.5vw, 48px); line-height: 1.1; letter-spacing: -.045em; }
+.routine-ui h2 { font-size: clamp(22px, 4.8vw, 28px); letter-spacing: -.035em; }
+.routine-ui h3 { line-height: 1.3; }
+.routine-ui .lead { font-size: 16px; line-height: 1.45; margin-top: 9px; color: var(--ui-muted); }
+.routine-ui button, .routine-ui input, .routine-ui select { font: inherit; }
+.routine-ui button, .routine-ui .link, .routine-ui .ms-action { border-radius: 12px; min-height: 46px; }
+.routine-ui button, .routine-ui .link { overflow-wrap: anywhere; }
+.routine-ui :is(button, a, input, select, summary):focus-visible {
+  outline: 3px solid var(--ui-teal);
+  outline-offset: 4px;
+}
+.routine-ui .signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0 8px 8px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 16px;
+}
+.routine-ui .signout::before,
+.routine-ui #syncNow::before,
+.routine-ui .quick-action::before,
+.routine-ui #chooseVehicle::before,
+.routine-ui #extraButton::before,
+.routine-ui .ui-row > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  display: block;
+  width: 32px;
+  height: 32px;
+  background-color: var(--ui-teal);
+  -webkit-mask: var(--ui-icon) center / contain no-repeat;
+  mask: var(--ui-icon) center / contain no-repeat;
+}
+.routine-ui .signout::before { --ui-icon: url('/assets/routine-ui/logout.svg'); width: 23px; height: 23px; }
+.routine-ui .card, .routine-ui .rows { background: var(--ui-surface); border-color: var(--line); }
+.routine-ui .login { margin-block: 4vh; padding: 28px; border-radius: 20px; }
+.routine-ui .login h1 { font-size: 32px; }
+.routine-ui input, .routine-ui select, .routine-ui .ms-picker input {
+  color: var(--ui-text);
+  background: var(--ui-panel);
+  border: 1px solid #446071;
+  border-radius: 10px;
+}
+.routine-ui input::placeholder { color: #a7bccb; opacity: 1; }
+.routine-ui input[type='checkbox'] { accent-color: var(--ui-teal); }
+.routine-ui .primary, .routine-ui .stock-pick .stock-pick-go,
+.routine-ui #manualStories .ms-publish {
+  background: var(--ui-orange);
+  border-color: var(--ui-orange);
+  color: var(--ui-background);
+  font-weight: 750;
+}
+.routine-ui .primary:disabled, .routine-ui .stock-pick-go:disabled {
+  background: #2b4353;
+  border-color: #2b4353;
+  color: var(--ui-muted);
+  opacity: 1;
+}
+.routine-ui .secondary, .routine-ui .link, .routine-ui .ms-action {
+  background: var(--ui-panel);
+  border-color: var(--line);
+  color: var(--ui-text);
+}
+.routine-ui .link { text-decoration: none; }
+.routine-ui .sync-action { margin-top: 24px; padding: 0; background: transparent; border: 0; border-radius: 0; }
+.routine-ui #syncNow {
+  --ui-icon: url('/assets/routine-ui/sync.svg');
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 16px;
+  border-radius: 18px;
+  font-size: clamp(20px, 4.6vw, 27px);
+  letter-spacing: -.025em;
+  line-height: 1.25;
+}
+.routine-ui #syncNow::before { width: 32px; height: 32px; background-color: currentColor; }
+.routine-ui #syncStatus, .routine-ui #checkStatus { margin-top: 10px; font-size: 13px; line-height: 1.5; }
+.routine-ui .sync-feedback { margin-top: 4px; }
+.routine-ui .sync-feedback > summary { min-height: 44px; padding: 8px 1px; color: var(--ui-muted); font-size: 14px; }
+.routine-ui .sync-feedback > summary > strong { font-size: inherit; }
+.routine-ui .sync-feedback > .details-body { margin: 0; padding: 16px 0; }
+.routine-ui .stock-pick { padding-top: 16px; margin-top: 16px; }
+.routine-ui .stock-pick h2 { font-size: 18px; letter-spacing: -.02em; }
+.routine-ui .quick-actions, .routine-ui .publication-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.routine-ui .quick-actions { margin-top: 22px; }
+.routine-ui .quick-action,
+.routine-ui #manualStories #chooseVehicle,
+.routine-ui .manual-editorial-action #extraButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  width: 100%;
+  min-width: 0;
+  min-height: 150px;
+  margin: 0;
+  padding: 22px 14px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  color: var(--ui-text);
+  background: var(--ui-panel);
+  font-size: clamp(17px, 3.8vw, 22px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+.routine-ui .quick-action::before,
+.routine-ui #chooseVehicle::before,
+.routine-ui #extraButton::before { width: 38px; height: 38px; }
+.routine-ui .stock-edit { --ui-icon: url('/assets/routine-ui/car.svg'); }
+.routine-ui .catalog-open { --ui-icon: url('/assets/routine-ui/grid.svg'); }
+.routine-ui #chooseVehicle { --ui-icon: url('/assets/routine-ui/play.svg'); }
+.routine-ui #extraButton { --ui-icon: url('/assets/routine-ui/bulb.svg'); }
+.routine-ui #manualStories #chooseVehicle:disabled,
+.routine-ui .manual-editorial-action #extraButton:disabled { opacity: .65; color: var(--ui-muted); }
+.routine-ui .publication-heading { margin-top: 30px; margin-bottom: 12px; }
+.routine-ui #publicationOverview { margin: 12px 0; font-size: 13px; line-height: 1.5; }
+.routine-ui .publication-actions > .action,
+.routine-ui .publication-actions > #manualStories { margin: 0; padding: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; }
+.routine-ui .publication-actions > #manualStories:has(#vehiclePicker:not([hidden]), #vehiclePreview:not([hidden]), #vehicleStatus:not(:empty), #pendingStories:not(:empty)),
+.routine-ui .publication-actions > .manual-editorial-action:has(#extraReview:not([hidden])) { grid-column: 1 / -1; }
+.routine-ui #pendingStories:empty, .routine-ui .ms-actions:empty { display: none; }
+.routine-ui #vehiclePicker, .routine-ui #vehiclePreview, .routine-ui #extraReview {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--ui-surface);
+}
+.routine-ui #manualStories > details.ms-preview > summary { padding: 6px 0 12px; }
+.routine-ui .ms-row { color: var(--ui-text); background: var(--ui-panel); border-color: var(--line); }
+.routine-ui .ms-row small, .routine-ui .ms-detail { color: var(--ui-muted); }
+.routine-ui .ms-list { gap: 10px; }
+.routine-ui .ms-message { font-size: 14px; }
+.routine-ui .ms-dialog {
+  padding: 24px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border-color: #446071;
+  box-shadow: 0 18px 60px #0008;
+}
+.routine-ui .ms-dialog::backdrop { background: #02080dc9; }
+.routine-ui .ms-dialog p { margin-top: 12px; color: var(--ui-muted); }
+.routine-ui .ms-dialog h2 { font-size: 24px; }
+.routine-ui .ui-row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.routine-ui #routineCalendar.ui-row { margin-top: 30px; }
+.routine-ui .advanced.ui-row { border-bottom: 1px solid var(--line); }
+.routine-ui .ui-row > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 14px 2px;
+  color: var(--ui-text);
+  font-size: clamp(17px, 3.8vw, 21px);
+  font-weight: 700;
+}
+.routine-ui .ui-row > summary > strong { min-width: 0; flex: 1; font-size: inherit; line-height: 1.3; }
+.routine-ui .ui-row > summary::before { width: 27px; height: 27px; }
+.routine-ui #routineCalendar > summary { --ui-icon: url('/assets/routine-ui/suggestions.svg'); }
+.routine-ui #destinationsPanel > summary { --ui-icon: url('/assets/routine-ui/layers.svg'); }
+.routine-ui .advanced.ui-row > summary { --ui-icon: url('/assets/routine-ui/settings.svg'); }
+.routine-ui summary::after { border-color: var(--ui-teal); }
+.routine-ui .ui-row > summary::after {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  margin-right: 5px;
+  transform: rotate(-45deg);
+}
+.routine-ui .ui-row[open] > summary::after { transform: rotate(45deg); }
+.routine-ui #destinationsPanel > summary #refreshButton {
+  flex: 0 1 auto;
+  margin-left: auto;
+  padding: 8px;
+  color: var(--ui-teal);
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: right;
+}
+.routine-ui .destinations-body { padding-bottom: 16px; }
+.routine-ui .destinations-body > .rows { margin-bottom: 0; }
+.routine-ui .rows { border-color: var(--line); border-radius: 14px; overflow-wrap: anywhere; }
+.routine-ui .rows > details > summary { padding: 16px; }
+.routine-ui .details-body { border-color: var(--line); }
+.routine-ui .details-body p, .routine-ui .hint, .routine-ui .time,
+.routine-ui .status, .routine-ui .channel-note, .routine-ui .stat span,
+.routine-ui .steps small, .routine-ui .stock-pick-row small { color: var(--ui-muted); }
+.routine-ui .badge { background: #1d3546; color: #d7e5ed; border-radius: 6px; }
+.routine-ui .badge.good { background: #0e3c33; color: #91e8c1; }
+.routine-ui .badge.pending { background: #412e1b; color: #ffd09b; }
+.routine-ui .badge.error { background: #4a252a; color: #ffb6ba; }
+.routine-ui #checkStatus.attention, .routine-ui #syncStatus.attention,
+.routine-ui .hint.attention, .routine-ui .status.attention { color: #ffd09b; }
+.routine-ui .notice:not(:empty), .routine-ui .stock-pick-match { background: #392b1d; color: #ffd09b; }
+.routine-ui .ms-message[data-tone='error'] { color: #ffb6ba; }
+.routine-ui .ms-message[data-tone='success'] { color: #91e8c1; }
+.routine-ui .stock-pick-row a, .routine-ui #editorialHistory a,
+.routine-ui .brand-cover { color: var(--ui-teal); }
+.routine-ui .advanced .rows { margin: 0 0 16px; }
+.routine-ui .advanced #syncHistoryPanel { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.routine-ui .stats { gap: 12px; }
+.routine-ui .stat { min-width: 0; padding: 6px 10px; }
+.routine-ui .stat strong { color: var(--ui-text); }
+.routine-ui .toolbar { gap: 12px; }
+.routine-ui #waTipSelect { width: 100%; padding: 10px; }
+.routine-ui .brand-covers { gap: 14px; }
+.routine-ui .calendar-entry > summary { min-height: 64px; }
+.routine-ui .calendar-preview, .routine-ui .editorial-caption { color: var(--ui-muted); }
+.routine-ui :is(img, video) { max-width: 100%; }
+
+@media (hover: hover) {
+  .routine-ui .quick-action:hover,
+  .routine-ui #manualStories #chooseVehicle:not(:disabled):hover,
+  .routine-ui .manual-editorial-action #extraButton:not(:disabled):hover,
+  .routine-ui .secondary:not(:disabled):hover,
+  .routine-ui .link:hover, .routine-ui .ms-row:not(:disabled):hover { background: var(--ui-panel-hover); }
+  .routine-ui #syncNow:not(:disabled):hover { background: #ff912b; }
+  .routine-ui .ui-row > summary:hover, .routine-ui .signout:hover { color: #fff; }
+}
+@media (max-width: 420px) {
+  .routine-ui .top { min-height: calc(76px + env(safe-area-inset-top)); }
+  .routine-ui main { padding-top: 16px; }
+  .routine-ui .quick-actions, .routine-ui .publication-actions { gap: 11px; }
+  .routine-ui .quick-action,
+  .routine-ui #manualStories #chooseVehicle,
+  .routine-ui .manual-editorial-action #extraButton { min-height: 142px; padding: 18px 11px; gap: 13px; }
+  .routine-ui .quick-action::before, .routine-ui #chooseVehicle::before,
+  .routine-ui #extraButton::before { width: 34px; height: 34px; }
+  .routine-ui .ui-row > summary { gap: 9px; min-height: 70px; }
+  .routine-ui .ui-row > summary::before { width: 24px; height: 24px; }
+  .routine-ui #destinationsPanel > summary #refreshButton { font-size: 13px; padding-inline: 5px; }
+  .routine-ui #vehiclePicker, .routine-ui #vehiclePreview, .routine-ui #extraReview { padding: 14px; }
+}
+@media (max-width: 350px) {
+  .routine-ui .top, .routine-ui main { padding-inline: 16px; }
+  .routine-ui #syncNow { font-size: 19px; gap: 10px; }
+  .routine-ui #syncNow::before { width: 27px; height: 27px; }
+  .routine-ui .quick-action,
+  .routine-ui #manualStories #chooseVehicle,
+  .routine-ui .manual-editorial-action #extraButton { font-size: 16px; }
+  .routine-ui .ui-row > summary { font-size: 16px; gap: 8px; }
+  .routine-ui #destinationsPanel > summary #refreshButton { max-width: 104px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routine-ui *, .routine-ui *::before, .routine-ui *::after { scroll-behavior: auto; animation: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  .routine-ui .quick-action, .routine-ui #chooseVehicle, .routine-ui #extraButton,
+  .routine-ui #syncNow { border: 1px solid ButtonText; }
+  .routine-ui .signout::before, .routine-ui #syncNow::before,
+  .routine-ui .quick-action::before, .routine-ui #chooseVehicle::before,
+  .routine-ui #extraButton::before, .routine-ui .ui-row > summary::before { background: ButtonText; }
+}

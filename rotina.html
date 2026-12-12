@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0B2030">
+  <meta name="theme-color" content="#07111C">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Stock AutoValor">
   <link rel="manifest" href="/manifest-stock-rapido.json">
@@ -145,6 +145,7 @@
     @media (max-width: 420px) { .section-head h2 { font-size: 19px; } .section-head button { padding-inline: 10px; } }
   </style>
   <link rel="stylesheet" href="/manual-stories.css?v=20261129-stock">
+  <link rel="stylesheet" href="/rotina-visual.css?v=20261212-eletrigo">
   <script src="/manual-stories.js?v=20261207-reset" defer></script>
   <script src="/editorial-preview.js?v=20261126-premium1" defer></script>
   <script src="/routine-calendar.js?v=20261206-manual" defer></script>
@@ -155,7 +156,7 @@
   <script src="/catalog-sync-panel.js?v=20261212-acompanhamento" defer></script>
   <script src="/rotina.js?v=20261212-acompanhamento" defer></script>
 </head>
-<body>
+<body class="routine-ui">
   <header><div class="top"><div class="brand">AutoValor<span>PT</span></div>
     <nav id="privateNav" aria-label="Sessão" hidden><button id="logoutButton" class="signout" type="button">Sair</button></nav>
   </div></header>
@@ -168,16 +169,10 @@
     </section>
     <section id="dashboardView" aria-labelledby="pageTitle" hidden>
       <h1 id="pageTitle">O meu stock</h1>
-      <p class="lead">App, site EletriGO e catálogo WhatsApp: sincronização automática prevista <strong>de hora a hora, das 08h00 às 20h00</strong>, hora de Portugal. Os resultados abaixo confirmam as execuções<span id="editorialLead"></span>.</p>
-      <div class="links"><a class="link" href="/stock-editar.html">Editar as minhas viaturas</a><a class="link" href="/app/index.html" target="_blank" rel="noopener">Abrir app do catálogo</a></div>
-      <section class="card action" aria-label="Sincronizar stock agora">
+      <p class="lead">Automático · 08h–20h</p>
+      <section class="card action sync-action" aria-label="Sincronizar stock agora">
         <button id="syncNow" class="primary" type="button" aria-describedby="syncStatus syncChanges" disabled>Sincronizar tudo</button>
-        <p class="hint">Atualiza a app, o site EletriGO e o catálogo Meta / WhatsApp a partir das três origens. Mantém as viaturas que retiraste ou ignoraste fora da sincronização. Os anúncios nas origens são apenas consultados.</p>
         <p id="syncStatus" class="status" role="status" aria-atomic="true"></p>
-        <p id="syncCurrentNotice" class="hint" role="status"></p>
-        <p id="syncAutomaticStatus" class="hint" role="status"></p>
-        <ul id="syncDestinationSummary" class="sync-destinations" aria-label="Resultado da última sincronização por destino"></ul>
-        <p id="syncChanges" class="hint" role="status"></p>
         <p id="checkStatus" class="status" role="status" aria-atomic="true"></p>
         <section id="stockSelection" class="stock-pick" aria-labelledby="stockPickTitle">
           <h2 id="stockPickTitle">Novas viaturas do Standvirtual</h2>
@@ -196,6 +191,14 @@
           </div>
           <p id="stockPickResult" role="status" class="hint"></p>
         </section>
+        <details class="sync-feedback">
+          <summary><strong>Detalhes da sincronização</strong></summary>
+          <div class="details-body">
+        <p class="hint">Atualiza a app, o site EletriGO e o catálogo Meta / WhatsApp a partir das três origens. Mantém as viaturas que retiraste ou ignoraste fora da sincronização. Os anúncios nas origens são apenas consultados.</p>
+        <p id="syncCurrentNotice" class="hint" role="status"></p>
+        <p id="syncAutomaticStatus" class="hint" role="status"></p>
+        <ul id="syncDestinationSummary" class="sync-destinations" aria-label="Resultado da última sincronização por destino"></ul>
+        <p id="syncChanges" class="hint" role="status"></p>
         <details id="stockActionDetails" class="action-details">
           <summary>Operações adicionais e publicações</summary>
           <div class="details-body">
@@ -211,18 +214,17 @@
             <p id="manualOutcome" class="status"></p>
           </div>
         </details>
+          </div>
+        </details>
       </section>
-      <details class="card" id="syncHistoryPanel">
-        <summary><strong>Histórico das sincronizações atuais</strong></summary>
-        <div class="details-body">
-          <p id="syncHistoryNote" class="hint"></p>
-          <ol id="syncHistoryList" class="steps" aria-label="Sincronizações automáticas e manuais"></ol>
-        </div>
-      </details>
-      <h2>Publicações manuais</h2>
-      <p id="publicationOverview" class="hint" role="status">Escolhe o conteúdo que queres preparar e publicar.</p>
+      <div class="quick-actions" aria-label="Acessos ao stock">
+        <a class="link quick-action stock-edit" href="/stock-editar.html">Editar viaturas</a>
+        <a class="link quick-action catalog-open" href="/app/index.html" target="_blank" rel="noopener">Abrir catálogo</a>
+      </div>
+      <h2 class="publication-heading">Publicar</h2>
+      <div class="publication-actions">
       <section class="card action" id="manualStories" data-collapsible-preview aria-label="Vídeos de viaturas"></section>
-      <section class="card action" aria-label="Publicação criativa extra">
+      <section class="card action manual-editorial-action" aria-label="Publicação criativa extra">
         <button id="extraButton" type="button" class="primary" aria-controls="extraReview" aria-expanded="false" disabled>Preparar publicação extra</button>
         <p id="extraTitle" class="hint"></p>
         <div id="extraReview" hidden>
@@ -239,7 +241,9 @@
         </div>
         <p id="extraStatus" role="status" aria-live="polite" class="hint"></p>
       </section>
-      <details id="routineCalendar" class="card calendar">
+      </div>
+      <p id="publicationOverview" class="hint" role="status">Escolhe o conteúdo que queres preparar e publicar.</p>
+      <details id="routineCalendar" class="card calendar ui-row">
         <summary><strong id="calendarHeading">Conteúdos da semana</strong></summary>
         <div class="details-body">
           <p id="calendarStatus" class="status" role="status" aria-live="polite"></p>
@@ -247,11 +251,14 @@
           <button id="calendarRefresh" class="secondary" type="button">Atualizar calendário</button>
         </div>
       </details>
-      <div class="section-head"><h2>Consulta atual dos destinos</h2><button id="refreshButton" class="secondary" type="button">Consultar estado</button></div>
+      <p id="dashboardStatus" class="status notice" role="status"></p>
+      <details id="destinationsPanel" class="card ui-row">
+        <summary><strong>Destinos</strong><button id="refreshButton" class="secondary" type="button">Consultar estado</button></summary>
+        <div class="destinations-body">
       <p class="hint">Os resultados seguintes mostram a consulta mais recente de cada destino. Uma nova verificação pode encontrar alterações posteriores à última sincronização.</p>
       <p class="hint"><strong>Regra permanente: 100% elétricos primeiro, híbridos depois.</strong> Aplica-se a todas as origens e às atualizações automáticas e manuais.</p>
       <p class="hint"><strong>O teu Standvirtual tem prioridade.</strong> Quando a mesma viatura aparece nas duas contas, usamos o anúncio da AutoValorPT, com o seu preço e fotografias, uma única vez.</p>
-      <p id="readAt" class="time"></p><p id="dashboardStatus" class="status notice" role="status"></p>
+      <p id="readAt" class="time"></p>
       <div class="rows">
         <details><summary><strong>Catálogo WhatsApp</strong><span class="catalog-badges"><span id="catalogBadge" class="badge">Por consultar</span><span id="catalogApprovalBadge" class="badge" hidden></span></span></summary>
           <div class="details-body">
@@ -334,8 +341,20 @@
           </div>
         </details>
       </div>
-      <details class="card advanced"><summary>Mais detalhes e definições</summary>
+        </div>
+      </details>
+      <details class="card advanced ui-row"><summary><strong>Detalhes e definições</strong></summary>
       <div class="rows">
+      <details class="card" id="syncHistoryPanel">
+        <summary><strong>Histórico das sincronizações atuais</strong></summary>
+        <div class="details-body">
+          <p id="syncHistoryNote" class="hint"></p>
+          <ol id="syncHistoryList" class="steps" aria-label="Sincronizações automáticas e manuais"></ol>
+        </div>
+      </details>
+        <details class="routine-guide"><summary><strong>Como funciona</strong></summary>
+          <div class="details-body"><p class="lead">App, site EletriGO e catálogo WhatsApp: sincronização automática prevista <strong>de hora a hora, das 08h00 às 20h00</strong>, hora de Portugal. Os resultados abaixo confirmam as execuções<span id="editorialLead"></span>.</p></div>
+        </details>
         <details id="historyPanel"><summary><strong>Arquivo da rotina antiga das 08h00</strong><span id="cycleBadge" class="badge">Arquivo</span></summary>
           <div class="details-body"><p class="hint">Registos da rotina anterior, incluindo as etapas de publicações. A sincronização atual da app, do site e do catálogo WhatsApp é apresentada no histórico acima.</p><p id="cycleSummary" class="status"></p><p id="cycleTime" class="time"></p><p id="latestCycle" class="time"></p>
             <div class="toolbar"><label for="cycleDay">Dia do arquivo <input id="cycleDay" type="date"></label><button id="todayButton" class="secondary" type="button">Hoje</button></div>
