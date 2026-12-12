@@ -28,7 +28,7 @@ As publicações Instagram, vídeos, dicas e Estados WhatsApp são escolhas manu
 | Guardar a seleção atualizava diretamente a Meta sem passar pelo processo de confirmação do site. | A seleção guardada inicia o mesmo processo de app, site e Meta usado pelo sincronizador. | Os três destinos ficam associados ao mesmo acompanhamento e registo. |
 | Falhas na fila de sincronização podiam confundir uma seleção guardada com um resultado final nos destinos. | A resposta distingue seleção guardada, sincronização em fila e atualização pendente. | Uma pendência posterior não é apresentada como perda da seleção nem como sucesso confirmado. |
 | O resumo do stock misturava avisos de Stories, Estados e publicações com os destinos do stock. | Resumos separados para sincronização e publicações manuais. | Uma publicação pendente continua visível na sua área, sem representar uma falha do catálogo. |
-| Abrir o atalho podia retomar uma rotina antiga de publicações em fila. | A abertura é de leitura; a retoma exige um clique do utilizador. | Consultar o painel não inicia nem retoma publicações. |
+| Abrir o atalho podia retomar uma rotina antiga de publicações em fila. | A abertura é de leitura; a retoma exige um clique do utilizador. | Abrir o painel não inicia nem retoma publicações. |
 | Um sucesso antigo podia aparecer ao lado de um diagnóstico posterior pendente sem explicar a diferença. | A mensagem identifica a última sincronização; a consulta atual indica quando há uma verificação posterior por confirmar. | O utilizador distingue o resultado de uma execução do estado consultado depois dela. |
 | Uma falha precoce na leitura da origem não passava pelo registo normal de diagnóstico. | O resultado é registado com motivo sanitizado e tipo de execução. | Os logs incluem também falhas anteriores à atualização dos destinos. |
 | O botão «Consultar estado» estava oculto no HTML, embora o seu funcionamento já existisse. | O botão fica visível dentro da área autenticada. | O utilizador pode atualizar a consulta sem iniciar uma nova sincronização. |
@@ -40,8 +40,8 @@ As publicações Instagram, vídeos, dicas e Estados WhatsApp são escolhas manu
 | **Sincronizar tudo** | Lê as origens e atualiza os destinos, respeitando exclusões. Pode ser usado novamente depois de uma execução concluída. |
 | **Incluir todas as novas viaturas** | Inclui apenas o lote pendente mostrado ao utilizador e inicia a atualização dos três destinos. |
 | **Sincronizar seleção** | Guarda os anúncios escolhidos e acompanha a sua propagação ao site, app e WhatsApp. |
-| **Repor retiradas e sincronizar** | Depois da confirmação, volta a incluir viaturas ainda ativas nas origens que tenham sido retiradas ou ignoradas localmente. Mantém as edições manuais. |
-| **Consultar estado** | Atualiza os registos apresentados; não inicia uma importação nem publica conteúdos. |
+| **Repor retiradas e sincronizar** | Depois da confirmação, volta a incluir viaturas ainda ativas nas origens que tenham sido retiradas ou ignoradas localmente. Mantém as edições de preço, descrição e fotografias; remove intencionalmente as marcações de indisponibilidade, ocultação e exclusão local. |
+| **Consultar estado** | Atualiza os registos apresentados sem iniciar uma nova sincronização de stock. Se houver uma publicação manual já autorizada nesta sessão, o acompanhamento desse pedido pode prosseguir. |
 | **Arquivo da rotina antiga das 08h00** | Consulta histórica independente da sincronização atual. |
 | **Publicações manuais** | Preparação, revisão e publicação pelos controlos próprios, mantendo a escolha do utilizador. |
 
@@ -54,6 +54,30 @@ Os logs de 12 de dezembro confirmavam uma execução parcial às 08h00, seguida 
 A auditoria autenticada no TinyFish confirmou 26 viaturas na app e no site, sendo 3 elétricos e 23 híbridos, e as publicações criativas pausadas. O teste navegou pelos detalhes e pelo histórico sem iniciar sincronizações, publicar ou modificar viaturas.
 
 Foi também identificado um diagnóstico da Meta posterior ao sucesso das 10h08: a verificação de publicação da nova versão assinalou `stock_source_changed` às 10h20. A atualização dos dados técnicos alterara a projeção das origens, exigindo uma nova sincronização. Uma execução posterior, às 10h30, já confirmou a origem e o site, ficando com a importação da Meta em processamento. Estes resultados pertencem a momentos diferentes; o painel não deve esconder a pendência mais recente atrás de um sucesso anterior.
+
+### Resultado final após publicação
+
+As correções foram publicadas através da [PR #117](https://github.com/xroger1969/autovalorpt-assistente/pull/117), commit `49f65d586e55e31a3ba2580f110eaef7a3ac57fe`. O endereço habitual passou a servir esta versão em produção.
+
+A pendência das 10h30 ficou resolvida: a execução automática das **10h45m21s** terminou com `catalog_matches`, site sincronizado e 26 viaturas. A verificação da plataforma das **10h46m40s** confirmou 26 esperadas e 26 existentes na Meta, zero artigos em falta, extra, rejeitados ou com erros de imagem; o site confirmou 26 correspondências e zero viaturas sem fotografia.
+
+Na [verificação autenticada final com TinyFish](https://agent.tinyfish.ai/runs/1bc57c4a-1ff8-4710-823a-96ecb039358d), foi executada uma única sincronização normal. Terminou às **10h50m10s**, confirmada também pelos logs do servidor na versão publicada:
+
+| Verificação final | Resultado observado |
+|---|---|
+| Stock | 26 viaturas: 3 elétricos e 23 híbridos |
+| App / catálogo disponibilizado à app | Conferido |
+| Site EletriGO | Sincronizado, com elétricos primeiro |
+| Catálogo Meta / WhatsApp | `catalog_matches`, sem revisão de fotografias pendente |
+| Viaturas removidas nesta execução | 0 |
+| Botão durante a execução | «A sincronizar…», desativado; reativado após conclusão |
+| Histórico | Manual das 10h50 e automática das 10h45 conservadas e identificadas |
+| Aviso antigo no resumo atual | Ausente; arquivo identificado como rotina antiga |
+| Consulta | Botão «Consultar estado» visível |
+| Reposição | Confirmação desmarcada; botão desativado; operação não utilizada |
+| Publicações | Criativas pausadas; publicação social manual; nenhum conteúdo publicado pelo teste |
+
+O agente visual referiu uma aparência inicialmente ambígua do botão de reposição. A revisão do HTML confirmou que o botão já nasce com `disabled`, e o controlador mantém a desativação enquanto a caixa não estiver assinalada. O teste confirmou o estado desativado no final; não ficou demonstrada uma ativação indevida. Não foram realizados testes em dimensões móveis nesta sessão.
 
 ## Validação das alterações
 
