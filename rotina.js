@@ -19,8 +19,6 @@
   let viewedCycle = null; let historyVersion = 0; let lastSearch = null;
   let editorialPost = null;
   let channelCheck = null, stockCheck = null, currentCycle = null, pendingManualStories = 0, calendarState = '';
-  const fromShortcut = typeof location !== 'undefined' &&
-    (location.pathname === '/stock-rapido.html' || location.hash === '#atalho');
   const count = value => Number.isSafeInteger(value) && value >= 0 && value <= 5000 ? String(value) : '—';
   const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && Number.isFinite(Date.parse(`${value}T12:00:00Z`)) && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
   const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -82,7 +80,7 @@
       // Finish it, then fetch the new counts instead of joining stale work.
       if (dashboardRequest) await dashboardRequest;
       if (authenticated && current === generation) await Promise.all([refresh(), globalThis.AutoValorStockSelection.refresh()]);
-    });
+    }, showCheckOverview);
     globalThis.AutoValorRoutineCalendar?.setSession(value, expire);
     globalThis.AutoValorWhatsappEditorial?.setSession(value, expire);
     globalThis.AutoValorExtraEditorial.setSession(value, expire, refreshAll);
@@ -95,7 +93,7 @@
     if (!value) {
       channelCheck = null; stockCheck = null; currentCycle = null; pendingManualStories = 0; calendarState = '';
       viewedCycle = null; lastSearch = null; historyVersion++; followingToday = true;
-      verifying = false; manualRequest = null; dashboardRequest = null; setBusy(false); text('checkStatus', '');
+      verifying = false; manualRequest = null; dashboardRequest = null; setBusy(false); text('checkStatus', ''); text('publicationOverview', ''); text('syncCurrentNotice', '');
       $('stockActionDetails').open = false; text('manualHint', ''); text('checkDetails', '');
       manualRead++; manualAction = ''; acceptedDay = ''; submitting = false; followRequest = false; lastResume = 0;
       manualInProgress = false; manualPollingUntil = 0; lastDashboardRead = 0;
@@ -181,7 +179,7 @@
     if (!authenticated || submitting) return;
     const version = generation;
     const success = await readManualStatus();
-    if (success && version === generation && !verifying && (fromShortcut || followRequest) &&
+    if (success && version === generation && !verifying && followRequest &&
         manualAction === 'resume' && Date.now() - lastResume > 90000) await submitManual();
   }
   function catalogueStockSummary(data) {
@@ -208,8 +206,17 @@
     const current = stockCheck?.day === today() ? stockCheck : null;
     const alerts = [...channelCheck.alerts];
     if (current?.unavailable) alerts.unshift('Catálogo das três origens por consultar');
-    if (current?.manualMissing) alerts.push('Atualização manual por consultar');
-    if (pendingManualStories > 0) alerts.unshift(pendingManualStories === 1 ? 'Story manual por confirmar' : 'Stories manuais por confirmar');
+    const sync = globalThis.AutoValorCatalogSync.getState?.();
+    if (sync?.status === 'failed') alerts.push('Última sincronização não concluída');
+    else if (sync?.status === 'partial') alerts.push('Última sincronização com resultados por confirmar');
+    text('syncCurrentNotice', sync?.status === 'finished' && alerts.length && channelCheck.checkedAt > Date.parse(sync.updatedAt)
+      ? 'Uma verificação posterior à última sincronização encontrou pontos por confirmar. Consulta o resumo atual abaixo.' : '');
+    const publicationAlerts = [...(channelCheck.publicationAlerts || [])];
+    if (current?.manualMissing) publicationAlerts.push('Atualização manual por consultar');
+    if (pendingManualStories > 0) publicationAlerts.unshift(pendingManualStories === 1 ? 'Story manual por confirmar' : 'Stories manuais por confirmar');
+    text('publicationOverview', publicationAlerts.length
+      ? 'Publicações manuais · A rever: ' + [...new Set(publicationAlerts)].join(' · ') + '.'
+      : 'As publicações ficam à tua escolha. O catálogo WhatsApp é atualizado pela sincronização; os Estados são partilhados manualmente.');
     const inventory = channelCheck.inventory;
     const line = [];
     if (inventory) {
@@ -219,7 +226,7 @@
     } else alerts.unshift('Stock das três origens por consultar');
     text('checkDetails', current?.detail || '');
     if (alerts.length) line.push(...new Set(alerts));
-    else line.push('Verificação concluída');
+    else line.push(sync?.status === 'running' ? 'Sincronização em curso' : 'Verificação concluída');
     if (current?.time) line.push(current.time);
     const element = $('checkStatus');
     element.className = 'status' + (alerts.length ? ' attention' : '');
@@ -244,7 +251,7 @@
     if (result?.status === 'preview_failed') return { text: 'com falha na preparação do vídeo', tone: 'error' };
     if (ISSUES.has(result?.status) || result?.ok === false && !GOOD.has(result?.status))
       return { text: 'por confirmar no Instagram', tone: 'error' };
-    if (data.configuration?.enabled !== true) return { text: 'com rotina desativada', tone: 'pending' };
+    if (data.configuration?.enabled !== true) return { text: 'com publicação desativada ou por configurar', tone: 'pending' };
     const good = ['published', 'mapped', 'no_new_stock', 'expired', 'daily_limit_reached', 'canceled'].includes(result?.status);
     const title = result?.status === 'published' || result?.status === 'mapped' ? 'publicada' :
       result?.status === 'no_new_stock' ? 'sem novidades' : result ? label(result).toLowerCase() : 'por confirmar';
@@ -254,12 +261,12 @@
     const state = publicationState(data);
     return state.tone === 'good' || !data?.active && data?.lastResult?.status === 'reset' && state.text === 'a aguardar escolha manual' ? '' : name + ' ' + state.text;
   }
-  function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, cycle, cycleError, destinations }) {
+  function updateCheckOverview({ inventory, catalog, photos, stories, editorial, whatsapp, destinations }) {
     const alerts = [];
+    const publicationAlerts = [publicationAttention('Story', stories), publicationAttention('Fotografia', photos)];
     const diagnostic = catalog?.lastResult;
     const stamp = Date.parse(diagnostic?.checkedAt || diagnostic?.at);
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
-    alerts.push(publicationAttention('Story', stories), publicationAttention('Fotografia', photos));
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
     if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
@@ -273,33 +280,21 @@
     if (inventory && currentDiagnostic && !catalog.active && Number.isSafeInteger(diagnostic.actualCount) &&
         diagnostic.actualCount !== inventory.total) alerts.push('Contagem do catálogo WhatsApp por atualizar');
     const wa = whatsapp?.active;
-    if (!whatsapp || whatsapp.ok === false) alerts.push('Estado WhatsApp por consultar');
-    else if (wa || whatsapp.blocked || !whatsapp.device?.valid ||
+    if (!whatsapp || whatsapp.ok === false) publicationAlerts.push('Estado WhatsApp por consultar');
+    else if (wa || whatsapp.blocked ||
         ['closed_without_publication_confirmation', 'unknown'].includes(whatsapp.lastResult?.status))
-      alerts.push('Estado WhatsApp por confirmar');
-    if (!editorial || editorial.ok === false) alerts.push('Publicações criativas por consultar');
-    else if ($('editorialBadge').className !== 'badge good') alerts.push('Publicações criativas · ' + $('editorialBadge').textContent.toLowerCase());
-    if (cycleError || cycle?.ok === false) alerts.push('Rotina das 08h00 por consultar');
-    else if (cycle?.stalled || ['blocked', 'interrupted'].includes(cycle?.status) || cycle?.status === 'finished' && !cycle.verification)
-      alerts.push('Rotina das 08h00 por confirmar');
-    else if (cycle?.status === 'not_started' &&
-        Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hourCycle: 'h23' }).format(new Date())) >= 8)
-      alerts.push('Rotina das 08h00 sem registo');
-    if (cycle?.status === 'finished') {
-      for (const name of finalIssues(cycle)) {
-        const service = { 'Stories': stories, fotografias: photos, 'catálogo': catalog }[name];
-        // A confirmed cached MP4 resolves a rendering failure, but never
-        // proves publication or hides an uncertain Meta submission.
-        if (name === 'Stories' && storyVideoRecovered(stories) &&
-            videoTimedOut(cycle.verification?.story)) continue;
-        // A later successful channel check supersedes a morning report.
-        const latest = Date.parse(service?.lastResult?.checkedAt || service?.lastResult?.at);
-        if (Number.isFinite(latest) && latest > Date.parse(cycle.updatedAt)) continue;
-        const topic = { Stories: 'Story', fotografias: 'Fotografia', 'catálogo': 'Catálogo WhatsApp' }[name];
-        if (topic && !alerts.some(item => item.startsWith(topic))) alerts.push(topic + ' por confirmar');
-      }
-    }
-    channelCheck = { inventory, alerts: alerts.filter(Boolean) };
+      publicationAlerts.push('Estado WhatsApp por confirmar');
+    if (!editorial || editorial.ok === false) publicationAlerts.push('Publicações criativas por consultar');
+    else if ($('editorialBadge').className !== 'badge good') publicationAlerts.push('Publicações criativas · ' + $('editorialBadge').textContent.toLowerCase());
+    // The retired morning workflow is an archive. Its missing or failed runs
+    // cannot describe today's independently verified stock or publications.
+    const alertTimes = [
+      alerts.some(item => /catálogo WhatsApp/i.test(item)) ? stamp : NaN,
+      alerts.some(item => item.startsWith('Site EletriGO')) ? Date.parse(destinations?.siteCheckedAt) : NaN,
+      alerts.some(item => item.startsWith('App iPhone')) ? Date.parse(destinations?.appCheckedAt) : NaN,
+    ].filter(Number.isFinite);
+    channelCheck = { inventory, checkedAt: alertTimes.length ? Math.max(...alertTimes) : null,
+      alerts: alerts.filter(Boolean), publicationAlerts: publicationAlerts.filter(Boolean) };
     showCheckOverview();
   }
   async function verifyPanel(checkStock) {
@@ -353,13 +348,19 @@
   }
   function showCycle(data, error) {
     const list = $('stepsList'); list.replaceChildren();
+    if (!error && data?.status === 'archive') {
+      badge('cycleBadge', 'Arquivo', 'neutral');
+      text('cycleSummary', 'Abre este arquivo para consultar uma execução da rotina antiga.');
+      text('cycleTime', '');
+      return;
+    }
     const verificationIssues = error ? [] : finalIssues(data);
     if (error) { badge('cycleBadge', 'Leitura indisponível', 'error'); text('cycleSummary', errorText(error)); text('cycleTime', ''); }
     else {
       const pending = verificationIssues.length > 0 || STEPS.some(([key]) => { const r = data.results?.[key]; return !r || r.ok === false || r.remaining > 0 || !GOOD.has(r.status) && !(r.status === 'checked' && r.catalogConfirmed === true); });
-      const title = data.stalled ? 'Execução sem avanço confirmado' : ({ not_started: 'Ainda não iniciada', queued: 'Próxima etapa em fila', running: 'Em execução', finished: pending ? 'Terminada com pendências' : 'Etapas do servidor terminadas', blocked: 'Execução bloqueada', interrupted: 'Execução interrompida', production_only: 'Disponível em produção' }[data.status] || 'Resultado por confirmar');
-      badge('cycleBadge', title, ['blocked', 'interrupted'].includes(data.status) || data.stalled ? 'error' : 'pending');
-      text('cycleSummary', data.status === 'not_started' ? 'Não há uma execução registada para este dia. O horário previsto não comprova que a rotina tenha começado.' : data.status === 'finished' ? 'Consulte o resultado de cada etapa. Os Estados WhatsApp são acompanhados separadamente.' : data.stalled ? 'É necessário confirmar a operação antes de repetir qualquer publicação.' : `Dia da execução: ${data.day || $('cycleDay').value}.`);
+      const title = data.stalled ? 'Execução sem avanço confirmado' : ({ not_started: 'Sem registo antigo neste dia', queued: 'Próxima etapa em fila', running: 'Em execução', finished: pending ? 'Terminada com pendências' : 'Etapas do servidor terminadas', blocked: 'Execução bloqueada', interrupted: 'Execução interrompida', production_only: 'Disponível em produção' }[data.status] || 'Resultado por confirmar');
+      badge('cycleBadge', title, data.status === 'not_started' ? 'neutral' : ['blocked', 'interrupted'].includes(data.status) || data.stalled ? 'error' : 'pending');
+      text('cycleSummary', data.status === 'not_started' ? 'Não há um registo da rotina antiga neste dia. Consulta o histórico das sincronizações atuais para verificar a app, o site e o catálogo WhatsApp.' : data.status === 'finished' ? 'Resultado histórico de cada etapa da rotina antiga. Os Estados WhatsApp são acompanhados separadamente.' : data.stalled ? 'É necessário confirmar esta operação antiga antes de repetir qualquer publicação.' : `Dia da execução antiga: ${data.day || $('cycleDay').value}.`);
       if (data.status === 'finished' && !pending) badge('cycleBadge', title, 'good');
       text('cycleTime', data.startedAt ? `Início: ${date(data.startedAt)} · Último registo: ${date(data.updatedAt)}.` : '');
     }
@@ -449,7 +450,7 @@
     const detail = showReason && Object.hasOwn(reason, r.reason) ? ' ' + reason[r.reason] : '';
     const metaCode = showReason && Number.isSafeInteger(r.metaCode) && r.metaCode > 0 ? ` Código Meta ${r.metaCode}.` : '';
     const stamp = active?.startedAt || (!active && r?.at);
-    text(id, `${title}: ${outcome}.${detail}${metaCode}\nRotina ${data?.configuration?.enabled === true ? 'ativa' : 'desativada ou por configurar'}.${access}${stamp ? ` ${active ? 'Início' : 'Último resultado'}: ${date(stamp)}.` : ''}${/^ID[A-Za-z0-9]{5,30}$/.test(reference?.id || '') ? ` Viatura ${reference.id}.` : ''}`);
+    text(id, `${title}: ${outcome}.${detail}${metaCode}\nPublicação manual ${data?.configuration?.enabled === true ? 'disponível' : 'indisponível ou por configurar'}.${access}${stamp ? ` ${active ? 'Início' : 'Último resultado'}: ${date(stamp)}.` : ''}${/^ID[A-Za-z0-9]{5,30}$/.test(reference?.id || '') ? ` Viatura ${reference.id}.` : ''}`);
   }
   function showWhatsapp(data, error) {
     if (error) {
@@ -466,7 +467,7 @@
     if (active || data?.blocked) {
       title = active?.kind === 'withdrawal' ? ({ reserved: 'Retirada reservada', deleting: 'Eliminação por confirmar', unknown: 'Retirada incerta — não repetir' }[active.phase] || 'Retirada por concluir') : ({ reserved: 'Vídeo reservado', publishing: 'Publicação por confirmar', unknown: 'Resultado incerto — não repetir' }[active?.phase] || 'Tentativa por concluir');
       if (active?.phase === 'unknown') stateKind = 'error';
-    } else if (!device) title = 'Dispositivo por autorizar';
+    } else if (!device) { title = 'Partilha manual'; stateKind = 'good'; }
     else if (!device.valid) { title = device.revokedAt ? 'Acesso aos vídeos revogado' : 'Acesso aos vídeos expirado ou inválido'; stateKind = 'error'; }
     else if (removal?.status === 'observed_removed') { title = 'Eliminação observada'; stateKind = 'good'; }
     else if (removal?.status === 'closed_without_removal_confirmation') title = 'Retirada encerrada sem confirmação';
@@ -482,10 +483,11 @@
   async function loadHistory() {
     if (!authenticated || !$('historyPanel').open || !viewedCycle) return;
     const { day, current } = viewedCycle;
+    if (current?.status === 'archive') return;
     const currentDay = today();
     if (day !== currentDay || !current || current.startedAt) {
       text('latestCycle', day !== currentDay ? 'Os outros resultados mostram a verificação mais recente de cada canal.'
-        : current?.startedAt ? 'Última execução encontrada: ' + date(current.startedAt) + '.' : 'Última execução por confirmar.');
+        : current?.startedAt ? 'Último registo da rotina antiga: ' + date(current.startedAt) + '.' : 'Último registo antigo por confirmar.');
       return;
     }
     if (lastSearch?.day === day) { text('latestCycle', lastSearch.message); return; }
@@ -501,7 +503,7 @@
         const previousDay = prior.toISOString().slice(0, 10);
         const previous = await api(url('morning-flow', 'status', previousDay));
         if (!relevant()) return;
-        if (previous.startedAt) { message = 'Última execução encontrada: ' + date(previous.startedAt) + '. Escolhe ' + previousDay + ' para ver as etapas.'; break; }
+        if (previous.startedAt) { message = 'Último registo da rotina antiga: ' + date(previous.startedAt) + '. Escolhe ' + previousDay + ' para ver as etapas.'; break; }
       }
       lastSearch = { day, message }; text('latestCycle', message);
     } catch (error) {
@@ -663,7 +665,8 @@
     // of a complete, matching catalogue. Keep the gallery pending separately.
     const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && (['synced', 'mismatch'].includes(siteStatus) ||
       siteMatches && ['photos_pending', 'photo_coverage_unverified'].includes(site?.reason)));
-    return { app: appStatus, site: siteStatus, appOrder, siteOrder };
+    return { app: appStatus, site: siteStatus, appOrder, siteOrder,
+      appCheckedAt: app?.checkedAt || data?.checkedAt, siteCheckedAt: site?.checkedAt || data?.checkedAt };
   }
   function refresh() {
     if (!authenticated) return;
@@ -681,7 +684,8 @@
     // Dashboard status endpoints are read-only. Recheck only transient failures
     // once, without restarting stock synchronisation or publishing any content.
     const sections = [
-      ['rotina das 08h00', () => api(url('morning-flow', 'status', day))],
+      ['arquivo da rotina antiga', () => $('historyPanel').open
+        ? api(url('morning-flow', 'status', day)) : Promise.resolve({ ok: true, status: 'archive', day })],
       ['catálogo WhatsApp', () => api(url('meta-catalog', 'status'))],
       ['fotografias do Instagram', () => api(url('instagram-sync', 'status'))],
       ['Stories do Instagram', () => api(url('instagram-sync', 'stories-status'))],
@@ -731,8 +735,12 @@
   function refreshAll() { return Promise.all([refreshManual(), refresh(), globalThis.AutoValorStockSelection.refresh(), globalThis.AutoValorCatalogSync.refresh()]); }
   $('runNow').addEventListener('click', submitManual);
   $('editorialPanel').addEventListener('toggle', loadEditorialPreview);
-  $('historyPanel').addEventListener('toggle', () => {
-    if ($('historyPanel').open) void loadHistory();
+  $('historyPanel').addEventListener('toggle', async () => {
+    if ($('historyPanel').open) {
+      const version = generation;
+      if (dashboardRequest) await dashboardRequest;
+      if (authenticated && version === generation && $('historyPanel').open) await refresh();
+    }
     else { historyVersion++; lastSearch = null; }
   });
   $('loginForm').addEventListener('submit', async event => {

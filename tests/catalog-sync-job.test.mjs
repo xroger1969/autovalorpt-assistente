@@ -497,3 +497,129 @@ test('automatic stock work follows 08:00–20:00 Lisbon in both seasons', async 
     if (!expected) assert.equal(res.body.status, 'outside_window');
   }
 });
+
+test('current synchronization history distinguishes automatic and manual runs and retains automatic proof beyond its limit', async () => {
+  const f = fixture();
+  const automatic = await f.job.start({ scheduled: true });
+  assert.equal(automatic.result.trigger, 'scheduled');
+  assert.equal(automatic.result.lastScheduled.status, 'running');
+  assert.deepEqual(automatic.result.history, []);
+  await f.job.execute(automatic.jobId);
+  const first = await f.job.status();
+  assert.equal(first.lastScheduled.jobId, automatic.jobId);
+  assert.equal(first.lastScheduled.status, 'finished');
+  assert.equal(first.lastSuccess.jobId, automatic.jobId);
+  assert.equal(first.sourceStartedAt, new Date(baseline).toISOString());
+  for (let index = 0; index < 22; index++) { f.advance(1000); await f.run(); }
+  const latest = await f.job.status();
+  assert.equal(latest.trigger, 'manual');
+  assert.equal(latest.history.length, 20);
+  assert.equal(new Set(latest.history.map(row => row.jobId)).size, 20);
+  assert.equal(latest.history[0].jobId, latest.jobId);
+  assert.equal(latest.lastScheduled.jobId, automatic.jobId);
+  assert.equal(latest.lastScheduled.trigger, 'scheduled');
+  assert.equal(latest.lastScheduled.status, 'finished');
+  assert.equal(latest.lastSuccess.jobId, latest.jobId);
+  assert.equal(latest.history.every((row, index, list) => !index || Date.parse(list[index - 1].updatedAt) >= Date.parse(row.updatedAt)), true);
+  assert.equal(latest.history.every(row => row.sourceCount === 3 && row.app.confirmed && row.site.confirmed && row.catalog.confirmed), true);
+  assert.deepEqual([...f.memory.records.keys()], ['catalog-sync/v1/production/latest.json']);
+});
+
+test('partial and failed attempts remain visible without overwriting the last successful synchronization', async () => {
+  const f = fixture(); const reports = [];
+  const job = createCatalogSyncJob({ ...f.options, report: value => reports.push(value) });
+  const successful = await job.start({ scheduled: true });
+  await job.execute(successful.jobId);
+  f.advance(1000);
+  f.services.syncSite = async () => ({ status: 'unverified', confirmed: false, reason: 'photos_review_pending', photoReviewPending: 2 });
+  const partial = await job.start();
+  await job.execute(partial.jobId);
+  f.advance(1000);
+  f.services.syncSource = async () => ({ valid: false, reason: 'source_timeout' });
+  const failed = await job.start();
+  await job.execute(failed.jobId);
+  const state = await job.status();
+  assert.deepEqual(state.history.map(row => row.status), ['failed', 'partial', 'finished']);
+  assert.equal(state.history[0].source.confirmed, false);
+  assert.equal(state.history[0].reason, 'source_timeout');
+  assert.equal(state.history[1].site.reason, 'photos_review_pending');
+  assert.equal(state.history[1].site.photoReviewPending, 2);
+  assert.equal(state.history[1].catalog.confirmed, true);
+  assert.equal(state.lastSuccess.jobId, successful.jobId);
+  assert.equal(state.lastScheduled.jobId, successful.jobId);
+  assert.equal(reports.at(-1).status, 'failed');
+  assert.equal(reports.at(-1).reason, 'source_timeout');
+  assert.equal(reports.at(-1).trigger, 'manual');
+});
+
+test('old records keep an unknown trigger and status reads neither rewrite nor invent historical automatic runs', async () => {
+  const f = fixture(); await f.run();
+  const path = 'catalog-sync/v1/production/latest.json';
+  const record = f.memory.records.get(path);
+  const old = JSON.parse(record.text);
+  for (const key of ['trigger', 'history', 'lastScheduled', 'lastSuccess', 'sourceStartedAt']) delete old[key];
+  record.text = JSON.stringify(old);
+  const puts = f.memory.calls.filter(call => call.method === 'put').length;
+  const first = await f.job.status();
+  await f.job.status();
+  assert.equal(first.trigger, 'unknown');
+  assert.equal(first.sourceStartedAt, null);
+  assert.equal(first.history.length, 1);
+  assert.equal(first.history[0].trigger, 'unknown');
+  assert.equal(first.lastScheduled, null);
+  assert.equal(first.lastSuccess.jobId, old.jobId);
+  assert.equal(f.memory.records.get(path).text, JSON.stringify(old));
+  assert.equal(f.memory.calls.filter(call => call.method === 'put').length, puts);
+  f.advance(1000); const next = await f.run();
+  assert.equal(next.history[1].trigger, 'unknown');
+  assert.equal(next.lastScheduled, null);
+});
+
+test('expired or duplicate deliveries are represented once and an abandoned automatic attempt stays visible after a manual retry', async () => {
+  const f = fixture();
+  const abandoned = await f.job.start({ scheduled: true });
+  f.advance(330001);
+  const puts = f.memory.calls.filter(call => call.method === 'put').length;
+  const stale = await f.job.status();
+  assert.equal(stale.lastScheduled.status, 'partial');
+  assert.equal(stale.history[0].reason, 'sync_interrupted');
+  assert.equal(stale.lastSuccess, null);
+  assert.equal(f.memory.calls.filter(call => call.method === 'put').length, puts);
+  const next = await f.job.start();
+  await Promise.all([f.job.execute(abandoned.jobId), f.job.execute(next.jobId), f.job.execute(next.jobId)]);
+  const state = await f.job.status();
+  assert.equal(state.history.length, 2);
+  assert.deepEqual(state.history.map(row => row.jobId), [next.jobId, abandoned.jobId]);
+  assert.equal(state.lastScheduled.jobId, abandoned.jobId);
+  assert.equal(state.lastScheduled.status, 'partial');
+  assert.equal(state.lastScheduled.reason, 'sync_interrupted');
+  assert.equal(state.lastSuccess.jobId, next.jobId);
+});
+
+test('history summaries are bounded and discard provider payloads, untrusted fields and unsafe diagnostic text', async () => {
+  const f = fixture(); await f.run();
+  const path = 'catalog-sync/v1/production/latest.json';
+  const record = f.memory.records.get(path); const stored = JSON.parse(record.text);
+  const base = stored.history[0];
+  const unsafe = { ...base, jobId: '00000000-0000-0000-0000-000000000001', trigger: 'provider-private-token',
+    status: 'partial', reason: 'https://provider.example/private-token', access_token: 'provider-private-token',
+    source: { status: 'failed', confirmed: false, access_token: 'provider-private-token', reason: 'provider private token' },
+    app: { status: 'failed', confirmed: false, count: -1, detail: 'provider-private-token' },
+    site: { status: 'failed', confirmed: false, noPhotoCount: 5001, photoReviewPending: 200001, detail: 'provider-private-token' },
+    catalog: { status: 'failed', confirmed: false, catalogConfirmed: false, expectedCount: -1, error: 'provider private token' } };
+  stored.history = [unsafe, ...Array.from({ length: 45 }, (_, index) => ({ ...base,
+    jobId: `00000000-0000-0000-0000-${String(index + 2).padStart(12, '0')}` }))];
+  stored.lastScheduled = { ...unsafe, trigger: 'scheduled' }; stored.lastSuccess = unsafe;
+  record.text = JSON.stringify(stored);
+  const state = await f.job.status();
+  const telemetry = { history: state.history, lastScheduled: state.lastScheduled, lastSuccess: state.lastSuccess };
+  assert.equal(state.history.length, 20);
+  assert.equal(JSON.stringify(telemetry).includes('private-token'), false);
+  assert.equal(JSON.stringify(telemetry).includes('provider private'), false);
+  assert.equal(state.lastScheduled.source.reason, 'sync_unavailable');
+  assert.equal(state.lastScheduled.app.count, undefined);
+  assert.equal(state.lastScheduled.site.noPhotoCount, undefined);
+  assert.equal(state.lastScheduled.site.photoReviewPending, undefined);
+  assert.equal(state.lastScheduled.catalog.expectedCount, undefined);
+  assert.equal(state.lastSuccess.status, 'finished');
+});
