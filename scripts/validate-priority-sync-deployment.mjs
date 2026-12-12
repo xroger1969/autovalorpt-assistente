@@ -49,7 +49,7 @@ function siteSummary(value) {
   const site = value?.site;
   return { status: safeCode(site?.status), checkedAt: timestamp(value?.checkedAt),
     sourceCount: safeCount(site?.sourceCount), actualCount: safeCount(site?.actualCount),
-    matchedCount: safeCount(site?.matchedCount), missingCount: safeCount(site?.missingCount), extraCount: safeCount(site?.extraCount),
+    matchedCount: safeCount(site?.matchedCount), moderatedCount: safeCount(site?.moderatedCount), missingCount: safeCount(site?.missingCount), extraCount: safeCount(site?.extraCount),
     changedCount: safeCount(site?.changedCount), noPhotoCount: safeCount(site?.noPhotoCount),
     ...(site?.reason ? { code: safeCode(site.reason) } : {}) };
 }
@@ -75,7 +75,7 @@ export async function createPrioritySyncChecks(settings, supplied) {
   const options = { env: settings.env, fetchImpl: settings.fetchImpl, storage, now: settings.now, runBudgetMs: settings.timeoutMs };
   const source = dependencies.createPreparedCatalogSource(options);
   const catalog = dependencies.createMetaCatalog({ ...options, auditSource: source.audit });
-  return { catalog: () => catalog.check(), site: () => dependencies.inspectChannelSync({ fetchImpl: settings.fetchImpl, now: settings.now }) };
+  return { catalog: () => catalog.check(), site: () => dependencies.inspectChannelSync({ env: settings.env, fetchImpl: settings.fetchImpl, now: settings.now }) };
 }
 
 export async function verifyPrioritySyncDeployment(options = {}) {

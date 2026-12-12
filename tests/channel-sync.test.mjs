@@ -203,3 +203,53 @@ test('matching cars and prices with missing photos are not a completed sync', as
     assert.equal(bad.site.reason,'photo_coverage_unverified');
   }
 });
+
+test('private moderation proof explains three withdrawals and cannot excuse another missing vehicle', async () => {
+  const cars = Array.from({ length: 30 }, (_, index) => car(`IDtest${String(index).padStart(3, '0')}`));
+  const app = appPayload(cars);
+  const site = sitePayload(cars.slice(3).map(item => siteCar(item)), { updatedAt });
+  const ids = cars.slice(0, 3).map(item => item.id);
+  const proof = { ok: true, status: 'verified', sourceRevision: app.revision, sourceUpdatedAt: updatedAt,
+    checkedAt, count: 27, moderatedIds: ids };
+  const secret = 'private-test-portal-integration-secret';
+  async function check(proofResponse = proof, published = site) {
+    const publicReads = fixture(app, published);
+    const result = await inspectChannelSync({ now, env: { AUTOVALOR_SYNC_SECRET: secret }, fetchImpl: (url, init) => {
+      if (url === APP_CATALOGUE_URL || url === SITE_CATALOGUE_URL) {
+        assert.equal(init.headers.Authorization, undefined);
+        return publicReads.fetchImpl(url, init);
+      }
+      const target = new URL(url);
+      assert.equal(target.origin + target.pathname, 'https://eletrigo.pt/api/sincronizar');
+      assert.equal(target.searchParams.get('mode'), 'moderation');
+      assert.equal(target.searchParams.get('sourceRevision'), app.revision);
+      assert.equal(target.searchParams.get('sourceUpdatedAt'), updatedAt);
+      assert.equal(init.method, 'GET'); assert.equal(init.redirect, 'error');
+      assert.equal(init.headers.Authorization, `Bearer ${secret}`);
+      return proofResponse instanceof Response ? proofResponse : json(proofResponse);
+    } });
+    assert.ok(!JSON.stringify(result).includes(secret));
+    assert.ok(!JSON.stringify(result).includes(ids[0]));
+    return result.site;
+  }
+  const verified = await check();
+  assert.equal(verified.status,'synced'); assert.equal(verified.sourceCount,30);
+  assert.equal(verified.matchedCount,27); assert.equal(verified.actualCount,27);
+  assert.equal(verified.moderatedCount,3); assert.equal(verified.missingCount,0);
+  const genuineGap = await check(proof, { ...site, vehicles: site.vehicles.slice(1) });
+  assert.equal(genuineGap.status,'mismatch'); assert.equal(genuineGap.missingCount,1);
+  assert.equal(genuineGap.moderatedCount,3);
+  for (const invalid of [{ ...proof, count: 26 }, { ...proof, moderatedIds: [ids[0], ids[0], ids[1]] },
+    { ...proof, moderatedIds: [ids[0], ids[1], 'IDbad000'] }, { ...proof, moderatedIds: [ids[0], ids[1], cars[3].id] },
+    { ...proof, sourceRevision: 'b'.repeat(64) }, { ...proof, sourceUpdatedAt: checkedAt },
+    { ...proof, checkedAt: new Date(now() - 151 * 60000).toISOString() },
+    { ...proof, checkedAt: new Date(now() + 6 * 60000).toISOString() },
+    { ...proof, status: 'synchronized' }, json({},503)]) {
+    const result = await check(invalid);
+    assert.equal(result.status,'mismatch'); assert.equal(result.moderatedCount,0); assert.equal(result.missingCount,3);
+  }
+  assert.equal((await check(proof,{ ...site, updatedAt: checkedAt })).status,'mismatch');
+  const missingCover={...site.vehicles[0],photos:[]};
+  const photos=await check(proof,{...site,vehicles:[missingCover,...site.vehicles.slice(1)]});
+  assert.equal(photos.status,'unverified'); assert.equal(photos.reason,'photos_pending');
+});
