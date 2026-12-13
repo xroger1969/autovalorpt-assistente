@@ -249,6 +249,9 @@ body.routine-ui {
 .routine-ui #waTipSelect { width: 100%; padding: 10px; }
 .routine-ui .brand-covers { gap: 14px; }
 .routine-ui .calendar-entry > summary { min-height: 64px; }
+.routine-ui .calendar-pick { display: block; width: auto; margin: 3px 0 15px; border: 1px solid var(--ui-teal); color: var(--ui-teal); }
+.routine-ui .calendar-pick:disabled { opacity: 1; border-color: var(--ui-line); color: var(--ui-muted); }
+.routine-ui .calendar-entry[data-priority='true'] > summary strong { color: var(--ui-teal); }
 .routine-ui .calendar-preview, .routine-ui .editorial-caption { color: var(--ui-muted); }
 .routine-ui :is(img, video) { max-width: 100%; }
 
