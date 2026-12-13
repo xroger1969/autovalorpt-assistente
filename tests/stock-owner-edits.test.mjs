@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createStockOwnerEdits, stockOwnerIdentity, STOCK_OWNER_EDITS_PATH } from '../lib/stock-owner-edits.js';
 import { stockEditPhotoUrl, parseStockEditPhotoUrl } from '../lib/stock-edit-photo-url.js';
 import { createStockEditHandler, createStockEditImageHandler, createStockEditCatalogue } from '../lib/stock-edit-handler.js';
-import { createCatalogueAppFeed } from '../lib/catalogue-app-feed.js';
+import { catalogueCandidates, createCatalogueAppFeed } from '../lib/catalogue-app-feed.js';
 import { createWhatsAppCatalogFeed } from '../lib/whatsapp-catalog-feed.js';
 import { whatsappPhotoUrl } from '../lib/whatsapp-catalog-photo-url.js';
 import { createManualStoryCatalogue } from '../lib/manual-story-catalogue.js';
@@ -232,11 +232,12 @@ const bmwSource = { ...own, id: 'ID8Q1tsD', title: 'BMW X5 45 e xDrive Pack M', 
 const bmwApproved = { ...supplier, id: 'SAMc5dce7d596a54538ae5659f545a6c684', title: 'BMW X5 45e XDrive Pack M',
   brand: 'BMW', year: 2021, mileage: 167000, price: 43990,
   url: 'https://www.samucar.pt/viaturas/bmw-x5-45e-xdrive-pack-m-a6c684' };
-const bmwContext = { sourceOrigins: { [bmwSource.id]: ['autovalorpt'] } };
+const bmwContext = { sourceOrigins: { [bmwSource.id]: ['samucar'] } };
 
-test('current BMW supplier IDs publish only the approved gallery and prove just the live suppressed identity', async () => {
+test('confirmed BMW uses the live Standvirtual price and its approved Samucar gallery across channels', async () => {
   const { options } = fixture();
-  const row = stockFeedRow({ ...bmwSource, link: bmwSource.url, price: '43990.00 EUR' });
+  const row = stockFeedRow({ ...bmwSource, link: bmwSource.url, price: '39990.00 EUR' });
+  const expected = { ...bmwApproved, price: 39990 };
   const csv = stockFeedCsv([row]);
   const checkedAt = new Date(now()).toISOString();
   const source = { feed: async () => ({ csv, fingerprint: createHash('sha256').update(csv).digest('hex'), count: 1, checkedAt, ...bmwContext }) };
@@ -245,13 +246,14 @@ test('current BMW supplier IDs publish only the approved gallery and prove just 
   const settings = { ...options, source, stockSource: source, samucar };
   const feed = createCatalogueAppFeed(settings);
   const v3 = await call(feed, { query: { version: '3' } });
-  assert.deepEqual(v3.body.items, [bmwApproved]);
+  assert.deepEqual(v3.body.items, [expected]);
   assert.deepEqual(v3.body.stockAliases, [{ id: bmwSource.id, canonicalId: bmwApproved.id, identityDigest: stockOwnerIdentity(bmwSource) }]);
-  assert.deepEqual((await createWhatsAppCatalogFeed(settings).snapshot([row], bmwContext)).vehicles, [bmwApproved]);
-  assert.deepEqual(await createManualStoryCatalogue(settings)(), [bmwApproved]);
+  assert.deepEqual((await createWhatsAppCatalogFeed(settings).snapshot([row], bmwContext)).vehicles, [expected]);
+  assert.deepEqual(await createManualStoryCatalogue(settings)(), [expected]);
   for (const version of ['1', '2']) {
     const result = await call(feed, { query: { version } });
     assert.deepEqual(result.body.items.map(item => item.id), [version === '1' ? bmwSource.id : bmwApproved.id]);
+    assert.equal(result.body.items[0].price, expected.price);
     assert.equal(result.body.stockAliases, undefined);
   }
   hybrids = [];
@@ -261,7 +263,19 @@ test('current BMW supplier IDs publish only the approved gallery and prove just 
   hybrids = [{ ...bmwApproved, title: bmwSource.title }];
   const replaced = await call(feed, { query: { version: '3' } });
   assert.equal(replaced.body.items.length, 2);
+  assert.equal(replaced.body.items.find(item => item.id === bmwApproved.id).price, bmwApproved.price);
   assert.deepEqual(replaced.body.stockAliases, []);
+});
+
+test('BMW price follows the exact active Standvirtual listing across increases, absence and owner edits', async () => {
+  const { edits } = fixture();
+  const row = stockFeedRow({ ...bmwSource, link: bmwSource.url, price: '45990.00 EUR' });
+  const candidates = catalogueCandidates([row], [bmwApproved]);
+  const review = await edits.review(candidates, bmwContext);
+  assert.equal(review.items[0].source.price, 45990);
+  await edits.save(candidates, command(bmwApproved.id, review.revision, { price: 40990 }), bmwContext);
+  assert.equal((await edits.project(candidates, bmwContext)).items[0].price, 40990);
+  assert.deepEqual(catalogueCandidates([], [bmwApproved]), [bmwApproved]);
 });
 
 test('an owner hide survives removal of one confirmed source and can be reversed on the surviving ID', async () => {

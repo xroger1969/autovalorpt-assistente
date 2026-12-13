@@ -74,6 +74,21 @@ test('every completed manual request refreshes live inventory again, so a same-d
   assert.equal([...f.memory.records.keys()].some(path => /morning|instagram/.test(path)), false);
 });
 
+test('completed job telemetry records the visible site count separately from withheld source ads', async () => {
+  const f = fixture();
+  f.services.syncSite = async () => ({ status: 'synced', confirmed: true, count: 2, moderatedCount: 1, electricFirst: true });
+  const reports = [];
+  const job = createCatalogSyncJob({ ...f.options, report: entry => reports.push(entry) });
+  const { jobId } = await job.start();
+  await job.execute(jobId);
+  assert.equal(reports.length, 1);
+  const [entry] = reports;
+  assert.equal(entry.status, 'finished');
+  assert.equal(entry.sourceCount, 3);
+  assert.equal(entry.siteVisibleCount, 2);
+  assert.equal(entry.siteWithheldCount, 1);
+});
+
 test('a withdrawn Zoe and the real Samucar gallery format synchronize together without treating Samucar photos as Standvirtual photos', async () => {
   const f = fixture();
   const image = 'https://www.samucar.pt/api/images/migrated/421045219/1.jpg';

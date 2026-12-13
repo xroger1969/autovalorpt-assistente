@@ -48,6 +48,12 @@
       data.site?.confirmed === true && data.site?.electricFirst === true &&
       data.catalog?.confirmed === true && data.catalog?.catalogConfirmed === true;
   }
+  function siteWithdrawals(site) {
+    if (!validCount(site?.moderatedCount) || !site.moderatedCount) return '';
+    const withheld = site.moderatedCount === 1 ? '1 anúncio retido' : site.moderatedCount + ' anúncios retidos';
+    const visible = validCount(site.count) ? site.count + (site.count === 1 ? ' anúncio visível, ' : ' anúncios visíveis, ') : '';
+    return 'Site EletriGO · ' + visible + withheld + ' por retirada registada.';
+  }
   function automaticStale(run, data) {
     if (!validTime(run?.updatedAt)) return false;
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
@@ -77,10 +83,12 @@
     const following = review.syncFollowupOnly(recorded);
     const result = following ? 'dados conferidos; aprovação WhatsApp em acompanhamento automático' : verifiedResult ? resultLabels[recorded.status] : 'resultado por confirmar';
     let message = 'Última execução automática registada: ' + date(recorded.updatedAt || recorded.startedAt) + ' — ' + result + '.';
+    const withdrawals = siteWithdrawals(recorded.site);
+    if (withdrawals) message += ' ' + withdrawals;
     if (automaticStale(recorded, data)) {
       message += ' Não há uma execução automática recente registada no horário de atualização.';
       element.className = 'hint attention';
-    } else if (!verifiedResult || ['failed', 'partial'].includes(recorded.status) && !following) element.className = 'hint attention';
+    } else if (withdrawals || !verifiedResult || ['failed', 'partial'].includes(recorded.status) && !following) element.className = 'hint attention';
     element.textContent = message;
   }
   function renderDestinations(data) {
@@ -117,7 +125,8 @@
       const total = validCount(count) ? ' · ' + count + ' viaturas' : '';
       const result = review.syncFollowupOnly(item) ? 'dados conferidos; aprovação WhatsApp em acompanhamento automático' :
         item.status === 'finished' && !confirmed(item) ? 'resultado por confirmar' : resultLabels[item.status];
-      append(list, 'li', date(item.updatedAt) + ' · ' + origin(item.trigger) + ' · ' + result + total + '.');
+      const withdrawals = siteWithdrawals(item.site);
+      append(list, 'li', date(item.updatedAt) + ' · ' + origin(item.trigger) + ' · ' + result + total + '.' + (withdrawals ? ' ' + withdrawals : ''));
     }
     text('syncHistoryNote', recent.length ? 'Até 20 execuções guardadas, da mais recente para a mais antiga. Execuções antigas sem registo disponível não são reconstruídas.' :
       'Ainda não há sincronizações atuais registadas neste histórico. Os novos resultados aparecem aqui após a execução.');
@@ -148,7 +157,8 @@
     updateState(data);
     button();
     const following = review.syncFollowupOnly(data);
-    $('syncStatus').className = 'status' + (['partial', 'failed'].includes(data.status) && !following ? ' attention' : '');
+    const withdrawals = siteWithdrawals(data.site);
+    $('syncStatus').className = 'status' + (withdrawals || ['partial', 'failed'].includes(data.status) && !following ? ' attention' : '');
     let message = '';
     if (running) message = progress[data.step] || 'Pedido aceite. A iniciar a sincronização…';
     else if (data.status === 'finished') message = 'Última sincronização concluída: app, site e catálogo Meta conferidos.';
@@ -159,6 +169,7 @@
     else if (data.status === 'failed') message = 'A sincronização não ficou concluída. Consulta os resultados abaixo e tenta novamente.';
     else if (data.status === 'production_only') message = 'A sincronização está disponível no painel de produção.';
     else message = 'Ainda não há uma sincronização atual registada.';
+    if (withdrawals) message += ' ' + withdrawals;
     if (['running', ...terminal].includes(data.status)) message += ' ' + origin(data.trigger) + '.';
     if (terminal.has(data.status) && validTime(data.updatedAt)) message += ' ' + date(data.updatedAt) + '.';
     $('syncStatus').textContent = message;

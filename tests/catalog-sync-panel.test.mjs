@@ -66,6 +66,18 @@ test('the main action preserves removals and never invokes restoration', async (
   assert.ok(!app.calls.some(call => call.endpoint.includes('start-full')));
 });
 
+test('a completed sync reports source withdrawals beside the public count in current and past runs', async () => {
+  const updated = result({ trigger: 'scheduled', site: { status: 'synced', confirmed: true, electricFirst: true, count: 23, moderatedCount: 3 } });
+  const app = panel({ request: async () => updated });
+  await app.api.refresh();
+  for (const id of ['syncStatus', 'syncAutomaticStatus', 'syncHistoryList']) {
+    assert.match(app.get(id).textContent, /23 anúncios visíveis, 3 anúncios retidos/);
+  }
+  assert.equal(app.get('syncStatus').className, 'status attention');
+  assert.equal(app.get('syncAutomaticStatus').className, 'hint attention');
+  assert.equal(app.api.getState().status, 'finished');
+});
+
 test('restoration requires an explicit checked confirmation and consumes it once used', async () => {
   const app = panel();
   assert.equal(app.get('syncRestore').disabled, true);

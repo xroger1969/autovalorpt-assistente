@@ -266,6 +266,7 @@
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
     const catalogFollowup = !catalog?.active && catalog?.ok !== false && review.automaticFollowup(diagnostic, catalog?.monitoring || diagnostic?.monitoring);
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
+    if (destinations?.withdrawalLabel) alerts.push('Site EletriGO · ' + destinations.withdrawalLabel);
     if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (destinations?.app === 'available' && destinations.appOrder !== 'verified') alerts.push('App iPhone · ' + (destinations.appOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
@@ -649,7 +650,11 @@
     text('appSyncTime', times(app));
     const siteLabels = { synced: 'Stock conferido no site', mismatch: 'Diferenças no stock', stale: 'Stock por atualizar', unverified: 'Sincronização por confirmar', unavailable: 'Leitura indisponível' };
     const missingSitePhotos = siteStatus === 'unverified' && siteMatches && site.reason === 'photos_pending' && validCount(site.noPhotoCount) && site.noPhotoCount > 0;
-    badge('siteSyncBadge', missingSitePhotos ? count(site.noPhotoCount) + (site.noPhotoCount === 1 ? ' viatura sem fotografias' : ' viaturas sem fotografias') : siteLabels[siteStatus], siteStatus === 'synced' ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
+    const withdrawalLabel = siteEvidence && moderatedCount > 0
+      ? count(moderatedCount) + (moderatedCount === 1 ? ' anúncio retido' : ' anúncios retidos') : '';
+    const syncedWithWithdrawals = siteStatus === 'synced' && Boolean(withdrawalLabel);
+    const siteBadge = syncedWithWithdrawals ? withdrawalLabel : siteLabels[siteStatus];
+    badge('siteSyncBadge', missingSitePhotos ? count(site.noPhotoCount) + (site.noPhotoCount === 1 ? ' viatura sem fotografias' : ' viaturas sem fotografias') : siteBadge, siteStatus === 'synced' && !syncedWithWithdrawals ? 'good' : ['mismatch', 'unavailable'].includes(siteStatus) ? 'error' : 'pending');
     text('siteSourceCount', count(site?.sourceCount)); text('siteActualCount', count(site?.actualCount)); text('siteMatchedCount', count(site?.matchedCount));
     const siteSummary = siteStatus === 'synced' ? 'Viaturas, preços e dados principais conferidos para todos os anúncios previstos no site.'
       : siteStatus === 'mismatch' ? 'Em falta no site: ' + count(site.missingCount) + '. A mais no site: ' + count(site.extraCount) + '. Com dados diferentes: ' + count(site.changedCount) + '.'
@@ -658,8 +663,7 @@
       : siteStatus === 'unverified' && site.reason === 'photo_coverage_unverified' ? 'Não foi possível verificar as referências de fotografias do site.'
       : siteStatus === 'unverified' ? 'O resultado ainda não permite confirmar a correspondência das viaturas e dos preços no site.'
       : 'Não foi possível consultar o stock do site. A sincronização fica por confirmar.';
-    const withdrawals = siteEvidence && moderatedCount > 0
-      ? ' A administração retirou ' + count(moderatedCount) + (moderatedCount === 1 ? ' anúncio do site.' : ' anúncios do site.') : '';
+    const withdrawals = withdrawalLabel ? ' Há ' + withdrawalLabel + ' por retirada registada. A reposição requer nova aprovação.' : '';
     text('siteSyncSummary', siteSummary + withdrawals);
     text('siteSyncTime', times(site, 'Dados do site atualizados em '));
     const showOrder = (id, value, evidence) => {
@@ -673,7 +677,7 @@
     // of a complete, matching catalogue. Keep the gallery pending separately.
     const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && (['synced', 'mismatch'].includes(siteStatus) ||
       siteMatches && ['photos_pending', 'photo_coverage_unverified'].includes(site?.reason)));
-    return { app: appStatus, site: siteStatus, appOrder, siteOrder,
+    return { app: appStatus, site: siteStatus, appOrder, siteOrder, withdrawalLabel,
       appCheckedAt: app?.checkedAt || data?.checkedAt, siteCheckedAt: site?.checkedAt || data?.checkedAt };
   }
   function refresh() {

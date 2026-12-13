@@ -876,10 +876,12 @@ test('confirmed withdrawals explain the difference between source and public sto
   const destinations = synchronizedDestinations();
   Object.assign(destinations.site, { sourceCount: 30, actualCount: 27, matchedCount: 27, moderatedCount: 3 });
   const app = await dashboard({ destinations });
-  assert.equal(app.get('siteSyncBadge').className, 'badge good');
+  assert.equal(app.get('siteSyncBadge').className, 'badge pending');
+  assert.equal(app.get('siteSyncBadge').textContent, '3 anúncios retidos');
   assert.equal(app.get('siteSourceCount').textContent, '30');
   assert.equal(app.get('siteActualCount').textContent, '27');
-  assert.match(app.get('siteSyncSummary').textContent, /retirou 3 anúncios do site/);
+  assert.match(app.get('siteSyncSummary').textContent, /3 anúncios retidos por retirada registada/);
+  assert.match(app.get('checkStatus').textContent, /3 anúncios retidos/);
   destinations.site.moderatedCount = 2;
   await app.get('refreshButton').handlers.click();
   assert.equal(app.get('siteSyncBadge').textContent, 'Sincronização por confirmar');
