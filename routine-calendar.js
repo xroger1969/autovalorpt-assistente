@@ -14,7 +14,8 @@
     publishing: 'A publicar', creating: 'Em preparação', published: 'Publicada', failed: 'Publicação falhada',
     skipped: 'Sem publicação', unavailable: 'Conteúdo por confirmar' };
   const formats = { IMAGE: 'Imagem', CAROUSEL: 'Carrossel', REELS: 'Reel' };
-  let authenticated = false, onExpiry, request = null, cache = null, nextPost = null;
+  let authenticated = false, onExpiry, onChosen, request = null, cache = null, nextPost = null;
+  let priority = null, choiceInProgress = false, selectionGeneration = 0;
   const updateRows = new Set();
 
   function element(tag, text = '', className) {
@@ -75,6 +76,32 @@
       slide(0);
     } else area.appendChild(element('p', 'Pré-visualização indisponível.', 'hint'));
   }
+  async function chooseNext(post) {
+    if (!authenticated || !panel.open || choiceInProgress || post?.format !== 'IMAGE') return;
+    choiceInProgress = true;
+    const generation = selectionGeneration;
+    status.textContent = 'A guardar a tua escolha…';
+    try {
+      const response = await fetch('/api/stock?integration=editorial&action=priority', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: post.date, id: post.id })
+      });
+      const result = await response.json().catch(() => null);
+      if (response.status === 401) {
+        if (generation === selectionGeneration) { const expire = onExpiry; setSession(false); expire?.(); }
+        return;
+      }
+      if (!response.ok || result?.ok !== true) throw new Error('priority_unavailable');
+      if (generation !== selectionGeneration || !authenticated) return;
+      cache = null; choiceInProgress = false;
+      invalidate();
+      void onChosen?.();
+    } catch {
+      if (generation !== selectionGeneration || !authenticated) return;
+      status.textContent = 'Não foi possível guardar a prioridade. Tenta novamente.';
+    } finally { if (generation === selectionGeneration) choiceInProgress = false; }
+  }
   function row(post, paused) {
     const detail = element('details', '', 'calendar-entry'), summary = element('summary');
     const date = dayLabel.format(new Date(post.date + 'T12:00:00Z'));
@@ -85,7 +112,17 @@
     const caption = element('p', '', 'calendar-caption'), sources = element('details');
     const links = element('ul'), credit = element('p', '', 'hint');
     sources.append(element('summary', 'Fontes do conteúdo'), links);
-    summary.appendChild(info); detail.append(summary, area);
+    summary.appendChild(info); detail.append(summary);
+    if (paused && post.format === 'IMAGE' && !['published', 'review_required'].includes(post.status)) {
+      const selected = priority?.date === post.date && priority?.id === post.id;
+      const button = element('button', selected ? 'Selecionada como próxima' : 'Definir como próxima', 'secondary calendar-pick');
+      button.type = 'button'; button.disabled = selected || choiceInProgress;
+      button.setAttribute('aria-label', selected ? post.title + ' — selecionada como próxima' : 'Definir como próxima: ' + post.title);
+      button.addEventListener('click', () => void chooseNext(post));
+      detail.appendChild(button);
+      if (selected) detail.setAttribute('data-priority', 'true');
+    }
+    detail.append(area);
     let previousSources;
     function update() {
       const prepared = post.provisional === true && nextPost && nextPost.id === post.id && nextPost.date === post.date ? nextPost : null;
@@ -117,7 +154,15 @@
     const paused = data.enabled === false;
     status.textContent = [paused ? 'A rotina automática está pausada.' : 'Publicações criativas a partir das 19h00, hora de Lisboa.',
       data.blocked === true ? 'Há uma publicação por confirmar.' : ''].filter(Boolean).join(' ');
-    for (const post of data.items) list.appendChild(row(post, paused));
+    priority = paused && data.priority?.date && data.priority?.id ? data.priority : null;
+    const ordered = [...data.items];
+    if (priority) ordered.sort((a, b) => {
+      const aChosen = a.date === priority.date && a.id === priority.id;
+      const bChosen = b.date === priority.date && b.id === priority.id;
+      return aChosen === bChosen ? a.date.localeCompare(b.date) : aChosen ? -1 : 1;
+    });
+    if (priority) status.textContent += ' A dica escolhida aparece em primeiro lugar, mas só será publicada após confirmação.';
+    for (const post of ordered) list.appendChild(row(post, paused));
   }
   async function load() {
     if (!authenticated || !panel.open || request) return;
@@ -156,8 +201,9 @@
       ? { id: post.id, date: post.date, caption: post.caption, copyOrigin: post.copyOrigin, copyModel: post.copyModel, sources: Array.isArray(post.sources) ? post.sources : undefined } : null;
     for (const update of updateRows) update();
   }
-  function setSession(value, expire) {
-    cancel(); cache = null; nextPost = null; authenticated = value; onExpiry = expire;
+  function setSession(value, expire, chosen) {
+    selectionGeneration++; choiceInProgress = false; priority = null;
+    cancel(); cache = null; nextPost = null; authenticated = value; onExpiry = expire; onChosen = chosen;
     panel.open = false; clearResults();
   }
   panel.addEventListener('toggle', () => { if (panel.open) void load(); else { cancel(); pauseMedia(); } });
