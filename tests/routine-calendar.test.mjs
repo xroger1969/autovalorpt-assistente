@@ -125,6 +125,7 @@ test('prepared caption and sources merge by date and ID without re-reading, repl
 
 test('choosing a paused suggestion stores the preference and moves it to the top without publishing', async () => {
   const draft = plans(); draft.enabled = false;
+  draft.items[2].format = 'IMAGE'; draft.items[2].slideCount = 1; draft.items[2].images = draft.items[2].images.slice(0, 1);
   const target = draft.items[2];
   let selected = false;
   const app = dashboard((url, init) => {
