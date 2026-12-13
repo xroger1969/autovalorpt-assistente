@@ -16,7 +16,7 @@
     if (!post || !validDay(post.date) || !Number.isSafeInteger(index) || index < 0 || index >= 10) return null;
     const sourceDay = post.extra === true && validDay(post.sourceDate) ? post.sourceDate : post.date;
     const query = new URLSearchParams({ integration: 'editorial-image', date: sourceDay, slide: String(index + 1) });
-    let version = post.version, extra = post.extra === true && sourceDay === post.date, sourceTheme, hasSource = false;
+    let version = post.version, extra = post.extra === true && !validDay(post.sourceDate), sourceTheme, hasSource = false;
     const value = (post.imageUrls || post.images)?.[index];
     if (typeof value === 'string') {
       try {
