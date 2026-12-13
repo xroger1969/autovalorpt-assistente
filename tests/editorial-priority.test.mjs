@@ -92,3 +92,13 @@ test('priority API accepts only same-origin authenticated POST and validates the
   assert.equal(approved.code, 200);
   assert.deepEqual(saved, [value]);
 });
+
+test('a previously chosen and published edition is labelled published instead of offered again', async () => {
+  const chosen = feedEditorialPlan('2026-12-15');
+  const { editor } = fixture({ state: {
+    publishedEarly: { [chosen.date]: { id: chosen.id, publishedOn: '2026-12-13' } }
+  } });
+  const calendar = await editor.calendar();
+  assert.equal(calendar.items.find(item => item.date === chosen.date)?.status, 'published');
+  await assert.rejects(editor.setPriority({ date: chosen.date, id: chosen.id }), /editorial_priority_invalid/);
+});
