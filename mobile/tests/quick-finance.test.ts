@@ -40,6 +40,7 @@ test('open full credit simulator with selected PVP, zero entry, term and car yea
   const url = new URL(fullSimulatorUrl(12990, 84, 2020));
   assert.equal(url.origin, 'https://xroger1969.github.io');
   assert.equal(url.pathname, '/CREDICARROS/');
+  assert.equal(url.searchParams.get('tema'), 'eletrigo');
   assert.equal(url.searchParams.get('pvp'), '12990');
   assert.equal(url.searchParams.get('entrada'), '0');
   assert.equal(url.searchParams.get('prazo'), '84');

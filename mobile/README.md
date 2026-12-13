@@ -74,6 +74,10 @@ Funcionalidades implementadas no código, com validação final em dispositivo a
 
 O primeiro carregamento do catálogo requer internet. A cópia local conserva dados comerciais e preferências; não garante que todas as fotografias estejam disponíveis sem ligação. Preços e disponibilidade devem ser confirmados com a AutoValorPT. Os contactos externos dependem dos serviços correspondentes.
 
+## Aviso de atualização da app (iOS)
+
+A consulta à App Store portuguesa arranca sem atrasar o catálogo. Compara a versão nativa instalada com a versão já pública do mesmo identificador, e só mostra o aviso se a atualização for compatível com o iOS instalado. Se a consulta falhar ou estiver incompleta, a app continua normalmente. «Atualizar» abre a ficha oficial, sem instalar automaticamente. «Agora não» guarda a dispensa no dispositivo; uma versão posterior pode voltar a aparecer. As compilações anteriores a esta alteração não recebem o aviso remotamente.
+
 ## Galeria completa — próxima build
 
 A galeria usa `images` (até 100 fotografias originais, com a capa na primeira posição); `image` continua a ser a capa usada nos cartões. As respostas e cópias antigas que só tenham `image` continuam válidas como galerias de uma fotografia. O cliente valida todas as ligações da galeria e rejeita uma resposta incoerente sem substituir a última cópia válida. O visualizador carrega poucas páginas de cada vez e conserva a fotografia escolhida quando o stock é atualizado. No iOS, o ecrã inteiro suporta zoom com dois dedos e o botão de ampliação; no Android, o botão permite ampliar e deslocar a fotografia. A navegação por botões continua disponível durante o zoom.
@@ -139,17 +143,17 @@ O projeto Expo **`autovalorpt-catalogo`** foi criado na conta **`cvasconcelos196
 O EAS CLI instalado pelo projeto permite consultar a sessão e o projeto já associado:
 
 ```sh
-npx eas whoami
-npx eas project:info
+npm run eas -- whoami
+npm run eas -- project:info
 ```
 
 O login é necessário apenas quando não existe uma sessão válida. Num ambiente com o browser separado do terminal, o fluxo oficial de dispositivo permite autorizar a sessão sem copiar cookies ou tokens:
 
 ```sh
-npx eas login --device --non-interactive
+npm run eas -- login --device --non-interactive
 ```
 
-Depois da aprovação no endereço apresentado, retomar com `npx eas login --device --non-interactive --resume REQUEST_ID`; acrescentar `--match NUMERO_APRESENTADO` apenas se o fluxo pedir essa confirmação. A build de simulador de referência foi iniciada pela interface web Expo a partir do GitHub, sem autenticar o CLI local.
+Depois da aprovação no endereço apresentado, retomar com `npm run eas -- login --device --non-interactive --resume REQUEST_ID`; acrescentar `--match NUMERO_APRESENTADO` apenas se o fluxo pedir essa confirmação. A build de simulador de referência foi iniciada pela interface web Expo a partir do GitHub, sem autenticar o CLI local.
 
 As credenciais Apple e Expo devem ser introduzidas através dos fluxos oficiais ou do armazenamento seguro de segredos do serviço. Não colocar palavras-passe, códigos de autenticação, chaves `.p8`, certificados ou tokens neste repositório, em `app.json`, no código da app ou em variáveis `EXPO_PUBLIC_*`.
 
@@ -182,7 +186,7 @@ Uma ligação pública para testadores externos ainda não está confirmada. Tes
 O perfil `simulator` permite preparar uma build iOS de simulador, sem assinatura de dispositivo:
 
 ```sh
-npx eas build --platform ios --profile simulator
+npm run eas -- build --platform ios --profile simulator
 ```
 
 Uma build de simulador não pode ser enviada para TestFlight. O simulador iOS local exige Mac. A alternativa Expo Simulators permite controlo remoto a partir de Linux, mas depende da disponibilidade do serviço para a conta; não foi possível executar essa validação nesta entrega.

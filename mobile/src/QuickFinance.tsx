@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Vehicle } from './catalogue';
 import { Button, colors, Icon } from './ui';
+import { PRICE_NOTE_FINANCE } from './price-notes';
 import {
   eligibleTerm, fullSimulatorUrl, QUICK_TERMS, referenceAmount,
-  type CreditLimits,
+  type CreditLimits, type QuickTerm,
 } from './quick-finance';
 
 const CREDIT_API = 'https://credicarros.vercel.app/api';
@@ -90,22 +91,22 @@ async function quoteFor(price: number, months: number, signal: AbortSignal): Pro
   };
 }
 
-export function QuickFinance({ vehicle, onOpenFull }: {
-  vehicle: Vehicle; onOpenFull: (url: string) => void;
+export function QuickFinance({ vehicle, hasPriceNote, months, onChangeTerm, onOpenFull }: {
+  hasPriceNote: boolean;
+  vehicle: Vehicle; months: QuickTerm; onChangeTerm: (months: QuickTerm) => void; onOpenFull: (url: string) => void;
 }) {
-  const [index, setIndex] = useState(2);
+  const index = QUICK_TERMS.indexOf(months);
   const [response, setResponse] = useState<{ key: string; result: Result } | null>(null);
   const [retry, setRetry] = useState(0);
   const trackWidth = useRef(1);
   const gestureStart = useRef(2);
   const indexRef = useRef(2);
-  const months = QUICK_TERMS[index];
   const key = `${vehicle.price}:${months}`;
   const result: Result = response?.key === key ? response.result : { status: 'loading' };
   const chooseIndex = (value: number) => {
     const next = Math.max(0, Math.min(QUICK_TERMS.length - 1, value));
     indexRef.current = next;
-    setIndex(next);
+    onChangeTerm(QUICK_TERMS[next]);
   };
   const responder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -181,6 +182,7 @@ export function QuickFinance({ vehicle, onOpenFull }: {
       {result.differentAmount && <Text style={s.disclaimer}>Preço da viatura: {euro.format(vehicle.price)} € · Entrada: 0 €. Preço e entrada mantidos. A prestação exata depende da proposta final.</Text>}
       <Text style={s.disclaimer}>TAN {percent.format(result.tan ?? 0)}% · MTIC {euro.format(result.mtic ?? 0)} € · Fonte: Banco Credibom (CREDICARROS).</Text>
     </View>}
+    {hasPriceNote && <Text style={s.disclaimer}>{PRICE_NOTE_FINANCE}</Text>}
     <Text style={s.termLabel}>Escolhe o prazo: <Text style={s.termSelected}>{months} meses</Text></Text>
     <View style={s.slider}
       onLayout={event => { trackWidth.current = event.nativeEvent.layout.width; }}
@@ -214,7 +216,7 @@ export function QuickFinance({ vehicle, onOpenFull }: {
     </View>}
     <View style={s.simulatorAction}>
       <Button title="Simular financiamento" icon="calculator-outline"
-        style={s.simulatorButton}
+        variant="secondary"
         onPress={() => onOpenFull(fullSimulatorUrl(vehicle.price, months, vehicle.year, vehicle))} />
       <Text style={s.simulatorHint}>Abrir o simulador completo com o preço e o prazo selecionado.</Text>
     </View>
@@ -233,24 +235,23 @@ const s = StyleSheet.create({
   amountRow: { gap: 3, paddingVertical: 2 },
   amountLabel: { color: colors.muted, fontSize: 12 },
   amountValue: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 34 },
-  payment: { color: colors.green, fontSize: 25, fontWeight: '800', letterSpacing: -0.5 },
+  payment: { color: colors.accentInk, fontSize: 28, fontWeight: '900', letterSpacing: -0.5 },
   perMonth: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   termLabel: { fontSize: 12, color: colors.muted, marginTop: 2 },
   termSelected: { fontSize: 13, fontWeight: '800', color: colors.navy },
   slider: { height: 44, justifyContent: 'center', marginHorizontal: 10 },
   sliderBackground: { height: 6, backgroundColor: colors.line, borderRadius: 6 },
-  sliderFilled: { position: 'absolute', height: 6, backgroundColor: colors.green, borderRadius: 6 },
+  sliderFilled: { position: 'absolute', height: 6, backgroundColor: colors.tealInk, borderRadius: 6 },
   sliderThumb: { position: 'absolute', width: 25, height: 25, borderRadius: 13,
-    backgroundColor: colors.white, borderWidth: 3, borderColor: colors.green,
+    backgroundColor: colors.white, borderWidth: 3, borderColor: colors.tealInk,
     transform: [{ translateX: -12.5 }], shadowColor: colors.navy, shadowOpacity: 0.15,
     shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   terms: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -7 },
   termTouch: { minWidth: 48, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   termValue: { fontSize: 12, color: colors.muted, fontWeight: '600' },
-  termActive: { color: colors.green, fontWeight: '800' },
+  termActive: { color: colors.tealInk, fontWeight: '800' },
   disclaimer: { fontSize: 12, lineHeight: 17, color: colors.muted },
   simulatorAction: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 6 },
-  simulatorButton: { backgroundColor: colors.green },
   simulatorHint: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   quoteDetails: { gap: 4 },
   quoteDetail: { color: colors.ink, fontSize: 15, fontWeight: '700' },

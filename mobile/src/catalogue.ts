@@ -79,7 +79,7 @@ export function normalizeTimestamp(value: unknown): string {
   return new Date(millis).toISOString();
 }
 
-function isVehicleId(value: unknown): value is string {
+export function isVehicleId(value: unknown): value is string {
   return typeof value === 'string' && (STANDVIRTUAL_ID.test(value) || SAMUCAR_ID.test(value));
 }
 
