@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { samucarSelection } from '../lib/samucar-stock-selection.js';
 import { createSamucarStockCache } from '../lib/samucar-stock-cache.js';
 import { createMorningFlowHandler } from '../lib/morning-flow-handler.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
@@ -15,7 +17,7 @@ const vehicle = {
 
 test('manual and cached Samucar refreshes retain edits until a confirmed source withdrawal', async () => {
   const blob = memoryBlob(); let now = Date.parse('2026-12-13T11:00:00Z');
-  const options = { env: { VERCEL_ENV: 'production' }, storage: blob.storage, now:() => now };
+  const options = { env: { VERCEL_ENV: 'production' }, readCommittedPrimary: async () => [], storage: blob.storage, now:() => now };
   let live = [vehicle];
   const cache = createSamucarStockCache({ ...options, readSource: async () => live });
   const edits = createStockOwnerEdits(options);
@@ -43,7 +45,7 @@ test('a valid refresh writes a private snapshot, with a single bounded refresh p
   let requests = 0;
   let items = [vehicle];
   const cache = createSamucarStockCache({
-    env: { VERCEL_ENV: 'production' }, storage: blob.storage, now: () => now,
+    env: { VERCEL_ENV: 'production' }, readCommittedPrimary: async () => [], storage: blob.storage, now: () => now,
     readSource: async () => { requests++; return items; },
   });
   assert.equal(await cache.latest(), null);
@@ -66,7 +68,7 @@ test('a valid refresh writes a private snapshot, with a single bounded refresh p
 test('an unavailable or invalid source preserves the latest complete list', async () => {
   const blob = memoryBlob();
   let now = Date.parse('2026-11-29T08:00:00Z');
-  const options = { env: { VERCEL_ENV: 'production' }, storage: blob.storage, now: () => now };
+  const options = { env: { VERCEL_ENV: 'production' }, readCommittedPrimary: async () => [], storage: blob.storage, now: () => now };
   const cache = createSamucarStockCache({ ...options, readSource: async () => [vehicle] });
   await cache.refresh();
   const good = await cache.latest();
@@ -87,7 +89,7 @@ test('an unavailable or invalid source preserves the latest complete list', asyn
 test('explicit manual force refresh reads a changed source within the same minute and preserves the old snapshot on failure', async () => {
   const blob = memoryBlob(); let requests = 0; let current = [vehicle];
   let failed = false; let now = Date.parse('2026-12-04T10:15:00Z');
-  const cache = createSamucarStockCache({ env: { VERCEL_ENV: 'production' }, storage: blob.storage,
+  const cache = createSamucarStockCache({ env: { VERCEL_ENV: 'production' }, readCommittedPrimary: async () => [], storage: blob.storage,
     now: () => now,
     readSource: async () => { requests++; if (failed) throw Error('unavailable'); return current; } });
   await cache.refresh(); current = [];
@@ -105,7 +107,7 @@ test('explicit manual force refresh reads a changed source within the same minut
 test('two simultaneous refreshes commit once and do not overwrite each other', async () => {
   const blob = memoryBlob();
   const cache = createSamucarStockCache({
-    env: { VERCEL_ENV: 'production' }, storage: blob.storage, readSource: async () => [vehicle],
+    env: { VERCEL_ENV: 'production' }, readCommittedPrimary: async () => [], storage: blob.storage, readSource: async () => [vehicle],
   });
   const results = await Promise.all([cache.refresh(), cache.refresh()]);
   assert.deepEqual(results.map(item => item.status).sort(), ['already_refreshed', 'refreshed']);
@@ -193,7 +195,7 @@ test('a later primary arrival pauses a site-first advert, and withdrawal require
   data.primary=[duplicate];
   assert.deepEqual((await cache.latest()).items,[vehicle]);
   assert.deepEqual((await cache.latest({fallbackPrimary:[duplicate]})).items,[vehicle]);
-  assert.deepEqual((await cache.latest({fallbackPrimary:null})).items,[vehicle]);
+  assert.deepEqual((await cache.latest({fallbackPrimary:null})).items,[]);
   assert.deepEqual((await cache.latest()).reviewHeld.map(row => row.id),[liveCar.id]);
   data.live=[vehicle];
   await assert.rejects(cache.refresh({force:true}),{code:'samucar_stock_drop_unconfirmed'});
@@ -264,4 +266,56 @@ test('an old drop observation cannot confirm a sell-out on the next visit', asyn
   assert.deepEqual((await cache.latest()).items,[vehicle]);
   data.now += 60_000;
   assert.equal((await cache.refresh({force:true})).count,0);
+});
+
+test('a missing primary inventory retains only already published v1 hybrid identities until comparison is complete', async () => {
+  const blob = memoryBlob();
+  const path = 'samucar-stock/v1/production/latest.json';
+  const checkedAt = '2026-12-13T10:00:00.000Z';
+  const hashItems = rows => createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  const legacy = { version: 1, items: [vehicle], revision: hashItems([vehicle]), checkedAt };
+  blob.records.set(path, { etag: 'legacy', text: JSON.stringify(legacy) });
+  const added = { ...vehicle, id:'SAM'+'b'.repeat(32), url:'https://www.samucar.pt/viaturas/porsche-cayenne-bbbbbb' };
+  const changed = { ...vehicle, price:31990, mileage:177000 };
+  let primary = null, live = [vehicle, added];
+  const options = { env:{ VERCEL_ENV:'production' }, storage:blob.storage, readSource:async () => live,
+    readCommittedPrimary:async () => primary };
+  const cache = createSamucarStockCache(options);
+  assert.deepEqual(samucarSelection([added], {}, null).visible, []);
+  assert.deepEqual(samucarSelection([added], {}, []).visible, [added]);
+  assert.deepEqual(await cache.latest({fallbackPrimary:null}), legacy);
+  assert.equal((await cache.refresh({force:true})).count,1);
+  assert.equal((await cache.latest()).revision,legacy.revision);
+  assert.deepEqual((await cache.latest()).items,[vehicle]);
+  assert.equal((await cache.latest()).reviewHeld,undefined);
+  live = [changed,added];
+  await cache.refresh({force:true});
+  assert.deepEqual((await cache.latest()).items,[changed]);
+  assert.equal((await cache.latest()).revision,hashItems([changed]));
+  primary = [];
+  assert.deepEqual((await cache.latest()).items,[changed,added]);
+  primary = null;
+  live = [{...changed,title:'Porsche Cayenne GTS Hybrid'},added];
+  await cache.refresh({force:true});
+  assert.deepEqual((await cache.latest()).items,[]);
+  live = [changed,added];
+  await cache.refresh({force:true});
+  assert.deepEqual((await cache.latest()).items,[],'a lost identity never regains its v1 exemption');
+});
+
+test('a provisional drop during v1 migration preserves its published hybrid without promoting v2 intake', async () => {
+  const blob = memoryBlob();
+  const path = 'samucar-stock/v1/production/latest.json';
+  const checkedAt = '2026-12-13T10:00:00.000Z';
+  const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const cache = createSamucarStockCache({env:{VERCEL_ENV:'production'},storage:blob.storage,
+    readSource:async () => [],readCommittedPrimary:async () => null});
+  blob.records.set(path, { etag:'v1', text:JSON.stringify({ version:1, items:[vehicle], checkedAt, revision:digest([vehicle]) }) });
+  await assert.rejects(cache.refresh({force:true}),{code:'samucar_stock_drop_unconfirmed'});
+  assert.deepEqual((await cache.latest()).items,[vehicle]);
+  assert.equal((await cache.latest()).revision,digest([vehicle]));
+  blob.records.set(path, { etag:'v2', text:JSON.stringify({ version:2, items:[vehicle], decisions:{}, checkedAt,
+    revision:digest([[vehicle],{}]) }) });
+  assert.deepEqual((await cache.latest()).items,[]);
+  assert.deepEqual((await cache.latest({fallbackPrimary:[]})).items,[vehicle]);
 });
