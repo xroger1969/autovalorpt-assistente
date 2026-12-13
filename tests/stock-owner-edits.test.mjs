@@ -234,26 +234,35 @@ const bmwApproved = { ...supplier, id: 'SAMc5dce7d596a54538ae5659f545a6c684', ti
   url: 'https://www.samucar.pt/viaturas/bmw-x5-45e-xdrive-pack-m-a6c684' };
 const bmwContext = { sourceOrigins: { [bmwSource.id]: ['samucar'] } };
 
-test('confirmed BMW uses the live Standvirtual price and its approved Samucar gallery across channels', async () => {
+test('confirmed BMW uses live Standvirtual commercial data and its approved Samucar gallery across channels', async () => {
   const { options } = fixture();
-  const row = stockFeedRow({ ...bmwSource, link: bmwSource.url, price: '39990.00 EUR' });
-  const expected = { ...bmwApproved, price: 39990 };
+  const row = stockFeedRow({ ...bmwSource, link: bmwSource.url, price: '39990.00 EUR',
+    mileage: 168010, batteryKwh: 24, advertisedRangeKm: 72 });
+  const expected = { ...bmwApproved, price: 39990, mileage: 168010, batteryKwh: 24,
+    advertisedRangeKm: 72, rangeStandard: 'unspecified', technicalSource: bmwSource.url };
   const csv = stockFeedCsv([row]);
   const checkedAt = new Date(now()).toISOString();
-  const source = { feed: async () => ({ csv, fingerprint: createHash('sha256').update(csv).digest('hex'), count: 1, checkedAt, ...bmwContext }) };
-  let hybrids = [bmwApproved];
-  const samucar = { latest: async () => ({ items: hybrids, checkedAt, revision: 'd'.repeat(64) }) };
+  const primaryContext = { ...bmwContext, fallbackPrimary: [{ ...bmwSource }] };
+  const source = { feed: async () => ({ csv, fingerprint: createHash('sha256').update(csv).digest('hex'), count: 1, checkedAt, ...primaryContext }) };
+  let hybrids = [{ ...bmwApproved, rangeKm: 60, rangeStandard: 'WLTP', technicalSource: bmwApproved.url }];
+  const samucar = { latest: async ({ fallbackPrimary }) => {
+    assert.equal(fallbackPrimary, primaryContext.fallbackPrimary, 'compare against the same committed Standvirtual stock in every channel');
+    return { items: hybrids, checkedAt, revision: 'd'.repeat(64) };
+  } };
   const settings = { ...options, source, stockSource: source, samucar };
   const feed = createCatalogueAppFeed(settings);
   const v3 = await call(feed, { query: { version: '3' } });
   assert.deepEqual(v3.body.items, [expected]);
   assert.deepEqual(v3.body.stockAliases, [{ id: bmwSource.id, canonicalId: bmwApproved.id, identityDigest: stockOwnerIdentity(bmwSource) }]);
-  assert.deepEqual((await createWhatsAppCatalogFeed(settings).snapshot([row], bmwContext)).vehicles, [expected]);
+  assert.deepEqual((await createWhatsAppCatalogFeed(settings).snapshot([row], primaryContext)).vehicles, [expected]);
+  assert.match(await createWhatsAppCatalogFeed(settings).xml('latest'), /39990.00 EUR/);
+  assert.deepEqual((await createStockEditCatalogue(settings)()).vehicles.find(v => v.id === expected.id), expected);
   assert.deepEqual(await createManualStoryCatalogue(settings)(), [expected]);
   for (const version of ['1', '2']) {
     const result = await call(feed, { query: { version } });
     assert.deepEqual(result.body.items.map(item => item.id), [version === '1' ? bmwSource.id : bmwApproved.id]);
     assert.equal(result.body.items[0].price, expected.price);
+    assert.equal(result.body.items[0].mileage, expected.mileage);
     assert.equal(result.body.stockAliases, undefined);
   }
   hybrids = [];
@@ -443,4 +452,48 @@ test('full import clears earlier catalogue removals but retains manual commercia
   assert.equal(result.ownerHidden.length, 0);
   assert.equal((await f.edits.project([supplier], context)).items.length, 1);
   assert.deepEqual(f.vehicles, [own, supplier]);
+});
+
+test('current Meta XML and the catalogue app agree after Standvirtual price changes, a website fallback and a hidden alias', async () => {
+  const { options, edits } = fixture();
+  const checkedAt = new Date(now()).toISOString();
+  const standvirtualRow = price => stockFeedRow({ ...bmwSource, link: bmwSource.url, price });
+  let rows = [standvirtualRow('39990.00 EUR')];
+  const source = { feed: async () => {
+    const csv = stockFeedCsv(rows);
+    return { csv, fingerprint: createHash('sha256').update(csv).digest('hex'), count: rows.length, checkedAt, ...bmwContext };
+  } };
+  const samucar = { latest: async () => ({ items: [bmwApproved], revision: 'd'.repeat(64), checkedAt }) };
+  const settings = { ...options, source, stockSource: source, samucar, ownerEdits: edits };
+  const app = createCatalogueAppFeed(settings);
+  const whatsapp = createWhatsAppCatalogFeed(settings);
+
+  async function checkCurrent(price) {
+    const expected = price === null ? [] : [[bmwApproved.id, price]];
+    const result = await call(app, { query: { version: '3' } });
+    assert.equal(result.code, 200);
+    assert.deepEqual(result.body.items.map(v => [v.id, v.price]), expected);
+    const xml = await whatsapp.xml('latest');
+    const items = Array.from(xml.matchAll(/<item>([\s\S]*?)<\/item>/g), ([, item]) =>
+      [item.match(/<g:id>([^<]+)<\/g:id>/)[1], Number(item.match(/<g:price>([\d.]+) EUR<\/g:price>/)[1])]);
+    assert.deepEqual(items, expected);
+    return xml;
+  }
+
+  const initial = await checkCurrent(39990);
+  const pinned = await whatsapp.snapshot(rows, bmwContext);
+  assert.equal(await whatsapp.xml(pinned.feedHash), initial);
+  rows = [standvirtualRow('45990.00 EUR')];
+  await checkCurrent(45990);
+  rows = [];
+  await checkCurrent(43990);
+  rows = [standvirtualRow('39990.00 EUR')];
+  // Hide the Standvirtual listing first. Its confirmed website alias must
+  // stay hidden both while the original is active and after it disappears.
+  const review = await edits.review([bmwSource], bmwContext);
+  await edits.save([bmwSource], command(bmwSource.id, review.revision, { availability: 'hidden' }), bmwContext);
+  await checkCurrent(null);
+  rows = [];
+  await checkCurrent(null);
+  assert.equal(await whatsapp.xml(pinned.feedHash), initial);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseSamucarHybrids, readSamucarHybrids, validateSamucarHybrids } from '../lib/samucar-stock.js';
+import { parseSamucarStock, parseSamucarHybrids, readSamucarHybrids, validateSamucarHybrids } from '../lib/samucar-stock.js';
 
 const ORIGIN = 'https://www.samucar.pt';
 const firstPhoto = '/api/images/2026/bcc177bb-6697-4714-86d7-bda2e1aff839.jpg';
@@ -100,4 +100,13 @@ test('Samucar makes a single bounded HTML request to its fixed stock page', asyn
   await assert.rejects(readSamucarHybrids({ fetchImpl: response, maxInventoryBytes: 32 }), { code: 'samucar_stock_too_large' });
   await assert.rejects(readSamucarHybrids({ fetchImpl: () => new Response('Unavailable', { status: 403 }) }), { code: 'samucar_stock_unavailable' });
   await assert.rejects(readSamucarHybrids({ fetchImpl() { throw new DOMException('timed out', 'TimeoutError'); } }), { code: 'samucar_stock_timeout' });
+});
+
+test('available EVs enter private intake with their own ID and exact gallery', () => {
+  const fixtures = [vehicle(1,{fuel:'Elétrico'}),vehicle(2),vehicle(3,{fuel:'Elétrico',status:'sold'}),
+    vehicle(4,{fuel:'Elétrico',status:'reserved'}),vehicle(5,{fuel:'Elétrico',active:false})];
+  const items = parseSamucarStock(page(fixtures));
+  assert.deepEqual(items.map(row => row.fuel), ['Elétrico','Híbrido-Diesel']);
+  assert.deepEqual(items[0].images,[ORIGIN+firstPhoto,ORIGIN+secondPhoto]);
+  assert.deepEqual(parseSamucarHybrids(page(fixtures)),[items[1]]);
 });

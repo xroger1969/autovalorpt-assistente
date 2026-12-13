@@ -19,20 +19,45 @@ function fixture() {
     review: async () => { calls.push('review'); return review; },
     decide: async body => { calls.push(body); return { valid: true, expectedCount: 3 }; },
   };
+  const samucar = {
+    reviewElectric: async () => { calls.push('samucar-review'); return { revision: decision.revision, pending: [], approvedCount: 0 }; },
+    selectElectric: async body => { calls.push(body); return { id: body.id, status: 'approved' }; },
+  };
   const job = {
     status: async () => { calls.push('sync-status'); return { status: 'idle' }; },
     start: async input => { calls.push({ start: input }); return { accepted: true, jobId, result: { status: 'running' } }; },
     execute: async id => { calls.push({ execute: id }); },
   };
-  const handle = createStockSelectionHandler({ authorizeAdmin: req => req.admin, source, job,
+  const handle = createStockSelectionHandler({ authorizeAdmin: req => req.admin, source, samucar, job,
     runtimeNow: () => now, waitUntil: promise => background.push(promise), report: entry => reports.push(entry) });
   const invoke = async (settings = {}) => {
     const res = response();
     await handle({ headers: {}, method: 'GET', admin: true, ...settings }, res);
     return res;
   };
-  return { calls, background, reports, review, source, job, invoke, advance: ms => { now += ms; } };
+  return { calls, background, reports, review, source, samucar, job, invoke, advance: ms => { now += ms; } };
 }
+
+test('a Samucar website fallback choice confirms exactly one reviewed vehicle and uses the ordinary downstream job', async () => {
+  const f = fixture(), query = { source: 'samucar-website' };
+  const body = { id: 'SAM' + '1'.repeat(32), revision: decision.revision, photosConfirmed: true, distinctFrom: ['ID8Q1eRP'] };
+  assert.equal((await f.invoke({ query, admin: false })).code, 401);
+  assert.equal((await f.invoke({ ...post, query, body, headers: {} })).code, 403);
+  assert.equal((await f.invoke({ ...post, query, body: decision })).code, 400);
+  assert.equal((await f.invoke({ ...post, query, body: { ...body, photosConfirmed: false } })).code, 400);
+  assert.deepEqual(f.calls, []);
+  const listing = await f.invoke({ query });
+  assert.equal(listing.code, 200); assert.deepEqual(listing.body.review.pending, []);
+  assert.deepEqual(f.calls, ['samucar-review']);
+  const approved = await f.invoke({ ...post, query, body });
+  assert.equal(approved.code, 200); assert.equal(approved.body.id, body.id);
+  assert.equal(approved.body.sync.status, 'queued');
+  assert.deepEqual(f.calls, ['samucar-review','sync-status',body,{start: undefined},{execute: jobId}]);
+  const stale = fixture();
+  stale.samucar.selectElectric = async () => { throw Object.assign(new Error(), {code: 'samucar_selection_stale'}); };
+  assert.equal((await stale.invoke({ ...post, query, body })).code, 409);
+  assert.equal(stale.background.length, 0);
+});
 
 test('catalogue choices are private and reading a review neither starts nor inspects a sync job', async () => {
   const f = fixture();

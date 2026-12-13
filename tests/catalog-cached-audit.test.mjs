@@ -119,6 +119,23 @@ test('cached monitoring rebuilds the exact WhatsApp expectations from saved stoc
   assert.deepEqual(f.external, []);
 });
 
+test('cached monitoring verifies the fallback against the same primary snapshot and keeps comparison data private', async () => {
+  const f = fixture();
+  const primary = f.candidates.filter(vehicle => vehicle.id.startsWith('ID')).map(vehicle => ({
+    id: vehicle.id, title: vehicle.title, brand: vehicle.brand, fuel: vehicle.fuel, year: vehicle.year,
+    mileage: vehicle.mileage, price: vehicle.price, url: vehicle.url, sources: f.context.sourceOrigins[vehicle.id],
+  }));
+  const stockSource = { feed: async key => ({ ...await f.stockSource.feed(key), fallbackPrimary: primary }) };
+  const samucar = { latest: async context => {
+    assert.equal(context.fallbackPrimary, primary);
+    return f.samucar.latest(context);
+  } };
+  const check = createPreparedCatalogSource({ ...f.options, stockSource, samucar, ownerEdits: f.ownerEdits });
+  const result = await check.auditCached();
+  assert.equal(result.valid, true);
+  assert.equal(Object.hasOwn(result, 'fallbackPrimary'), false);
+});
+
 test('cached monitoring blocks missing or corrupt saved inputs instead of refreshing portals or inventing an empty catalogue', async () => {
   const scenarios = [
     ['missing stock state', f => f.blob.records.delete(statePath), 'stock_not_synchronized'],

@@ -89,8 +89,14 @@ test('catalogue failures never leak provider responses or secret values', async 
 
 test('private sync prepares photos after raw validation and before the catalogue import, while status and check stay read-only', async () => {
   const calls = []; let valid = true;
-  const source = { sync: async () => { calls.push('stock'); return { valid }; } };
-  const catalogSource = { prepare: async () => { calls.push('photos'); return { valid: true }; } };
+  const source = { sync: async input => {
+    assert.deepEqual(input, { includeNewStock: true });
+    calls.push('stock'); return { valid };
+  } };
+  const catalogSource = { prepare: async input => {
+    assert.deepEqual(input, { force: true });
+    calls.push('photos'); return { valid: true };
+  } };
   const catalog = Object.fromEntries(['status', 'check', 'run'].map(action => [action, async () => {
     calls.push(action); return { status: 'catalog_matches' }; } ]));
   const handler = createMetaCatalogHandler({ env: { CRON_SECRET: secret }, source, catalogSource, catalog, log() {} });

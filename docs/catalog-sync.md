@@ -24,6 +24,12 @@ A identidade comum exige VIN/matrícula coerentes ou uma relação confirmada pe
 
 A regra é aplicada às sincronizações manuais e automáticas e ao stock que alimenta as futuras publicações. Os anúncios históricos e os snapshots imutáveis são preservados. Se o anúncio próprio sair da origem, uma contraparte confirmada ainda ativa pode ser usada; quando ambos saem, a viatura fica indisponível. A ordenação de 100% elétricos antes dos híbridos continua a aplicar-se ao resultado.
 
+## Site da Samucar como fonte secundária
+
+O EletriGO e o XML do catálogo WhatsApp usam a mesma seleção. Para uma viatura identificada nas três fontes, a ordem é Standvirtual de Carlos Vasconcelos (AutoValorPT), Standvirtual da Samucar Premium e site próprio da Samucar. Uma diferença de preço entre anúncios não altera esta ordem. Uma ficha já aprovada pode manter o ID e a galeria do site próprio e receber o preço e a quilometragem do anúncio Standvirtual ativo. As medições de bateria e autonomia conservam a respetiva fonte. Uma edição manual expressa continua a aplicar-se.
+
+Os elétricos exclusivos do site próprio passam por revisão individual no painel de stock. Uma possível correspondência por marca, modelo e ano precisa de confirmação. Uma leitura falhada ou incompleta do inventário Standvirtual não comprova a saída das viaturas. O operador consegue distinguir a seleção para o feed, a publicação no portal e o estado comunicado pela Meta.
+
 ## Percurso e confirmação
 
 1. Ler o catálogo anterior e executar a sincronização validada de ambas as contas Standvirtual. Preservar escolhas, exclusões, IDs, fotografias e verificações de inventário completo.

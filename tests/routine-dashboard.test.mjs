@@ -738,6 +738,29 @@ function candidate(id, source, fields = {}) {
   return { id, title: 'Renault ZOE', sources: [source], fuel: 'Elétrico', fuelPriority: 0, price: '12990.00 EUR', year: 2021, mileage: 48200,
     link: 'https://www.standvirtual.com/carros/anuncio/' + id, duplicateIds: [], possibleDuplicateIds: [], ...fields };
 }
+test('website candidates open on demand and a single explicit reviewed choice includes acknowledged Standvirtual matches', async () => {
+  const posts = [];
+  const primary = {id:'ID8ABCDE',title:'Tesla Model Y Long Range',year:2021,mileage:126000,price:29990,sources:['autovalorpt'],url:'https://www.standvirtual.com/carros/anuncio/tesla-ID8ABCDE.html'};
+  const website = {id:'SAM'+'a'.repeat(32),title:'Tesla Model Y LR',fuel:'Elétrico',year:2021,mileage:127000,price:29990,
+    images:['https://www.samucar.pt/api/images/migrated/1/1.jpg'],url:'https://www.samucar.pt/viaturas/tesla-aabbcc',possibleDuplicates:[primary]};
+  const app = await dashboard({fetch: (endpoint,init) => {
+    if (!endpoint.includes('source=samucar-website')) return;
+    if (init.method === 'POST') { posts.push(JSON.parse(init.body)); return response({ok:true,id:website.id,sync:{status:'queued'}}); }
+    return response({ok:true,review:{revision:'c'.repeat(64),pending:posts.length ? [] : [website],approvedCount:posts.length}});
+  }});
+  assert.equal(app.calls.some(c => c.endpoint.includes('source=samucar-website')),false);
+  app.get('samucarPick').open = true; await app.get('samucarPick').handlers.toggle();
+  const row = app.get('samucarPickRows').children[0];
+  assert.equal(row.children[0].href,website.url); assert.equal(row.children[2].children[0].href,primary.url);
+  assert.match(row.children[2].children[0].textContent,/AutoValorPT/);
+  const check = row.children[3].children[0], button = row.children[4];
+  assert.equal(button.disabled,true); await button.handlers.click(); assert.deepEqual(posts,[]);
+  check.checked = true; check.handlers.change();
+  assert.equal(button.disabled,false); await button.handlers.click();
+  assert.deepEqual(posts,[{revision:'c'.repeat(64),id:website.id,photosConfirmed:true,distinctFrom:[primary.id]}]);
+  assert.equal(app.get('samucarPickRows').children.length,0);
+  assert.match(app.get('samucarPickResult').textContent,/atualização.*iniciada/);
+});
 test('stock decision shows both accounts, prevents choosing confirmed duplicates twice and posts only on confirmation', async () => {
   const review = { revision: 'revision-a', defaultIds: ['A'], pending: [
     candidate('A','samucar',{duplicateIds:['B']}), candidate('B','autovalorpt',{duplicateIds:['A']})] };

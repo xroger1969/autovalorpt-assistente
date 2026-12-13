@@ -1,12 +1,14 @@
 (() => {
   'use strict';
   const endpoint = '/api/stock?integration=stock-selection';
+  const samucarEndpoint = endpoint + '&source=samucar-website';
   const $ = id => document.getElementById(id);
   const names = { samucar: 'Samucar', autovalorpt: 'AutoValorPT' };
   const fuelGroups = ['100% elétricos', 'Híbridos', 'Outras viaturas'];
   const priority = row => row.fuelPriority === 0 ? 0 : row.fuelPriority === 1 ? 1 : 2;
   const numbers = new Intl.NumberFormat('pt-PT');
   let request, expire, refreshDashboard, version = 0, review = null, mode = '', submitting = false, read = null;
+  let websiteReview = null, websiteRead = null;
   const selected = new Set(), inputs = new Map();
   function element(tag, value, style) {
     const node = document.createElement(tag);
@@ -28,8 +30,8 @@
     return [row.fuel, row.year, Number.isFinite(row.mileage) && numbers.format(row.mileage) + ' km',
       price && numbers.format(Number(price[1])) + ' €', row.id].filter(Boolean).join(' · ');
   }
-  function listingLink(row, text) {
-    const link = url(row.link);
+  function listingLink(row, text, website = false) {
+    const link = website ? (/^https:\/\/www\.samucar\.pt\/viaturas\/[a-z0-9-]+$/.test(row.url) ? row.url : '') : url(row.link);
     const el = element(link ? 'a' : 'span', text);
     if (link) { el.href = link; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
     return el;
@@ -117,6 +119,8 @@
   }
   function setSession(active, api, onExpiry, onDecision) {
     version++; request = active ? api : null; expire = onExpiry; refreshDashboard = onDecision; read = null; submitting = false; review = null;
+    websiteReview = null; websiteRead = null; $('samucarPick').open = false;
+    $('samucarPickRows').replaceChildren(); $('samucarPickStatus').textContent = ''; $('samucarPickResult').textContent = '';
     edit(''); $('stockPickResult').textContent = ''; $('stockPickStatus').textContent = active ? 'A consultar as duas contas…' : '';
   }
   function refresh() {
@@ -146,15 +150,19 @@
       default: return 'Escolha guardada para a app iOS. Consulta o resultado da sincronização em «Catálogo WhatsApp».';
     }
   }
-  async function save(decision) {
-    if (!request || submitting || !review?.pending.length) return;
-    submitting = true; const current = ++version; read = null;
-    const body = { revision: review.revision, mode: decision };
-    if (decision === 'choose') body.selectedIds = [...selected];
+  async function save(decision, candidate) {
+    if (!request || submitting) return;
+    const batch = candidate ? websiteReview : review;
+    if (!batch?.pending.length || candidate && !batch.pending.includes(candidate)) return;
+    submitting = true; const current = ++version; read = null; websiteRead = null;
+    const body = candidate ? { revision: batch.revision, id: candidate.id, photosConfirmed: true,
+      distinctFrom: candidate.possibleDuplicates.map(match => match.id) } : { revision: batch.revision, mode: decision };
+    if (!candidate && decision === 'choose') body.selectedIds = [...selected];
+    const status = $(candidate ? 'samucarPickResult' : 'stockPickResult');
     let outcome;
-    controls(); $('stockPickResult').textContent = 'A guardar a escolha…';
+    controls(); status.textContent = 'A guardar a escolha…';
     try {
-      const result = await request(endpoint, { method: 'POST', body: JSON.stringify(body) }, 290000);
+      const result = await request(candidate ? samucarEndpoint : endpoint, { method: 'POST', body: JSON.stringify(body) }, 290000);
       if (version !== current) return;
       if (!result.ok) throw Error('selection_unconfirmed');
       outcome = resultText(result);
@@ -167,9 +175,50 @@
     }
     if (version !== current) return;
     review = null; edit(''); submitting = false;
-    $('stockPickResult').textContent = outcome;
-    await Promise.all([refresh(), refreshDashboard?.(), globalThis.AutoValorCatalogSync?.refresh()]);
+    status.textContent = outcome;
+    await Promise.all([refresh(), refreshSamucar(), refreshDashboard?.(), globalThis.AutoValorCatalogSync?.refresh()]);
   }
+  function renderSamucar(next) {
+    if (!Array.isArray(next?.pending) || typeof next.revision !== 'string') throw Error('missing_review');
+    websiteReview = next;
+    const rows = $('samucarPickRows'); rows.replaceChildren();
+    $('samucarPickStatus').textContent = next.pending.length ? next.pending.length + (next.pending.length === 1 ? ' viatura por rever.' : ' viaturas por rever.') : 'Sem viaturas do site Samucar por rever.';
+    for (const candidate of next.pending) {
+      const row = element('div', '', 'stock-pick-row');
+      row.appendChild(listingLink(candidate, candidate.title, true));
+      row.appendChild(element('small', [candidate.fuel, candidate.year, numbers.format(candidate.mileage) + ' km', numbers.format(candidate.price) + ' €',
+        candidate.images.length + (candidate.images.length === 1 ? ' fotografia' : ' fotografias')].join(' · ')));
+      for (const match of candidate.possibleDuplicates) {
+        const note = element('p', 'Possível correspondência no Standvirtual · ', 'stock-pick-match');
+        note.appendChild(listingLink({link: match.url}, [source(match), match.title, match.year, numbers.format(match.mileage) + ' km',
+          numbers.format(match.price) + ' €'].join(' · '))); row.appendChild(note);
+      }
+      const label = element('label'), check = element('input');
+      check.type = 'checkbox'; check.checked = false;
+      label.appendChild(check); label.appendChild(element('span', 'Conferi a ficha e as fotografias desta viatura.'));
+      row.appendChild(label);
+      const button = element('button', candidate.possibleDuplicates.length ? 'É diferente das viaturas indicadas · Incluir' : 'Incluir esta viatura', 'secondary');
+      button.type = 'button'; button.disabled = true;
+      check.addEventListener('change', () => { button.disabled = !check.checked || submitting; });
+      button.addEventListener('click', () => { if (check.checked) return save('samucar', candidate); });
+      row.appendChild(button); rows.appendChild(row);
+    }
+  }
+  function refreshSamucar() {
+    if (!request || !$('samucarPick').open || submitting) return;
+    if (websiteRead) return websiteRead;
+    const current = version;
+    websiteReview = null; $('samucarPickRows').replaceChildren(); $('samucarPickStatus').textContent = 'A conferir as viaturas…';
+    websiteRead = request(samucarEndpoint).then(result => {
+      if (current === version && $('samucarPick').open) renderSamucar(result.review);
+    }).catch(error => {
+      if (current !== version) return;
+      if (error.status === 401) { expire(); return; }
+      $('samucarPickStatus').textContent = 'Não foi possível conferir o stock. Fecha e volta a abrir esta lista para tentar novamente.';
+    }).finally(() => { if (current === version) websiteRead = null; });
+    return websiteRead;
+  }
+  $('samucarPick').addEventListener('toggle', refreshSamucar);
   $('stockPickAll').addEventListener('click', () => {
     if (submitting || !review?.pending.length) return;
     // Include only this reviewed batch. Old exclusions and manual hides are

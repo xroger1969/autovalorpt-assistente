@@ -6,10 +6,13 @@ import { createStockSource, stockFeedCsv, stockSnapshotUrl } from '../lib/stock-
 import { META_CATALOG_SOURCE_URLS as URLS } from '../lib/meta-catalog-source.js';
 import { STOCK_INVENTORIES } from '../lib/stock-inventories.js';
 import { memoryBlob } from './helpers/memory-blob.mjs';
+import { createSamucarStockCache } from '../lib/samucar-stock-cache.js';
 import { createCatalogueAppFeed, catalogueVehicles } from '../lib/catalogue-app-feed.js';
 import { createStockOwnerEdits, STOCK_OWNER_EDITS_PATH } from '../lib/stock-owner-edits.js';
 import { stockFeedXml } from '../lib/stock-feed-handler.js';
 import { stockPhotoIdentity, originalPhotoGallery } from '../lib/stock-photos.js';
+import { parseSamucarStock } from '../lib/samucar-stock.js';
+import { createWhatsAppCatalogFeed } from '../lib/whatsapp-catalog-feed.js';
 import { STOCK_SOURCE_POLICY_VERSION } from '../lib/stock-source-policy.js';
 
 const STATE = 'stock-source/v1/production/state.json';
@@ -57,7 +60,7 @@ function fixture(options = {}) {
     if (item) return new Response(advertHtml(item, data.items.includes(item) ? URLS.inventory : AUTOVALORPT), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     throw new Error(`Unexpected URL ${url}`);
   };
-  const source = createStockSource({ env: options.env || env, storage: options.storage || blob.storage, now, fetchImpl });
+  const source = createStockSource({ env: options.env || env, storage: options.storage || blob.storage, now: options.now || now, fetchImpl, samucar: options.samucar });
   return { source, blob, calls, data, fetchImpl };
 }
 
@@ -278,6 +281,72 @@ test('an empty, partial, malformed or timed-out AutoValorPT origin never removes
   assert.equal(f.blob.calls.filter(call => call.method === 'put').length, writes);
 });
 
+test('a partial response or a different dealer cannot withdraw an active Samucar listing', async () => {
+  let partialResponse;
+  const f = fixture({ autovalorptItems: [car('ID8auto01')], respond: url => {
+    if (url === URLS.inventory && partialResponse) return new Response(partialResponse, {
+      status: 206, headers: { 'content-type': 'text/html', 'content-range': 'bytes 0-900/1500' },
+    });
+  } });
+  const first = await f.source.sync();
+  assert.equal(first.valid, true);
+  const before = f.blob.records.get(STATE).text;
+  const missing = [f.data.items[0]];
+  const body = html(missing);
+  const next = JSON.parse(body.slice(body.indexOf('>') + 1, body.indexOf('</script>')));
+  const page = next.props.pageProps;
+  const list = page.urqlState.list;
+  const original = JSON.parse(list.data);
+  const encoded = () => '<script id="__NEXT_DATA__">' + JSON.stringify(next) + '</script>';
+  partialResponse = body;
+  assert.equal((await f.source.sync()).reason, 'source_incomplete_inventory');
+  partialResponse = undefined;
+
+  for (const extra of [
+    { hasNext: true },
+    { error: { graphQLErrors: [{ message: 'Load failed' }] } },
+    { data: JSON.stringify({ publishedAds: { ...original.publishedAds, pageInfo: { offset: 1 } } }) },
+  ]) {
+    page.urqlState.list = { ...list, ...extra };
+    f.data.body = encoded();
+    assert.equal((await f.source.sync()).reason, 'source_incomplete_inventory');
+    assert.equal(f.blob.records.get(STATE).text, before);
+  }
+  page.urqlState.list = list;
+  page.subdomain = 'abigailbrito';
+  f.data.body = encoded();
+  assert.equal((await f.source.sync()).reason, 'source_ambiguous_inventory');
+  assert.equal(f.blob.records.get(STATE).text, before);
+  page.subdomain = 'spremium';
+  f.data.body = encoded();
+  const confirmed = await f.source.sync();
+  assert.equal(confirmed.valid, true);
+  assert.ok(confirmed.outOfStockIds.includes(f.data.items[1].id));
+});
+
+test('Samucar review pauses during an unconfirmed primary sell-out and reopens after its verified commit', async () => {
+  const f = fixture({autovalorptItems:[car('ID8auto01',{brand:'BMW',sourceTitle:'BMW i3'})]});
+  let time = now();
+  const options = {env,now:() => time,fetchImpl:f.fetchImpl,storage:f.blob.storage};
+  const source = createStockSource(options);
+  const review = createSamucarStockCache({...options,stockSource:source,readSource:async () => []});
+  function dealerPage(items, subdomain) {
+    return html(items).replace('"numberOfActiveAdverts"', '"subdomain":"' + subdomain + '","numberOfActiveAdverts"');
+  }
+  f.data.body = dealerPage(f.data.items,'spremium');
+  f.data.autovalorptBody = dealerPage(f.data.autovalorptItems,'abigailbrito');
+  assert.equal((await source.sync({includeNewStock:true})).valid,true);
+  f.data.body = dealerPage([],'spremium');
+  await assert.rejects(review.reviewElectric(),{code:'source_suspicious_drop'});
+  assert.equal((await source.sync()).reason,'source_suspicious_drop');
+  time += 11 * 60_000;
+  await assert.rejects(review.reviewElectric(),{code:'source_suspicious_drop'});
+  const confirmed = await source.sync();
+  assert.equal(confirmed.valid,true,confirmed.reason);
+  assert.deepEqual((await source.reviewFallbackPrimary()).map(item => item.id),['ID8auto01']);
+  assert.deepEqual((await review.reviewElectric()).pending,[]);
+});
+
 test('invalid provenance, source identities and source counts fail closed before any inventory request', async () => {
   const f = fixture({ autovalorptItems: [car('ID8auto01')] });
   assert.equal((await acceptReviewed(f.source)).valid, true);
@@ -425,7 +494,7 @@ test('latest resolves only the committed immutable snapshot and never fetches in
   const writes = f.blob.calls.filter(call => call.method === 'put').length; const requests = f.calls.length;
   f.data.items[0].price = '30000.00 EUR'; // Public reads must not observe an uncommitted inventory change.
   assert.deepEqual(await f.source.feed('latest'), { ...expected, checkedAt: first.checkedAt,
-    galleries: committed.galleries, galleryRevision: committed.galleryRevision,
+    galleries: committed.galleries, galleryRevision: committed.galleryRevision, fallbackPrimary: committed.selection.fallbackPrimary,
     sourceOrigins: { ID8stock1: ['samucar', 'autovalorpt'], ID8stock2: ['samucar', 'autovalorpt'] } });
   assert.equal(f.blob.calls.filter(call => call.method === 'put').length, writes); assert.equal(f.calls.length, requests);
   const second = await f.source.sync();
@@ -803,4 +872,99 @@ test('normal catalogue sync includes new electrified stock and respects an earli
   assert.equal(result.valid,true);
   assert.ok(result.items.some(item=>item.id===added.id));
   assert.ok(!result.items.some(item=>item.id===omitted.id));
+});
+
+const identifiedInventory = (dealer, items) => html(items).replace('"numberOfActiveAdverts"',
+  `"subdomain":"${dealer}","numberOfActiveAdverts"`);
+
+test('last AutoValor vehicle can sell without losing healthy Samucar stock or advancing from read-only observations', async () => {
+  let time = now();
+  const auto = car('ID8auto01');
+  const f = fixture({ now: () => time, autovalorptItems: [auto], seed: [car('ID8stock1'), auto] });
+  const baseline = await f.source.sync();
+  assert.ok(baseline.items.some(item => item.id === auto.id));
+  f.data.body = identifiedInventory('spremium', f.data.items);
+  f.data.autovalorptBody = identifiedInventory('abigailbrito', []);
+  const before = f.blob.records.get(STATE).text;
+  assert.equal((await f.source.audit()).reason, 'source_suspicious_drop');
+  await assert.rejects(() => f.source.review(), { code: 'source_suspicious_drop' });
+  assert.equal(f.blob.records.get(STATE).text, before);
+  assert.equal((await f.source.sync()).reason, 'source_suspicious_drop');
+  const marked = f.blob.records.get(STATE).text;
+  assert.ok(JSON.parse(marked).pendingDrop);
+  assert.equal((await f.source.feed('latest')).fingerprint, baseline.feedHash);
+  assert.equal((await f.source.sync()).reason, 'source_suspicious_drop');
+  time += 9 * 60_000;
+  assert.equal((await f.source.sync()).reason, 'source_suspicious_drop');
+  assert.equal(f.blob.records.get(STATE).text, marked);
+  time += 60_000;
+  const recovered = await f.source.sync();
+  assert.equal(recovered.valid, true);
+  assert.ok(recovered.outOfStockIds.includes(auto.id));
+  assert.equal(recovered.sources.find(source => source.id === 'autovalorpt').count, 0);
+  assert.equal((await f.source.feed('latest')).count, recovered.sourceCount);
+  assert.equal((await f.source.audit()).valid, true);
+  assert.equal((await f.source.sync()).valid, true);
+});
+
+test('a changed set of remaining adverts resets the evidence; a recovery to healthy stock clears it', async () => {
+  let time = now();
+  const auto = Array.from({length:5}, (_, i) => car(`ID8auto0${i}`));
+  const f = fixture({ now: () => time, autovalorptItems: auto });
+  assert.equal((await f.source.sync()).valid, true);
+  f.data.body = identifiedInventory('spremium',f.data.items);
+  f.data.autovalorptBody = identifiedInventory('abigailbrito',auto.slice(0,1));
+  assert.equal((await f.source.sync()).reason, 'source_suspicious_drop');
+  time += 11 * 60_000;
+  f.data.autovalorptBody = identifiedInventory('abigailbrito',auto.slice(1,2));
+  assert.equal((await f.source.sync()).reason, 'source_suspicious_drop');
+  const marker = JSON.parse(f.blob.records.get(STATE).text).pendingDrop;
+  time += 60_000;
+  f.data.autovalorptBody = identifiedInventory('abigailbrito',auto);
+  assert.equal((await f.source.sync()).valid, true);
+  assert.equal(JSON.parse(f.blob.records.get(STATE).text).pendingDrop, undefined);
+  f.data.autovalorptBody = identifiedInventory('abigailbrito',auto.slice(1,2));
+  time += 11 * 60_000;
+  assert.equal((await f.source.sync()).reason, 'source_suspicious_drop');
+  assert.notEqual(JSON.parse(f.blob.records.get(STATE).text).pendingDrop.observedAt,marker.observedAt);
+});
+
+test('two empty primary accounts require independent live and previously approved visible secondary stock', async () => {
+  let time = now();
+  const websiteCar = {id:'421045219',slug:'mercedes-classe-c-045219',active:true,status:'available',fuel:'Híbrido-Gasolina',
+    brand:'Mercedes',model:'Classe C',version:'C300e',year:2021,kms:64000,price:33990,photos:['/api/images/migrated/421045219/1.jpg']};
+  function secondaryHtml(rows) {
+    const row = `5:${JSON.stringify(['$', '$L5', null, { vehicles:rows }])}\n`;
+    return `<section id="stock"><strong>${rows.length}</strong> viaturas encontradas</section><script>self.__next_f.push(${JSON.stringify([1,row])})</script>`;
+  }
+  let website = secondaryHtml([]);
+  const approved = parseSamucarStock(secondaryHtml([websiteCar]),2026);
+  let saved = { items: [] };
+  const f = fixture({ now: () => time, samucar:{ latest: async () => saved },
+    respond: url => url === 'https://www.samucar.pt/' ? new Response(website,{headers:{'content-type':'text/html'}}) : null });
+  const baseline = await f.source.sync();
+  assert.equal(baseline.valid,true);
+  f.data.body = identifiedInventory('spremium',[]);
+  f.data.autovalorptBody = identifiedInventory('abigailbrito',[]);
+  assert.equal((await f.source.sync()).reason,'source_suspicious_drop');
+  time += 11 * 60_000;
+  assert.equal((await f.source.sync()).reason,'source_empty_inventory');
+  saved = { items: approved, checkedAt:new Date(time).toISOString(), revision:"b".repeat(64) };
+  assert.equal((await f.source.sync()).reason,'source_empty_inventory');
+  assert.equal((await f.source.feed('latest')).fingerprint,baseline.feedHash);
+  website = secondaryHtml([websiteCar]);
+  const recovered = await f.source.sync();
+  assert.equal(recovered.valid,true);
+  assert.equal(recovered.sourceCount,0);
+  assert.equal((await f.source.feed('latest')).count,0);
+  assert.equal((await f.source.audit({previousExpectedIds:baseline.items.map(row => row.id)})).valid,true);
+  const feed = createCatalogueAppFeed({env,source:f.source,samucar:{latest:async()=>saved},storage:f.blob.storage,now:()=>time});
+  const res = {setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+  await feed({method:'GET',query:{version:'3'}},res);
+  assert.equal(res.code,200);
+  assert.deepEqual(res.body.items.map(v=>v.id),approved.map(v=>v.id));
+  const whatsapp = createWhatsAppCatalogFeed({env, stockSource:f.source, samucar:{latest:async()=>saved}, storage:f.blob.storage});
+  const xml = await whatsapp.xml('latest');
+  assert.match(xml,new RegExp(approved[0].id));
+  assert.equal((xml.match(/<item>/g) || []).length,1);
 });

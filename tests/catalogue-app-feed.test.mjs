@@ -174,10 +174,31 @@ test('catalogue v2 adds saved Samucar hybrids without changing legacy clients or
   assert.equal(merged.code, 200);
   assert.equal(merged.body.updatedAt, snapshotTime);
   assert.notEqual(legacy.body.revision, merged.body.revision);
-  assert.deepEqual(merged.body.items, [...legacy.body.items, different, second, third]);
-  assert.equal(merged.body.total, 5);
+  assert.deepEqual(merged.body.items, [...legacy.body.items, match, different, second, third]);
+  assert.equal(merged.body.total, 6);
   assert.equal(hybridReads, 1);
   assert.deepEqual((await call(handler, 'GET', { version: ['2'] })).body, legacy.body);
+});
+
+test('duplicate review keeps previously published Samucar IDs active for v3 moderation until the source removes them', async () => {
+  const held = { id: 'SAM00000000000000000000000000000001', identityDigest: 'a'.repeat(64), sourceAvailable: true };
+  let reviewHeld = [held];
+  const handler = createCatalogueAppFeed({
+    source: { feed: async () => snapshot([car()]) },
+    samucar: { latest: async () => ({ items: [], checkedAt, revision: 'd'.repeat(64), reviewHeld }) },
+  });
+  const read = async version => (await call(handler, 'GET', { version })).body;
+  const pending = await read('3');
+  const legacy = await read('2');
+  assert.deepEqual(pending.ownerHidden, [held]);
+  assert.equal(pending.items.some(vehicle => vehicle.id === held.id), false);
+  assert.equal(legacy.ownerHidden, undefined);
+  reviewHeld = [];
+  const withdrawn = await read('3');
+  assert.deepEqual(withdrawn.ownerHidden, []);
+  assert.notEqual(withdrawn.revision, pending.revision);
+  assert.deepEqual(withdrawn.items, pending.items);
+  assert.deepEqual(await read('2'), legacy);
 });
 
 test('legacy or conflicting text never becomes guessed year, mileage or fuel', async () => {
