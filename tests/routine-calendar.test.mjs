@@ -34,7 +34,7 @@ function dashboard(respond = () => Promise.resolve({ ok: true, json: async () =>
   const document = new Element('document'); document.getElementById = id => controls[id]; document.createElement = tag => new Element(tag);
   const calls = [];
   const context = vm.createContext({ document, URL, URLSearchParams, Date, Intl, setTimeout, clearTimeout, AbortController,
-    fetch: (url, init) => { calls.push({ url, init }); return respond(); } });
+    fetch: (url, init) => { calls.push({ url, init }); return respond(url, init); } });
   vm.runInContext(script, context);
   const api = context.AutoValorRoutineCalendar;
   function toggle(target, open) { target.open = open; target.handlers.toggle(); }
@@ -121,4 +121,33 @@ test('prepared caption and sources merge by date and ID without re-reading, repl
     app.toggle(app.panel, true); await tick();
     assert.match(app.list.children[0].children[0].children[2].textContent, /Provisório/);
   }
+});
+
+test('choosing a paused suggestion stores the preference and moves it to the top without publishing', async () => {
+  const draft = plans(); draft.enabled = false;
+  draft.items[2].format = 'IMAGE'; draft.items[2].slideCount = 1; draft.items[2].images = draft.items[2].images.slice(0, 1);
+  const target = draft.items[2];
+  let selected = false;
+  const app = dashboard((url, init) => {
+    if (init?.method === 'POST') {
+      assert.equal(url, '/api/stock?integration=editorial&action=priority');
+      assert.deepEqual(JSON.parse(init.body), { date: target.date, id: target.id });
+      selected = true;
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({
+      ...draft, priority: selected ? { date: target.date, id: target.id } : null,
+    }) });
+  });
+  app.api.setSession(true);
+  app.toggle(app.panel, true); await tick();
+  const button = app.list.children[2].querySelector('button');
+  assert.equal(button.textContent, 'Definir como próxima');
+  button.handlers.click();
+  await tick(); await tick();
+  assert.equal(selected, true);
+  assert.equal(app.list.children.length, 7);
+  assert.equal(app.list.children[0].querySelector('strong').textContent, target.title);
+  assert.equal(app.list.children[0].querySelector('button').textContent, 'Selecionada como próxima');
+  assert.ok(app.msg.textContent.includes('só será publicada após confirmação'));
 });

@@ -14,8 +14,9 @@
   }
   function imageUrl(post, index) {
     if (!post || !validDay(post.date) || !Number.isSafeInteger(index) || index < 0 || index >= 10) return null;
-    const query = new URLSearchParams({ integration: 'editorial-image', date: post.date, slide: String(index + 1) });
-    let version = post.version, extra = post.extra === true, sourceTheme, hasSource = false;
+    const sourceDay = post.extra === true && validDay(post.sourceDate) ? post.sourceDate : post.date;
+    const query = new URLSearchParams({ integration: 'editorial-image', date: sourceDay, slide: String(index + 1) });
+    let version = post.version, extra = post.extra === true && !validDay(post.sourceDate), sourceTheme, hasSource = false;
     const value = (post.imageUrls || post.images)?.[index];
     if (typeof value === 'string') {
       try {
@@ -29,7 +30,7 @@
       } catch { /* Use the date, slide and version from the preview. */ }
     }
     const theme = hasSource ? sourceTheme : ['v1','v2','v3','v4'].includes(version) &&
-      post.date >= (extra ? '2026-11-27' : '2026-11-26') ? 'premium1' : undefined;
+      sourceDay >= (extra ? '2026-11-27' : '2026-11-26') ? 'premium1' : undefined;
     if (theme === 'premium1' && ['v1','v2','v3','v4'].includes(version) || theme === 'navy1' && ['v3','v4'].includes(version))
       query.set('theme', theme);
     else if (theme) return null;

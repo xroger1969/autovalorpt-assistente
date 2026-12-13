@@ -90,11 +90,13 @@
       if (post.id === correctionId && post.version === 'custo-100km-r2' && post.date === '2026-11-27' &&
           [origin, 'https://autovalorpt-assistente.vercel.app'].some(base => url.href === new URL(correctionImage, base).href))
         return correctionImage;
+      const selected = post.extra === true && validDay(post.sourceDate);
+      const imageDay = selected ? post.sourceDate : post.date;
       const version = url.searchParams.get('v') || url.searchParams.get('version');
       if (![origin, 'https://autovalorpt-assistente.vercel.app'].includes(url.origin) || url.pathname !== '/api/stock' ||
           url.username || url.password || url.hash || url.searchParams.get('integration') !== 'editorial-image' ||
-          url.searchParams.get('date') !== post.date || url.searchParams.get('slide') !== '1' ||
-          url.searchParams.get('extra') !== '1' || !['v1', 'v2', 'v3', 'v4'].includes(version)) return null;
+          url.searchParams.get('date') !== imageDay || url.searchParams.get('slide') !== '1' ||
+          url.searchParams.get('extra') !== (selected ? null : '1') || !['v1', 'v2', 'v3', 'v4'].includes(version)) return null;
       return imageUrl(post, 0);
     } catch { return null; }
   }
