@@ -75,7 +75,7 @@
       if (dashboardRequest) await dashboardRequest;
       if (authenticated && current === generation) await Promise.all([refresh(), globalThis.AutoValorStockSelection.refresh()]);
     }, showCheckOverview);
-    globalThis.AutoValorRoutineCalendar?.setSession(value, expire);
+    globalThis.AutoValorRoutineCalendar?.setSession(value, expire, refresh);
     globalThis.AutoValorWhatsappEditorial?.setSession(value, expire);
     globalThis.AutoValorExtraEditorial.setSession(value, expire, refreshAll);
     globalThis.AutoValorManualStories?.setSession(value, expire, pending => {
