@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+  <title>Conversas WhatsApp — AutoValorPT</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Arial,sans-serif;color:#15232b;background:#f4f7f8}
+    *{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:28px 18px 65px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .eyebrow{font-size:.76rem;letter-spacing:.13em;font-weight:800;color:#087b82}
+    h1{margin:6px 0 12px;font-size:clamp(1.7rem,4vw,2.4rem)}
+    .hint{color:#536772;line-height:1.55}.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0}
+    button,.btn{font:inherit;font-weight:700;cursor:pointer;background:#0f5260;color:white;border:1px solid #0f5260;padding:12px 19px;border-radius:12px;text-decoration:none}
+    button:disabled{opacity:.5;cursor:default}.btn.muted{background:white;color:#0f5260}
+    input{font:inherit;width:min(380px,100%);border:1px solid #aebcc1;border-radius:12px;padding:12px 14px}
+    article{background:#fff;border:1px solid #dfe7ea;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 2px 6px #00000006}
+    article header strong{font-size:1.1rem}small{color:#697a81}p.message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin-bottom:0}
+    .status{font-size:.9rem;font-weight:600;min-height:1.2rem;color:#355561}.error{color:#a12718}
+    .phone{font-size:.92rem;color:#38606d}#pager{display:flex;align-items:center;gap:10px;margin-top:18px}
+  </style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">AUTOVALORPT · SAMUCAR</div><h1>Conversas WhatsApp</h1></div>
+<a class="btn muted" href="/leads.html">Pedidos AutoValorPT</a></header>
+<p class="hint">Caixa independente, apenas de leitura, para mensagens relacionadas com automóveis recebidas no número WhatsApp Business partilhado. Não altera anúncios, contactos comerciais existentes ou envios. As mensagens sem identificação de negócio permanecem em triagem na Watermelon.</p>
+<div class="tools"><input id="query" type="search" placeholder="Pesquisar contacto ou mensagem" aria-label="Pesquisar mensagens">
+<button id="reload" type="button">Atualizar</button><span id="status" class="status" role="status"></span></div>
+<section id="messages" aria-live="polite"></section>
+<div id="pager"><button id="prev" type="button">Anterior</button><span id="page">Página 1</span><button id="next" type="button">Seguinte</button></div>
+<script type="module" src="/whatsapp-inbox.js"></script>
+</main></body></html>
