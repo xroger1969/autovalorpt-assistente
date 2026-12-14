@@ -16,6 +16,7 @@ const synchronizedDestinations = () => ({ ok: true, checkedAt: startedAt,
 async function dashboard(options = {}) {
   const elements = new Map(); const calls = []; let interval, syncInterval;
   const element = () => ({ textContent: '', className: '', children: [], hidden: false, checked: true, value: '', handlers: {},
+    dataset: {}, setAttribute(name, value) { this[name] = String(value); },
     addEventListener(name, callback) { this.handlers[name] = callback; }, replaceChildren() { this.children = []; }, appendChild(child) { this.children.push(child); }, removeAttribute(name) { delete this[name]; }, getAttribute(name) { return this[name] || null; } });
   const document = { hidden: false, getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }, createElement: element };
   if (options.historyOpen) document.getElementById('historyPanel').open = true;
@@ -1010,7 +1011,8 @@ test('synchronize now runs again after a finished daily cycle and reports the re
   assert.equal(app.get('syncNow').disabled, false);
   await app.get('syncNow').handlers.click();
   assert.equal(runs, 2);
-  assert.equal(app.get('syncNow').textContent, 'Sincronizar tudo');
+  assert.equal(app.get('syncNow').textContent, 'Sincronização concluída');
+  assert.equal(app.get('syncNow').dataset.syncState, 'success');
   assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 2);
   assert.ok(app.calls.filter(call => call.init.method === 'POST').every(call => call.endpoint === '/api/stock?integration=catalog-sync&action=start'));
 });
