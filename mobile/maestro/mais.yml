@@ -156,3 +156,29 @@ appId: pt.autovalor.catalogo
     direction: DOWN
     timeout: 10000
 - assertVisible: "Pesquisas guardadas"
+
+# Novos acessos públicos, sem abrir redes externas ou enviar dados.
+- launchApp
+- tapOn: "Mais"
+- scrollUntilVisible:
+    element:
+      id: "more-community"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "more-community"
+- scrollUntilVisible:
+    element:
+      id: "community-video"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "community-video"
+- scrollUntilVisible:
+    element:
+      id: "community-social-linkedin"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "community-social-linkedin"
+- takeScreenshot: 07-comunidade

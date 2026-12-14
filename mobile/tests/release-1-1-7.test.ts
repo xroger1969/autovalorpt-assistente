@@ -7,7 +7,7 @@ test('release candidate preserves the existing distribution identity and disable
  const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
  const lock=JSON.parse(readFileSync(new URL('../package-lock.json',import.meta.url),'utf8'));
  const app=readFileSync(new URL('../App.tsx',import.meta.url),'utf8');
- assert.equal(config.version,'1.1.8');
+ assert.equal(config.version,'1.1.9');
  assert.equal(pkg.version,config.version);assert.equal(lock.version,config.version);assert.equal(lock.packages[''].version,config.version);
  assert.equal(config.ios.bundleIdentifier,'pt.autovalor.catalogo');
  assert.equal(config.android.package,'pt.autovalor.catalogo');

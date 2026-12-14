@@ -19,10 +19,11 @@ function MenuRow({ id, title, icon, onPress, last = false, secondary = false }: 
   </Pressable>;
 }
 
-export function MoreMenu({ onDestination, onSaved, onSupport }: {
+export function MoreMenu({ onDestination, onSaved, onSupport, onCommunity }: {
   onDestination: (destination: PortalMenuDestination) => void;
   onSaved: () => void;
   onSupport: () => void;
+  onCommunity?: () => void;
 }) {
   return <View style={s.stack}>
     <View style={s.menu}>
@@ -32,7 +33,8 @@ export function MoreMenu({ onDestination, onSaved, onSupport }: {
     </View>
     <View style={s.menu}>
       <MenuRow id="more-saved" title="Favoritos e pesquisas" icon="heart-outline" onPress={onSaved} secondary />
-      <MenuRow id="more-support" title="Ajuda e informação" icon="help-circle-outline" onPress={onSupport} secondary last />
+      <MenuRow id="more-support" title="Ajuda e informação" icon="help-circle-outline" onPress={onSupport} secondary last={!onCommunity} />
+      {onCommunity && <MenuRow id="more-community" title="Conhece a EletriGO" icon="play-circle-outline" onPress={onCommunity} secondary last />}
     </View>
   </View>;
 }

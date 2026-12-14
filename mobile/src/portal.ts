@@ -2,6 +2,7 @@ import {sanitizeSearch,type SavedSearch} from './saved-searches.ts';
 import {isVehicleId,type SortOrder} from './catalogue.ts';
 import {catalogueQuery} from './cloud-guardados.ts';
 import {resolveSmartFilters} from './smart-search.ts';
+import {APP_STORE_URL} from './app-store-update.ts';
 
 const ORIGIN='https://eletrigo.pt';
 export const PORTAL_URLS={
@@ -10,6 +11,8 @@ export const PORTAL_URLS={
   tools:ORIGIN+'/ferramentas',
   charging:ORIGIN+'/carregamento',
   news:ORIGIN+'/atualidade',
+  demonstration:ORIGIN+'/atualidade#demonstracao-app',
+  social:ORIGIN+'/ferramentas#redes-sociais',
   guides:ORIGIN+'/guias',
   stands:ORIGIN+'/stands',
   account:ORIGIN+'/conta',
@@ -17,6 +20,8 @@ export const PORTAL_URLS={
   saved:ORIGIN+'/guardados',
   terms:ORIGIN+'/termos',
   privacy:ORIGIN+'/privacidade',
+  statisticsPreferences:ORIGIN+'/privacidade#redes-sociais',
+  appStore:APP_STORE_URL,
   notice:ORIGIN+'/notificar-conteudo',
   salesFriend:'https://apps.apple.com/pt/app/salesfriend/id6822905424',
 } as const;
