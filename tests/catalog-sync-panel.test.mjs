@@ -22,6 +22,7 @@ function panel(options = {}) {
   }
   const element = () => ({
     value: '', className: '', checked: false, disabled: false, children: [], events: {}, content: '',
+    dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = String(value); },
     get textContent() { return this.content + this.children.map(child => child.textContent).join(' '); },
     set textContent(value) { this.content = String(value); this.children = []; },
     addEventListener(name, callback) { this.events[name] = callback; },
@@ -307,6 +308,8 @@ test('a monitored WhatsApp review keeps automatic execution, destinations and hi
       reviewDetails: [{ id: 'ID12345', title: 'Renault Zoe', status: 'pending', reason: 'whatsapp_pending' }] } });
   const app = panel({ request: async () => dto });
   await app.api.refresh();
+  assert.equal(app.get('syncNow').dataset.syncState, 'running');
+  assert.equal(app.get('syncNow').textContent, 'A aguardar confirmação…');
   assert.equal(app.get('syncStatus').className, 'status');
   assert.match(app.get('syncStatus').textContent, /Dados sincronizados.*acompanhamento automático.*Automática/);
   assert.equal(app.get('syncAutomaticStatus').className, 'hint');
@@ -322,4 +325,94 @@ test('a monitored WhatsApp review keeps automatic execution, destinations and hi
   assert.equal(app.get('syncAutomaticStatus').className, 'hint attention');
   assert.doesNotMatch(app.get('syncAutomaticStatus').textContent, /aprovação WhatsApp em acompanhamento automático/);
   assert.match(app.get('syncChanges').textContent, /App EletriGO: ordem das viaturas a corrigir/);
+});
+
+test('main button shows the four real states immediately and preserves the existing click guard', async () => {
+  let current = { ok: true, status: 'idle' }, reply;
+  const app = panel({ request: (endpoint, init) => init.method === 'POST'
+    ? new Promise(resolve => { reply = resolve; }) : Promise.resolve(current) });
+  const button = app.get('syncNow');
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'idle');
+  assert.equal(button.textContent, 'Sincronizar tudo');
+  assert.equal(button.disabled, false);
+  const started = app.api.start();
+  assert.equal(button.dataset.syncState, 'running');
+  assert.equal(button.textContent, 'A sincronizar…');
+  assert.equal(button.attributes['aria-busy'], 'true');
+  assert.equal(button.disabled, true);
+  await app.api.start();
+  current = result({ status: 'running', jobId: 'new-run' });
+  reply(current);
+  await started;
+  assert.equal(button.dataset.syncState, 'running');
+  assert.equal(app.calls.filter(call => call.init.method === 'POST').length, 1);
+  current = result({ jobId: 'new-run' });
+  await app.api.poll();
+  assert.equal(button.dataset.syncState, 'success');
+  assert.equal(button.textContent, 'Sincronização concluída');
+  assert.equal(button.attributes['aria-busy'], 'false');
+  assert.equal(button.disabled, false);
+  current = result({ ok: false, status: 'failed', jobId: 'failed-run' });
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'error');
+  assert.equal(button.textContent, 'Erro — tentar novamente');
+  assert.equal(button.disabled, false);
+  app.begin(false);
+  assert.equal(button.dataset.syncState, 'idle');
+  assert.equal(button.disabled, true);
+  app.begin(true);
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'error');
+});
+
+test('partial and unverified outcomes cannot color the button green', async () => {
+  let current = result();
+  let offline = false;
+  const app = panel({ request: async () => { if (offline) throw Error('offline'); return current; } });
+  const button = app.get('syncNow');
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'success');
+  current = result({ ok: false, status: 'partial', site: { confirmed: false } });
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'error');
+  assert.equal(button.textContent, 'Sincronização incompleta');
+  current = result({ site: { confirmed: false } });
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'error');
+  assert.equal(button.textContent, 'Estado por confirmar');
+  current = result();
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'success');
+  offline = true;
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'error');
+  assert.equal(button.textContent, 'Estado por confirmar');
+});
+
+test('lost start response cannot recycle the old green success as a new confirmation', async () => {
+  let current = result();
+  const app = panel({ request: async (endpoint, init) => {
+    if (init.method === 'POST') throw Error('lost response');
+    return current;
+  } });
+  const button = app.get('syncNow');
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'success');
+  await app.api.start();
+  assert.equal(button.dataset.syncState, 'error');
+  assert.equal(button.textContent, 'Estado por confirmar');
+  current = result({ jobId: 'new-confirmed-run' });
+  await app.api.refresh();
+  assert.equal(button.dataset.syncState, 'success');
+});
+
+test('polling deadline never leaves the previous running color or claims success', async () => {
+  const app = panel({ request: async () => result({ status: 'running' }) });
+  await app.api.refresh();
+  assert.equal(app.get('syncNow').dataset.syncState, 'running');
+  app.advance(7 * 60000 + 1);
+  await app.api.poll();
+  assert.equal(app.get('syncNow').dataset.syncState, 'error');
+  assert.equal(app.get('syncNow').textContent, 'Estado por confirmar');
 });

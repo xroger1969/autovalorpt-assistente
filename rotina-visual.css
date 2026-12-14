@@ -298,3 +298,26 @@ body.routine-ui {
   .routine-ui .quick-action::before, .routine-ui #chooseVehicle::before,
   .routine-ui #extraButton::before, .routine-ui .ui-row > summary::before { background: ButtonText; }
 }
+
+/* Only the main synchronization control: never color other actions. */
+.routine-ui #syncNow,
+.routine-ui #syncNow[data-sync-state='idle'] {
+  background: #344857;
+  border-color: #344857;
+  color: #fff;
+}
+.routine-ui #syncNow[data-sync-state='running'] {
+  background: #facc15;
+  border-color: #facc15;
+  color: #17212a;
+}
+.routine-ui #syncNow[data-sync-state='success'] {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: #102319;
+}
+.routine-ui #syncNow[data-sync-state='error'] {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
