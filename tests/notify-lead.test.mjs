@@ -268,3 +268,22 @@ test('o limite temporal termina a resposta e guarda os grupos ainda não tentado
   assert.equal(third.body.processed, 1);
   assert.deepEqual(attempted, order);
 });
+
+test('eliminação definitiva exige sessão, mesma origem e confirmação; não afeta outro pedido', async () => {
+  const setup = fixture();
+  const body = submission();
+  const first = await setup.invoke({ body });
+  const second = await setup.invoke({ body: submission() });
+  const leadId = first.body.leadId;
+  const deletion = { action:'delete', leadId, confirmPermanentDeletion:true };
+  assert.equal((await setup.invoke({ body: deletion })).statusCode, 401);
+  assert.equal((await setup.invoke({ body: deletion, headers:{ ...setup.adminHeaders(), origin:'https://other.test' } })).statusCode, 403);
+  assert.equal((await setup.invoke({ body:{ ...deletion, confirmPermanentDeletion:false }, headers:setup.adminHeaders() })).statusCode, 400);
+  const removed = await setup.invoke({ body:deletion, headers:setup.adminHeaders() });
+  assert.equal(removed.statusCode, 200);
+  assert.equal(removed.body.deleted, true);
+  assert.equal((await setup.invoke({ method:'GET', query:{action:'get',id:leadId}, headers:setup.adminHeaders() })).statusCode, 404);
+  assert.deepEqual((await setup.repository.page()).items.map((record)=>record.id), [second.body.leadId]);
+  assert.equal((await setup.invoke({ body })).statusCode, 409);
+  assert.equal((await setup.invoke({ body:deletion, headers:setup.adminHeaders() })).statusCode, 200);
+});

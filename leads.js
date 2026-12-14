@@ -120,7 +120,7 @@
     }
   }
 
-  function badge(record) { return node('span', `badge ${record.status || 'new'}`, STATUS[record.status] || STATUS.new); }
+  function badge(record) { return record.deleting ? node('span', 'badge warning', 'Eliminação pendente') : node('span', `badge ${record.status || 'new'}`, STATUS[record.status] || STATUS.new); }
 
   function renderList() {
     const term = normalize($('searchInput').value.trim());
@@ -158,7 +158,7 @@
   }
 
   async function loadList(reset = true) {
-    if (model.listBusy) return;
+    if (model.listBusy || model.actionBusy) return;
     model.listBusy = true;
     const version = sessionVersion;
     $('refreshButton').disabled = true;
@@ -249,11 +249,18 @@
     }
     if (links.childElementCount) detail.appendChild(links);
     const actions = node('div', 'detail-actions');
-    if (record.status !== 'contacted') actions.appendChild(actionButton('Marcar como contactado', () => changeStatus('contacted'), 'primary'));
-    if (record.status !== 'closed') actions.appendChild(actionButton('Fechar pedido', () => changeStatus('closed')));
-    else actions.appendChild(actionButton('Reabrir pedido', () => changeStatus('new')));
+    if (!record.deleting && record.status !== 'contacted') actions.appendChild(actionButton('Marcar como contactado', () => changeStatus('contacted'), 'primary'));
+    if (!record.deleting) {
+      if (record.status !== 'closed') actions.appendChild(actionButton('Fechar pedido', () => changeStatus('closed')));
+      else actions.appendChild(actionButton('Reabrir pedido', () => changeStatus('new')));
+    }
+    actions.appendChild(actionButton(record.deleting ? 'Concluir eliminação definitiva' : 'Apagar definitivamente', deleteSelectedLead, 'danger'));
     detail.appendChild(actions);
     const feedback = node('p', 'status'); feedback.id = 'detailStatus'; feedback.setAttribute('aria-live', 'polite'); detail.appendChild(feedback);
+    if (record.deleting) {
+      detail.appendChild(node('p', 'help-note', 'A eliminação foi iniciada. Pode voltar a tentar para concluir a remoção dos dados e anexos.'));
+      return;
+    }
     const delivery = node('section', 'delivery');
     delivery.append(node('h3', '', 'Avisos deste pedido'), node('p', 'delivery-intro', 'O pedido está guardado. “Aceite pelo serviço” confirma a aceitação do aviso, sem confirmar a entrega ou a leitura.'));
     const deliveries = node('div', 'delivery-list');
@@ -324,6 +331,44 @@
       if ($('detailStatus')) status($('detailStatus'), successMessage, 'success');
     } catch (error) { handleError(error, $('detailStatus') || $('dashboardStatus')); }
     finally {
+      model.actionBusy = false;
+      $('detailPanel').querySelectorAll('button').forEach((button) => { button.disabled = false; });
+      if ($('confirmUnreceived')) $('confirmUnreceived').dispatchEvent(new Event('change'));
+    }
+  }
+
+  async function deleteSelectedLead() {
+    if (model.actionBusy || !model.selected?.id) return;
+    if (model.listBusy) { status($('detailStatus'), 'A atualizar os pedidos. Tente novamente.', 'error'); return; }
+    const record = model.selected;
+    const name = record.name || 'este contacto';
+    if (!window.confirm('Apagar definitivamente o pedido de ' + name + ' e todos os seus anexos? Esta ação não pode ser desfeita.')) return;
+    const id = record.id;
+    const version = sessionVersion;
+    model.actionBusy = true;
+    renderDetail(record);
+    status($('detailStatus'), 'A eliminar o pedido e os anexos…');
+    try {
+      const result = await api('/api/notify-lead', { method:'POST', body:JSON.stringify({ action:'delete', leadId:id, confirmPermanentDeletion:true }) });
+      if (version !== sessionVersion) return;
+      if (result.deleted !== true || result.leadId !== id) throw new Error('A eliminação não foi confirmada.');
+      model.records = model.records.filter((item) => item.id !== id);
+      model.selected = null;
+      setUrl();
+      renderDetail(null);
+      renderList();
+      status($('dashboardStatus'), 'Pedido e anexos eliminados definitivamente.', 'success');
+    } catch (error) {
+      if (version !== sessionVersion) return;
+      if (error.status === 401) { handleError(error); return; }
+      const code = error.data?.error;
+      const message = code === 'lead_delivery_in_progress' || code === 'lead_upload_in_progress'
+        ? 'Existe uma operação em curso. Aguarde um momento e volte a tentar concluir a eliminação.'
+        : code === 'photo_ownership_conflict' ? 'Não foi possível confirmar a propriedade dos anexos. A eliminação não foi concluída.'
+        : 'A eliminação não foi confirmada. Pode voltar a tentar em segurança.';
+      try { await openLead(id, false); } catch {}
+      if (version === sessionVersion) status($('detailStatus') || $('dashboardStatus'), message, 'error');
+    } finally {
       model.actionBusy = false;
       $('detailPanel').querySelectorAll('button').forEach((button) => { button.disabled = false; });
       if ($('confirmUnreceived')) $('confirmUnreceived').dispatchEvent(new Event('change'));
