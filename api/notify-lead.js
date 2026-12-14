@@ -131,6 +131,12 @@ export function createNotifyLeadHandler(options = {}) {
     if (!authorizeAdmin(req)) return res.status(401).json({ ok: false, error: 'private_access_required' });
     const leadId = String(body.leadId || '');
     if (!LEAD_ID.test(leadId)) return res.status(400).json({ ok: false, error: 'invalid_lead_id' });
+    if (body.action === 'delete') {
+      if (body.confirmPermanentDeletion !== true) return res.status(400).json({ ok: false, error: 'confirmation_required' });
+      const deleted = await repository.deleteLead(leadId);
+      if (!deleted) return res.status(404).json({ ok: false, error: 'lead_not_found' });
+      return res.status(200).json({ ok: true, leadId, deleted: true });
+    }
     if (body.action === 'status') {
       const record = await repository.setStatus(leadId, String(body.status || ''));
       if (!record) return res.status(404).json({ ok: false, error: 'lead_not_found' });
@@ -138,6 +144,7 @@ export function createNotifyLeadHandler(options = {}) {
     }
     const record = await repository.loadRecord(leadId);
     if (!record) return res.status(404).json({ ok: false, error: 'lead_not_found' });
+    if (record.deleting) return res.status(409).json({ ok: false, error: 'lead_deletion_pending' });
     const states = await notifications.notify(record, { allowUnknown: body.retryUnconfirmed === true, manual: true });
     return res.status(200).json({ ok: true, leadId, notifications: states });
   }
@@ -162,7 +169,7 @@ export function createNotifyLeadHandler(options = {}) {
         return res.status(large ? 413 : 400).json({ ok: false, error: large ? 'request_too_large' : 'invalid_json' });
       }
       if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ ok: false, error: 'invalid_request' });
-      if (body.action === 'retry' || body.action === 'status') return await postAdmin(req, res, body);
+      if (body.action === 'retry' || body.action === 'status' || body.action === 'delete') return await postAdmin(req, res, body);
       if (body.action) return res.status(400).json({ ok: false, error: 'invalid_action' });
       if (rateLimited(req)) {
         res.setHeader('Retry-After', '600');
@@ -190,7 +197,7 @@ export function createNotifyLeadHandler(options = {}) {
       });
     } catch (error) {
       const status = [400, 409, 422].includes(error?.status) ? error.status : 503;
-      const safeCodes = new Set(['invalid_request_id', 'request_id_conflict', 'invalid_status', 'invalid_photo_session', 'photos_already_attached', 'photo_session_expired', 'photos_not_ready']);
+      const safeCodes = new Set(['invalid_request_id', 'request_id_conflict', 'invalid_status', 'invalid_photo_session', 'photos_already_attached', 'photo_session_expired', 'photos_not_ready', 'lead_deleted', 'lead_deletion_pending', 'lead_upload_in_progress', 'lead_delivery_in_progress', 'photo_ownership_conflict']);
       const code = safeCodes.has(error?.code) ? error.code : safeCodes.has(error?.message) ? error.message : 'storage_unavailable';
       if (status === 503) console.error('lead_storage_operation_failed');
       return res.status(status).json({ ok: false, persisted: false, error: code });
