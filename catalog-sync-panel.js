@@ -16,6 +16,8 @@
   let request, expire, onComplete, onState, version = 0, reading = null, submitting = false;
   let running = false, followUntil = 0, completedJob = '', observedJob = '', observedRunning = false, initialized = false;
   let state = null;
+  let statusUncertain = false;
+  let unconfirmedStart = null;
   const validCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 5000;
   const validPhotoCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 200000;
   const validTime = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
@@ -29,12 +31,42 @@
   }
   function updateState(value) {
     state = value ? freeze(JSON.parse(JSON.stringify(value))) : null;
+    if (value) {
+      statusUncertain = false;
+      if (unconfirmedStart && (value.status === 'running' ||
+          (typeof value.jobId === 'string' && value.jobId !== unconfirmedStart.previousJob &&
+            (unconfirmedStart.previousJob || Date.parse(value.startedAt) >= unconfirmedStart.startedAt - 5000)))) {
+        unconfirmedStart = null;
+      }
+    }
     onState?.(state);
   }
   function button() {
     const unavailable = !request || submitting || running || state?.status === 'production_only';
-    $('syncNow').disabled = unavailable;
-    $('syncNow').textContent = submitting || running ? 'A sincronizar…' : 'Sincronizar tudo';
+    const control = $('syncNow');
+    control.disabled = unavailable;
+    let visualState = 'idle', label = 'Sincronizar tudo';
+    if (request) {
+      if (submitting) {
+        visualState = 'running'; label = 'A sincronizar…';
+      } else if (statusUncertain || unconfirmedStart) {
+        visualState = 'error'; label = 'Estado por confirmar';
+      } else if (running) {
+        visualState = 'running'; label = 'A sincronizar…';
+      } else if (state?.status === 'finished' && confirmed(state)) {
+        visualState = 'success'; label = 'Sincronização concluída';
+      } else if (state?.status === 'partial' && review.syncFollowupOnly(state)) {
+        visualState = 'running'; label = 'A aguardar confirmação…';
+      } else if (state?.status === 'partial') {
+        visualState = 'error'; label = 'Sincronização incompleta';
+      } else if (state?.status === 'failed') {
+        visualState = 'error'; label = 'Erro — tentar novamente';
+      }
+    }
+    control.dataset.syncState = visualState;
+    control.textContent = label;
+    control.title = unavailable ? label : label === 'Sincronizar tudo' ? label : label + ' — toca para sincronizar novamente';
+    control.setAttribute('aria-busy', String(submitting || running));
     if ($('syncRestore')) $('syncRestore').disabled = unavailable || $('syncRestoreConfirm')?.checked !== true;
     if ($('syncRestoreConfirm')) $('syncRestoreConfirm').disabled = !request || submitting || running;
   }
@@ -132,6 +164,7 @@
       'Ainda não há sincronizações atuais registadas neste histórico. Os novos resultados aparecem aqui após a execução.');
   }
   function clearEvidence(message = '') {
+    statusUncertain = Boolean(message);
     updateState(null);
     text('syncAutomaticStatus', message);
     if ($('syncAutomaticStatus')) $('syncAutomaticStatus').className = 'hint' + (message ? ' attention' : '');
@@ -206,6 +239,7 @@
   function setSession(active, api, onExpiry, afterSync, stateChanged) {
     version++; request = active ? api : null; expire = onExpiry; onComplete = afterSync; onState = stateChanged;
     reading = null; submitting = false; running = false; followUntil = 0; completedJob = ''; observedJob = ''; observedRunning = false; initialized = false;
+    statusUncertain = false; unconfirmedStart = null;
     $('syncStatus').textContent = ''; $('syncChanges').textContent = '';
     if ($('syncRestoreConfirm')) $('syncRestoreConfirm').checked = false;
     clearEvidence(); button();
@@ -233,6 +267,8 @@
     if (!request || submitting || running || $('syncNow').disabled) return;
     if (action === 'start-full' && $('syncRestoreConfirm')?.checked !== true) return;
     const current = ++version;
+    const attempt = { previousJob: observedJob, startedAt: Date.now() };
+    unconfirmedStart = null;
     reading = null; submitting = true;
     if ($('syncRestoreConfirm')) $('syncRestoreConfirm').checked = false;
     button();
@@ -249,6 +285,7 @@
       }
       // A lost response does not imply the server rejected the request. The
       // status read and server lease prevent a second concurrent import.
+      unconfirmedStart = attempt;
       clearEvidence('O resultado da execução automática fica por confirmar até à próxima consulta.');
       $('syncStatus').className = 'status attention';
       $('syncStatus').textContent = 'Pedido por confirmar. A consultar se a sincronização começou…';
@@ -260,8 +297,9 @@
   async function poll() {
     if (document.hidden || !request || !running || submitting || reading) return;
     if (Date.now() >= followUntil) {
-      running = false; button();
+      running = false;
       clearEvidence('A consulta do progresso terminou sem confirmação recente.');
+      button();
       $('syncStatus').className = 'status attention';
       $('syncStatus').textContent = 'A confirmação demorou mais do que o previsto. Consulta os resultados antes de repetir o pedido.';
       return;
