@@ -416,3 +416,34 @@ test('polling deadline never leaves the previous running color or claims success
   assert.equal(app.get('syncNow').dataset.syncState, 'error');
   assert.equal(app.get('syncNow').textContent, 'Estado por confirmar');
 });
+
+test('31 cars, 19 automatic photos and a Meta import are in progress, not a failed sync', async () => {
+  const dto = result({ok:false,status:'partial',
+    source:{confirmed:true,afterCount:31},app:{confirmed:true,electricFirst:true,count:31},
+    site:{status:'unverified',reason:'photos_review_pending',electricFirst:true,count:31,photoReviewAutomatic:true,photoReviewPending:19,noPhotoCount:0},
+    catalog:{status:'import_pending',actualCount:30,expectedCount:31,monitoring:{active:true,independentOfBrowser:true}}});
+  const app = panel({request:async()=>dto});
+  await app.api.refresh();
+  assert.equal(app.get('syncNow').dataset.syncState,'running');
+  assert.match(app.get('syncStatus').textContent,/19 foto.*WhatsApp a importar/);
+  assert.equal(app.get('syncStatus').className,'status');
+  for(const [object,key,value] of [[dto.site,'photoReviewFailed',1],[dto.catalog,'rejectedIds',['ID12345']],[dto.catalog,'status','import_unknown'],[dto.app,'electricFirst',false]]){
+    const old=object[key];object[key]=value;await app.api.refresh();
+    assert.equal(app.get('syncNow').dataset.syncState,'error');object[key]=old;
+  }
+});
+test('read-only background refresh follows the import through WhatsApp review to a verified result',async()=>{
+ const monitoring={active:true,independentOfBrowser:true};
+ let dto=result({status:'partial',ok:false,catalog:{status:'import_requested',monitoring}});
+ const app=panel({request:async()=>dto});
+ await app.api.refresh();
+ assert.equal(app.get('syncNow').dataset.syncState,'running');
+ dto=result({jobId:'second',status:'partial',ok:false,catalog:{status:'products_pending',monitoring,catalogDataConfirmed:true,imagesVerified:true,expectedCount:1,
+  pendingReviewIds:['ID12345'],rejectedIds:[],notPublishedIds:[],reviewDetails:[{id:'ID12345',status:'pending',reason:'whatsapp_pending'}]}});
+ await app.api.poll();
+ assert.match(app.get('syncStatus').textContent,/acompanhamento automático/);
+ dto=result({jobId:'third'});
+ app.advance(121000);await app.api.poll();
+ assert.equal(app.get('syncNow').dataset.syncState,'success');
+ assert.ok(app.calls.every(call=>!call.init.method));
+});

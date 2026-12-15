@@ -1346,3 +1346,14 @@ test('private review names and monitoring dates are cleared after session expiry
   assert.equal(app.get('catalogMonitoring').textContent, '');
   assert.equal(app.get('catalogMonitoringTime').textContent, '');
 });
+
+test('a monitored import with prior count does not raise duplicate WhatsApp warnings',async()=>{
+ const catalog=monitoredCatalogue();
+ Object.assign(catalog.lastResult,{status:'import_pending',actualCount:1,catalogDataConfirmed:false});
+ const app=await dashboard(monitorOptions(catalog));
+ assert.match(app.get('checkStatus').textContent,/WhatsApp a importar/);
+ assert.doesNotMatch(app.get('checkStatus').textContent,/por confirmar|por atualizar|Verificação concluída/);
+ catalog.lastResult.status='import_unknown';
+ await app.get('refreshButton').handlers.click();
+ assert.equal(app.get('checkStatus').className,'status attention');
+});

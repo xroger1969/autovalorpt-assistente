@@ -203,7 +203,7 @@
     if (current?.unavailable) alerts.unshift('Catálogo das três origens por consultar');
     const sync = globalThis.AutoValorCatalogSync.getState?.();
     if (sync?.status === 'failed') alerts.push('Última sincronização não concluída');
-    else if (sync?.status === 'partial' && !review.syncFollowupOnly(sync)) alerts.push('Última sincronização com resultados por confirmar');
+    else if (sync?.status === 'partial' && !review.syncFollowupOnly(sync) && !review.background(sync)) alerts.push('Última sincronização com resultados por confirmar');
     text('syncCurrentNotice', sync?.status === 'finished' && alerts.length && channelCheck.checkedAt > Date.parse(sync.updatedAt)
       ? 'Uma verificação posterior à última sincronização encontrou pontos por confirmar. Consulta o resumo atual abaixo.' : '');
     const publicationAlerts = [...(channelCheck.publicationAlerts || [])];
@@ -222,7 +222,8 @@
     text('checkDetails', current?.detail || '');
     if (alerts.length) line.push(...new Set(alerts));
     else if (sync?.status === 'running') line.push('Sincronização em curso');
-    else if (!channelCheck.catalogFollowup) line.push('Verificação concluída');
+    else if (channelCheck.importing) line.push('WhatsApp a importar o catálogo · Contagem em atualização');
+    else if (!channelCheck.catalogFollowup && !review.background(sync)) line.push('Verificação concluída');
     if (channelCheck.catalogFollowup) line.push('WhatsApp em acompanhamento automático; aprovação ainda por confirmar');
     if (current?.time) line.push(current.time);
     const element = $('checkStatus');
@@ -264,6 +265,8 @@
     const diagnostic = catalog?.lastResult;
     const stamp = Date.parse(diagnostic?.checkedAt || diagnostic?.at);
     const currentDiagnostic = Number.isFinite(stamp) && lisbonDay(new Date(stamp)) === today();
+    const importing = catalog?.ok === true && (!catalog.active || catalog.active.phase === 'submitted') &&
+      review.importing(diagnostic, catalog.monitoring || diagnostic?.monitoring);
     const catalogFollowup = !catalog?.active && catalog?.ok !== false && review.automaticFollowup(diagnostic, catalog?.monitoring || diagnostic?.monitoring);
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
     if (destinations?.withdrawalLabel) alerts.push('Site EletriGO · ' + destinations.withdrawalLabel);
@@ -271,12 +274,13 @@
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (destinations?.app === 'available' && destinations.appOrder !== 'verified') alerts.push('App iPhone · ' + (destinations.appOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (!catalog || catalog.ok === false) alerts.push('Catálogo WhatsApp por consultar');
+    else if (importing) { /* Meta still reports the previous count during import. */ }
     else if (!catalog.active && diagnostic?.status === 'images_failed') alerts.push('Catálogo WhatsApp · falha no carregamento das fotografias');
     else if (!catalog.active && diagnostic?.status === 'images_pending') alerts.push('Catálogo WhatsApp · fotografias por confirmar');
     else if (!catalog.active && diagnostic?.catalogDataConfirmed === true && diagnostic.catalogConfirmed !== true && !catalogFollowup)
       alerts.push('Catálogo WhatsApp · ' + catalogApprovalLabel(diagnostic).toLowerCase());
     else if (catalog.active || !catalogFollowup && diagnostic?.catalogConfirmed !== true || diagnostic?.ok === false) alerts.push('Catálogo WhatsApp por confirmar');
-    if (inventory && currentDiagnostic && !catalog.active && Number.isSafeInteger(diagnostic.actualCount) &&
+    if (inventory && currentDiagnostic && !importing && !catalog.active && Number.isSafeInteger(diagnostic.actualCount) &&
         diagnostic.actualCount !== inventory.total) alerts.push('Contagem do catálogo WhatsApp por atualizar');
     const wa = whatsapp?.active;
     if (!whatsapp || whatsapp.ok === false) publicationAlerts.push('Estado WhatsApp por consultar');
@@ -293,7 +297,7 @@
       alerts.some(item => item.startsWith('App iPhone')) ? Date.parse(destinations?.appCheckedAt) : NaN,
     ].filter(Number.isFinite);
     channelCheck = { inventory, checkedAt: alertTimes.length ? Math.max(...alertTimes) : null,
-      alerts: alerts.filter(Boolean), publicationAlerts: publicationAlerts.filter(Boolean), catalogFollowup };
+      alerts: alerts.filter(Boolean), publicationAlerts: publicationAlerts.filter(Boolean), importing, catalogFollowup };
     showCheckOverview();
   }
   async function verifyPanel(checkStock) {
@@ -395,6 +399,9 @@
     let summary = 'O diagnóstico ainda não confirma a correspondência do catálogo com o ficheiro.';
     if (error) {
       title = 'Leitura indisponível'; tone = 'error'; summary = errorText(error);
+    } else if ((!active || active.phase === 'submitted') && review.importing(r, data?.monitoring || r.monitoring)) {
+      title = 'Importação em curso'; tone = 'pending';
+      summary = 'A Meta está a importar o catálogo. A contagem anterior mantém-se até à próxima verificação automática.';
     } else if (active) {
       title = 'Operação por confirmar'; tone = 'pending';
       summary = `Existe uma operação iniciada em ${date(active.startedAt)} ainda sem conclusão confirmada. As contagens apresentadas pertencem ao último diagnóstico, não ao resultado desta operação.`;
