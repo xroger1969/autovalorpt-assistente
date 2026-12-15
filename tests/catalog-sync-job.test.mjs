@@ -715,3 +715,16 @@ test('provider rejection and unavailable review states stay distinct through the
   assert.equal(result.catalog.monitoring.actionRequired, true);
   assert.deepEqual(result.catalog.rejectedIds, [rows[1].id]);
 });
+
+test('changed commercial revision starts a normal synchronization at the next daytime tick', async()=>{
+  const f=fixture();
+  assert.equal((await f.run()).status,'finished');
+  f.advance(15*60_000);
+  f.services.hasCatalogueChange=async()=>false;
+  assert.equal((await f.job.start({scheduled:true})).accepted,false);
+  f.services.hasCatalogueChange=async()=>true;
+  const next=await f.job.start({scheduled:true});
+  assert.equal(next.accepted,true);
+  await f.job.execute(next.jobId);
+  assert.equal((await f.job.status()).status,'finished');
+});
