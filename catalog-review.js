@@ -85,5 +85,29 @@
       !(data.site.photoReviewPending > 0) && !(data.site.photoReviewFailed > 0) &&
       automaticFollowup(data.catalog, data.catalog?.monitoring || data.monitoring);
   }
-  globalThis.AutoValorCatalogReview = { details, approvalLabel, monitoring, automaticFollowup, syncFollowupOnly, detailLine };
+  function importing(report, monitor) {
+    return ['import_pending','import_requested'].includes(report?.status) &&
+      report.ok !== false && report.authorization?.ready !== false && !report.permissionRequired && !report.rejectedIds?.length &&
+      !report.imageFailedIds?.length && !(Array.isArray(report.reviewDetails) && report.reviewDetails.some(item => item?.status === 'rejected')) &&
+      monitor?.active === true && monitor.independentOfBrowser === true && !monitor.actionRequired;
+  }
+  function background(data) {
+    if (data?.status !== 'partial' || data.reason || !data.source?.confirmed ||
+        data.app?.confirmed !== true || data.app.electricFirst !== true || data.site?.electricFirst !== true) return '';
+    const {site, catalog} = data;
+    if (!catalog || site.photoReviewFailed > 0 || site.noPhotoCount > 0 || site.moderatedCount > 0 ||
+        catalog.permissionRequired || catalog.rejectedIds?.length || catalog.ok === false) return '';
+    const photos = site.reason === 'photos_review_pending' && site.status === 'unverified' &&
+      site.photoReviewAutomatic === true && Number.isSafeInteger(site.photoReviewPending) &&
+      site.photoReviewPending > 0 && site.photoReviewPending <= 200000;
+    if (!photos && (site.status !== 'synced' || !site.confirmed || site.photoReviewPending > 0)) return '';
+    const monitor = catalog.monitoring || data.monitoring;
+    const importingNow = importing(catalog, monitor);
+    const reviewing = automaticFollowup(catalog, monitor);
+    if (!importingNow && !reviewing && !(photos && catalog.catalogConfirmed && catalog.confirmed)) return '';
+    return [photos ? site.photoReviewPending + ' foto(s) em processamento no site' : '',
+      importingNow ? 'WhatsApp a importar o catálogo' : reviewing ? 'Aprovação WhatsApp em acompanhamento automático' : '']
+      .filter(Boolean).join(' · ');
+  }
+  globalThis.AutoValorCatalogReview = { importing, background, details, approvalLabel, monitoring, automaticFollowup, syncFollowupOnly, detailLine };
 })();
