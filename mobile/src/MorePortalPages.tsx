@@ -1,8 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Icon, colors, type IconName } from './ui';
 import {
-  ACCOUNT_AREAS, BUYER_TOOLS, PORTAL_ACCESS_INTRO, PUBLIC_MORE_MENU,
+  ACCOUNT_AREAS, buyerToolsForPlatform, PORTAL_ACCESS_INTRO, PUBLIC_MORE_MENU,
   type PortalMenuDestination,
 } from './portal-menu';
 
@@ -69,7 +69,7 @@ export function PortalAccess({ open }: { open: OpenPortal }) {
 
 export function BuyerTools({ open }: { open: OpenPortal }) {
   return <View style={s.stack}>
-    {BUYER_TOOLS.map(tool => <Pressable key={tool.id} testID={'buyer-tool-' + tool.id}
+    {buyerToolsForPlatform(Platform.OS).map(tool => <Pressable key={tool.id} testID={'buyer-tool-' + tool.id}
       accessibilityRole="link" accessibilityLabel={tool.title} accessibilityHint={tool.description}
       onPress={() => open(tool.url, tool.external)} style={({ pressed }) => [s.card, s.toolCard, pressed && s.pressed]}>
       <View style={s.iconFrame}><Icon name={tool.icon} size={25} color={colors.tealInk} /></View>

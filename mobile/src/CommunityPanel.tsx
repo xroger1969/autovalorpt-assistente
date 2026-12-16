@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { showAppleStoreLinks } from './portal-menu';
 import { BrandMark, Button, Icon, colors } from './ui';
 import { COMMUNITY_RESOURCES, SOCIAL_CHANNELS } from './community-links';
 
@@ -36,8 +37,10 @@ export function CommunityPanel({ open }: Props) {
     </View>
     <View style={s.card}>
       <Text accessibilityRole="header" style={s.title}>EletriGO · Aplicação e portal</Text>
-      <Button title={COMMUNITY_RESOURCES.appStore.title} icon="logo-apple" variant="secondary"
-        onPress={() => open(COMMUNITY_RESOURCES.appStore.url, COMMUNITY_RESOURCES.appStore.external)} />
+      {showAppleStoreLinks(Platform.OS) && (
+        <Button title={COMMUNITY_RESOURCES.appStore.title} icon="logo-apple" variant="secondary"
+          onPress={() => open(COMMUNITY_RESOURCES.appStore.url, COMMUNITY_RESOURCES.appStore.external)} />
+      )}
       <Button title={COMMUNITY_RESOURCES.website.title} icon="globe-outline" variant="secondary"
         onPress={() => open(COMMUNITY_RESOURCES.website.url, COMMUNITY_RESOURCES.website.external)} />
     </View>

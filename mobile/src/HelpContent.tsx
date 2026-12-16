@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { showAppleStoreLinks } from './portal-menu';
 import { Button, colors } from './ui';
 import { PORTAL_URLS } from './portal';
 
@@ -30,7 +31,9 @@ export function HelpContent({ open, onChat }: HelpContentProps) {
     </View>
     <View style={s.card}>
       <Text accessibilityRole="header" style={s.title}>Ferramentas e informação</Text>
-      <Text style={s.copy}>Em Ferramentas, encontra a avaliação de retoma, a comparação de custos de utilização, o simulador de carregamento e o acesso ao SalesFriend. Notícias e guias abre a informação atual do portal.</Text>
+      <Text style={s.copy}>{showAppleStoreLinks(Platform.OS)
+        ? 'Em Ferramentas, encontra a avaliação de retoma, a comparação de custos de utilização, o simulador de carregamento e o acesso ao SalesFriend.'
+        : 'Em Ferramentas, encontra a avaliação de retoma, a comparação de custos de utilização e o simulador de carregamento.'} Notícias e guias abre a informação atual do portal.</Text>
       <Button title="Ferramentas" icon="calculator-outline" variant="secondary" onPress={() => open(PORTAL_URLS.tools)} />
       <Button title="Notícias e guias" icon="newspaper-outline" variant="secondary" onPress={() => open(PORTAL_URLS.news)} />
     </View>

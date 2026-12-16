@@ -104,3 +104,11 @@ export const BUYER_TOOLS: readonly BuyerTool[] = [
     url: PORTAL_URLS.salesFriend, icon: 'phone-portrait-outline', external: true,
   },
 ];
+
+export function showAppleStoreLinks(platform: string): boolean {
+  return platform !== 'android';
+}
+
+export function buyerToolsForPlatform(platform: string): readonly BuyerTool[] {
+  return showAppleStoreLinks(platform) ? BUYER_TOOLS : BUYER_TOOLS.filter(tool => tool.id !== 'salesfriend');
+}
