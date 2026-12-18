@@ -6,7 +6,9 @@
 
 A sessão administrativa existente continua a ser necessária. O login conserva a viatura pedida. O código de acesso, os cookies e os tokens não são transportados nas ligações.
 
-É possível alterar preço, quilometragem, descrição, fotografias e disponibilidade. Cada campo alterado passa a ser definido pelo proprietário e mantém-se nas sincronizações seguintes. Os restantes campos continuam a seguir a origem. A ação «Usar valor da origem» retira a correção de um campo; «Repor todos os dados da origem» remove as correções da ficha depois da confirmação apresentada no editor.
+É possível alterar título, preço, quilometragem, descrição, fotografias e disponibilidade. Cada campo alterado passa a ser definido pelo proprietário e mantém-se nas sincronizações seguintes. Os restantes campos continuam a seguir a origem. A ação «Usar valor da origem» retira a correção de um campo. «Repor todos os dados da origem» remove as correções da ficha depois da confirmação apresentada no editor.
+
+O campo «Título do anúncio» no topo aceita uma linha de texto simples até 150 caracteres. «Usar título da origem» repõe apenas esse campo. Confirma a edição com «Guardar e sincronizar tudo». A origem mantém o seu anúncio e a respetiva identidade. No feed v3, uma edição de título inclui o título original em `ownerEdits.sourceTitle` para o EletriGO verificar a identidade e as aprovações das fotografias. Ativar este suporte no portal antes de disponibilizar o campo no editor.
 
 «Ocultar do catálogo» retira a viatura das montras e do catálogo WhatsApp, mantendo-a na lista privada enquanto continuar elegível na origem. A disponibilidade pode ser reposta na mesma ficha. Uma correção não mantém uma viatura publicada depois de esta desaparecer da origem.
 
@@ -18,7 +20,7 @@ Uma execução iniciada antes da gravação não confirma a nova edição. O edi
 
 ## Dados e concorrência
 
-O estado privado das correções fica separado dos snapshots das origens. As correções estão ligadas ao identificador, à identidade da viatura e à origem validada. A prioridade da conta AutoValorPT continua a determinar o anúncio vencedor antes da aplicação das correções. Não são alteráveis título, marca, ano, combustível, identificador ou URL da origem neste editor.
+O estado privado das correções fica separado dos snapshots das origens. As correções estão ligadas ao identificador, à identidade da viatura e à origem validada. A prioridade da conta AutoValorPT continua a determinar o anúncio vencedor antes da aplicação das correções. Não são alteráveis marca, ano, combustível, identificador ou URL da origem neste editor.
 
 O contrato privado usa uma revisão opaca do estado e do catálogo recebido. Todas as gravações e carregamentos de fotografias exigem essa revisão. Um conflito retorna HTTP 409 e requer nova leitura, impedindo a substituição silenciosa da edição de outro separador ou dispositivo. Pedidos POST também exigem a origem da página e uma sessão administrativa válida.
 

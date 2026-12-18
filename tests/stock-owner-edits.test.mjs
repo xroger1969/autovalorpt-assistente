@@ -72,6 +72,35 @@ test('persistent overrides use the exact source identity, preserve source data a
   assert.equal((await persisted.project(changedIdentity, context)).items[0].price, own.price);
 });
 
+test('display titles survive imports by source identity, and reset independently of other edits', async () => {
+  const f = fixture();
+  const original = await f.edits.review(f.vehicles, context);
+  const title = 'Peugeot e-2008 Elétrico';
+  const saved = await f.edits.save(f.vehicles, command(own.id, original.revision,
+    { title: '  Peugeot   e-2008 Ele\u0301trico  ', mileage: 120000 }), context);
+  assert.equal(saved.items[0].effective.title, title);
+  assert.equal(saved.items[0].source.title, own.title);
+  const fresh = [{ ...own, price: 15000 }, supplier];
+  await f.edits.reconcile(fresh, context);
+  await f.edits.restoreAllAvailability();
+  const projected = await f.edits.project(fresh, context);
+  const [car] = projected.items;
+  assert.equal(car.title, title);
+  assert.equal(car.price, 15000);
+  assert.equal(car.ownerEdits.sourceTitle, own.title);
+  assert.equal(car.ownerEdits.identityDigest, stockOwnerIdentity(own));
+  assert.deepEqual(car.ownerEdits.fields, ['title','mileage']);
+  const changed = await f.edits.project([{ ...own, title: 'Outro anúncio' }], context);
+  assert.equal(changed.items[0].title, 'Outro anúncio');
+  const latest = await f.edits.review(fresh, context);
+  await f.edits.save(fresh, command(own.id, latest.revision, {title:null}), context);
+  const reset = await f.edits.project(fresh, context);
+  assert.notEqual(reset.revision, projected.revision);
+  assert.equal(reset.items[0].title, own.title);
+  assert.equal(reset.items[0].mileage, 120000);
+  assert.equal(Object.hasOwn(reset.items[0].ownerEdits, 'sourceTitle'), false);
+});
+
 test('manual hiding is reversible while source removal prunes its binding and never resurrects edits', async () => {
   const f = fixture(); const first = await f.edits.review(f.vehicles, context);
   let result = await f.edits.save(f.vehicles, command(own.id, first.revision, { availability: 'hidden', price: 15990 }), context);
@@ -102,7 +131,8 @@ test('CAS rejects competing tabs, changed source baselines and unsafe or out-of-
   assert.equal(both.find(value => value.status === 'rejected').reason.code, 'stock_edit_stale');
   const review = await f.edits.review(f.vehicles, context);
   await assert.rejects(f.edits.save([{ ...own, price: 19990 }, supplier], command(own.id, review.revision, { price: 14990 }), context), { code: 'stock_edit_stale' });
-  for (const changes of [{ title: 'New title' }, { year: 2025 }, { fuel: 'Híbrido' }, { url: 'https://attacker.test/' },
+  for (const changes of [{ title: false }, { title: '   ' }, { title: '<b>Título</b>' }, { title: 'x'.repeat(151) },
+    { title: 'a\nb' }, { sourceTitle: 'New title' }, { brand: 'Outra' }, { year: 2025 }, { fuel: 'Híbrido' }, { url: 'https://attacker.test/' },
     { price: -1 }, { price: 10000000 }, { price: 99.999 }, { mileage: 1.5 }, { mileage: 3000001 },
     { description: '<script>private</script>' }, { description: 'x'.repeat(4001) }, { description: 'x\u0000y' },
     { availability: 'sold' }, { images: [] }, { images: [own.image, own.image] }]) {
@@ -197,11 +227,15 @@ test('app v3, Meta and manual story catalogue share effective values; installed 
   const input = await sharp({ create: { width: 12, height: 10, channels: 3, background: '#334455' } }).png().toBuffer();
   const initial = await f.edits.review(f.vehicles, context);
   const upload = await f.edits.upload(f.vehicles, { action: 'upload', id: own.id, revision: initial.revision, mime: 'image/png', data: input.toString('base64') }, context);
-  let saved = await f.edits.save(f.vehicles, command(own.id, upload.revision, { price: 16900, mileage: 121000,
+  const title = 'Peugeot e-2008 Active & Pack';
+  let saved = await f.edits.save(f.vehicles, command(own.id, upload.revision, { title, price: 16900, mileage: 121000,
     description: 'Descrição livre, sem formato técnico.\nSegunda linha.', images: [upload.url, own.images[1]] }), context);
   const v3 = await call(handler, { query: { version: '3' } });
   const v2 = await call(handler, { query: { version: '2' } });
   assert.equal(v3.code, 200); assert.equal(v2.code, 200);
+  assert.equal(v3.body.items[0].title, title);
+  assert.equal(v3.body.items[0].ownerEdits.sourceTitle, own.title);
+  assert.equal(v2.body.items[0].title, title);
   assert.deepEqual(v3.body.items.map(item => item.fuel), ['Elétrico', 'Híbrido-Gasolina']);
   assert.equal(v3.body.items[0].image, upload.url); assert.equal(v3.body.items[0].price, 16900); assert.equal(v3.body.items[0].mileage, 121000);
   assert.equal(v2.body.items[0].image, own.image); assert.deepEqual(v2.body.items[0].images, own.images);
@@ -210,6 +244,7 @@ test('app v3, Meta and manual story catalogue share effective values; installed 
   assert.equal(v2.body.ownerHidden, undefined);
   const whatsapp = createWhatsAppCatalogFeed(settings);
   const xml = await whatsapp.xml('latest');
+  assert.ok(xml.includes('<g:title>Peugeot e-2008 Active &amp; Pack | 2021 | 121 000 km</g:title>'));
   assert.match(xml, /16900.00 EUR/); assert.match(xml, /121 000 km/); assert.match(xml, /Descrição livre/);
   assert.ok(xml.includes(whatsappPhotoUrl(own.id, upload.url).replaceAll('&', '&amp;')));
   assert.equal(source.feed ? (await source.feed()).csv : null, csv, 'raw CSV remains unchanged and parseable');

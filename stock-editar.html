@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0B2030">
   <link rel="icon" href="/avpt-icone.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/stock-editar.css?v=20261207-full-sync">
-  <script type="module" src="/stock-editar.js?v=20261212-acompanhamento"></script>
+  <link rel="stylesheet" href="/stock-editar.css?v=20261218-titulo">
+  <script type="module" src="/stock-editar.js?v=20261218-titulo"></script>
   <title>Editar viaturas · EletriGO e AutoValorPT</title>
 </head>
 <body>
@@ -40,7 +40,7 @@
           <div><p class="eyebrow">Área privada</p><h1 id="listTitle">Editar viaturas</h1></div>
           <button id="refreshList" class="secondary" type="button">Atualizar lista</button>
         </div>
-        <p class="lead">Preço, quilómetros, descrição, fotografias e disponibilidade. As tuas alterações mantêm-se nas próximas sincronizações.</p>
+        <p class="lead">Título, preço, quilómetros, descrição, fotografias e disponibilidade. As tuas alterações mantêm-se nas próximas sincronizações.</p>
         <div class="list-tools card">
           <div class="search-field"><label for="search">Procurar uma viatura</label><input id="search" type="search" placeholder="Marca ou modelo" autocomplete="off"></div>
           <div><label for="visibility">Mostrar</label><select id="visibility"><option value="all">Todas as viaturas</option><option value="available">Disponíveis</option><option value="hidden">Retiradas da sincronização</option><option value="edited">Com alterações manuais</option><option value="duplicates">Possíveis duplicados</option></select></div>
@@ -66,14 +66,29 @@
 
       <section id="editView" aria-labelledby="vehicleTitle" hidden>
         <button id="backToList" class="quiet back" type="button">← Todas as viaturas</button>
-        <div class="vehicle-heading">
-          <img id="vehicleCover" alt="" width="160" height="120">
-          <div><p id="vehicleType" class="eyebrow"></p><h1 id="vehicleTitle" tabindex="-1"></h1><p id="vehicleSubtitle" class="muted"></p></div>
-        </div>
-        <div id="duplicateNotice" class="status" hidden></div>
-        <p class="lead">Os campos que alterares ficam definidos por ti. Os restantes continuam a atualizar a partir da origem.</p>
         <form id="editForm">
           <fieldset id="editFields">
+            <div class="vehicle-heading">
+              <img id="vehicleCover" alt="" width="160" height="120">
+              <div class="vehicle-summary">
+                <p id="vehicleType" class="eyebrow"></p>
+                <p id="vehicleSubtitle" class="muted"></p>
+              </div>
+              <div class="title-field">
+                <h1 id="vehicleTitle" tabindex="-1"><label for="title">Título do anúncio</label></h1>
+                <input id="title" name="title" type="text" maxlength="150" required autocomplete="off" aria-describedby="titleState titleOrigin titleError">
+                <p id="titleError" class="status error" role="alert"></p>
+                <div class="field-info">
+                  <span id="titleState" class="field-state"></span>
+                  <button class="reset-field" type="button" data-reset="title">Usar título da origem</button>
+                </div>
+                <p id="titleOrigin" class="origin"></p>
+                <button id="saveTitle" type="submit" class="primary" hidden>Guardar e sincronizar tudo</button>
+                <p id="titleSaveStatus" class="status" aria-hidden="true"></p>
+              </div>
+            </div>
+            <div id="duplicateNotice" class="status" hidden></div>
+            <p class="lead">Os campos que alterares ficam definidos por ti. Os restantes continuam a atualizar a partir da origem.</p>
             <section class="card form-section quick-sync" aria-labelledby="quickSyncTitle">
               <h2 id="quickSyncTitle">Sincronização desta viatura</h2>
               <p id="quickSyncState" class="field-state" aria-live="polite"></p>
@@ -136,7 +151,7 @@
         </form>
         <details class="card reset-section">
           <summary>Voltar a seguir os dados da origem</summary>
-          <p>Repõe o preço, os quilómetros, a descrição, as fotografias e a disponibilidade recebidos pela sincronização.</p>
+          <p>Repõe o título, o preço, os quilómetros, a descrição, as fotografias e a disponibilidade recebidos pela sincronização.</p>
           <button id="resetAll" class="secondary" type="button">Repor todos os dados da origem</button>
           <div id="resetConfirmation" class="reset-confirmation" hidden>
             <p>As alterações manuais desta viatura serão retiradas e os destinos voltarão a receber os valores da origem.</p>

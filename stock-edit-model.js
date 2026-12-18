@@ -1,6 +1,7 @@
 import { fuelCategory } from './app/catalogue-core.js';
+import { normalizeStockTitle } from './stock-edit-title.js';
 
-export const EDIT_FIELDS = Object.freeze(['price', 'mileage', 'description', 'availability', 'images']);
+export const EDIT_FIELDS = Object.freeze(['title', 'price', 'mileage', 'description', 'availability', 'images']);
 export const validStockId = value => typeof value === 'string' && /^(?:ID[A-Za-z0-9]{5,30}|SAM[a-f0-9]{32})$/.test(value);
 const has = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
 
@@ -56,6 +57,8 @@ export function draftFieldIsManual(draft, field) {
 
 export function validateEditDraft(draft) {
   const { price, mileage, description, availability, images } = draft.values;
+  if (has(draft.changes, 'title') && draft.changes.title !== null && !normalizeStockTitle(draft.changes.title))
+    return { field: 'title', message: 'Escreve um título de 1 a 150 caracteres, sem quebras de linha nem os sinais < ou >.' };
   const unchangedNull = field => draft.values[field] === null && (!has(draft.changes, field) || draft.changes[field] === null);
   if (!unchangedNull('price') && (!Number.isFinite(price) || price < 1 || price > 9999999.99 || Math.abs(price * 100 - Math.round(price * 100)) > 1e-6))
     return { field: 'price', message: 'Indica um preço válido, com no máximo duas casas decimais.' };
@@ -83,6 +86,7 @@ export function stockEditPayload(draft, revision) {
   const invalid = validateEditDraft(draft);
   if (invalid) throw Object.assign(new Error(invalid.message), { field: invalid.field });
   const changes = { ...draft.changes };
+  if (typeof changes.title === 'string') changes.title = normalizeStockTitle(changes.title);
   if (typeof changes.description === 'string') changes.description = changes.description.replace(/\r\n/g, '\n').normalize('NFC').trim();
   return { action: 'save', id: draft.item.id, revision, changes };
 }

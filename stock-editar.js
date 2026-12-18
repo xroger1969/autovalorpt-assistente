@@ -1,8 +1,9 @@
-import { possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, availabilitySyncPayload, batchAvailabilityPayload, excludeCataloguePayload } from './stock-edit-model.js?v=20261207-exclude';
+import { EDIT_FIELDS, possibleDuplicateGroups, validStockId, createEditDraft, changeDraft, draftFieldIsManual, validateEditDraft, moveDraftPhoto, stockEditPayload, availabilitySyncPayload, batchAvailabilityPayload, excludeCataloguePayload } from './stock-edit-model.js?v=20261218-titulo';
 import { assessEditSync } from './stock-edit-sync-state.js?v=20261204-editor1';
 import './catalog-review.js?v=20261212-acompanhamento';
 
 const $ = id => document.getElementById(id);
+const formFields = EDIT_FIELDS.filter(field => field !== 'images');
 const ENDPOINT = '/api/stock?integration=stock-edit';
 const SYNC = '/api/stock?integration=catalog-sync&action=';
 const money = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
@@ -22,7 +23,17 @@ function node(tag, text, className) {
   if (className) result.className = className;
   return result;
 }
-function status(id, text, kind = '') { $(id).textContent = text; $(id).className = 'status' + (kind ? ' ' + kind : ''); }
+function status(id, text, kind = '') {
+  const element = $(id);
+  element.textContent = text;
+  element.className = 'status' + (kind ? ' ' + kind : '');
+  if (id === 'saveStatus') {
+    // Keep the result visible beside the shortcut, with just one live region.
+    const feedback = $('titleSaveStatus');
+    feedback.textContent = !$('saveTitle').hidden || feedback.textContent ? text : '';
+    feedback.className = element.className;
+  }
+}
 function normalizeText(text) { return String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-PT'); }
 function hasChanges() { return Boolean(draft && Object.keys(draft.changes).length); }
 function fieldValue(field) {
@@ -77,7 +88,7 @@ function expire(message = 'A sessão terminou. Volta a entrar para continuar.') 
   $('privateView').hidden = true; $('logout').hidden = true; $('loginView').hidden = false;
   possibleDuplicates.clear(); $('duplicateNotice').replaceChildren(); $('duplicateNotice').hidden = true;
   $('vehicleList').replaceChildren(); $('photoList').replaceChildren(); $('unusedPhotos').replaceChildren();
-  $('editForm').reset(); $('vehicleTitle').textContent = ''; $('vehicleCover').removeAttribute('src');
+  $('editForm').reset(); $('titleOrigin').textContent = ''; $('vehicleCover').removeAttribute('src');
   $('access').value = ''; $('loginButton').disabled = false; status('loginStatus', message);
 }
 function setBusy(value) {
@@ -87,6 +98,7 @@ function setBusy(value) {
 function updateSaveButton() {
   const blocked = busy || uploading || syncing || startingSync;
   $('saveButton').disabled = blocked;
+  $('saveTitle').disabled = blocked;
   const availability = draft?.item.effective.availability;
   $('withdrawSync').disabled = blocked || availability !== 'available';
   $('restoreSync').disabled = blocked || availability !== 'hidden';
@@ -95,6 +107,7 @@ function updateSaveButton() {
     availability === 'available' ? 'Incluída na sincronização' : '';
   updateBulkControls();
   $('saveButton').textContent = busy ? 'A guardar…' : syncing || startingSync ? 'Sincronização em curso…' : 'Guardar e sincronizar tudo';
+  $('saveTitle').textContent = $('saveButton').textContent;
 }
 function selectedItems() { return items.filter(item => bulkSelected.has(item.id)); }
 function updateBulkControls() {
@@ -126,7 +139,8 @@ function acceptData(data) {
 function renderList() {
   const term = normalizeText($('search').value);
   const mode = $('visibility').value;
-  const visible = items.filter(item => (!term || normalizeText(`${item.effective.title} ${item.effective.brand} ${item.effective.year}`).includes(term)) &&
+  const visible = items.filter(item => (!term || normalizeText(`${item.effective.title} ${item.effective.brand} ${item.effective.year}`).includes(term) ||
+    normalizeText(item.source.title).includes(term)) &&
     (mode === 'all' || mode === 'duplicates' && possibleDuplicates.has(item.id) || mode === 'edited' && Object.keys(item.overrides || {}).length > 0 || mode === item.effective.availability));
   const fragment = document.createDocumentFragment();
   for (const item of visible) {
@@ -171,6 +185,13 @@ function renderList() {
 function renderFieldState(field) {
   const element = $(field === 'images' ? 'photosState' : field + 'State');
   const manual = draftFieldIsManual(draft, field);
+  if (field === 'title') {
+    const invalid = validateEditDraft(draft);
+    $('titleError').textContent = invalid?.field === 'title' ? invalid.message : '';
+    $('title').setAttribute('aria-invalid', String(invalid?.field === 'title'));
+    $('titleOrigin').textContent = manual ? 'Origem: ' + draft.item.source.title : '';
+    $('saveTitle').hidden = !Object.hasOwn(draft.changes, 'title');
+  }
   element.textContent = manual ? 'Definido por ti · mantém-se nas próximas sincronizações' : 'Atualiza a partir da origem';
 }
 function photoButton(label, title, action, disabled = false) {
@@ -204,7 +225,6 @@ function renderPhotos() {
 }
 function renderVehicle() {
   const item = draft.item;
-  $('vehicleTitle').textContent = item.effective.title;
   $('vehicleSubtitle').textContent = `${item.effective.year || ''}${item.updatedAt ? ' · Última edição: ' + date.format(new Date(item.updatedAt)) : ''}`;
   $('vehicleType').textContent = item.effective.fuel || 'Viatura sincronizada';
   const peers = (possibleDuplicates.get(item.id) || []).filter(id => id !== item.id);
@@ -224,7 +244,7 @@ function renderVehicle() {
   const cover = safePhoto(draft.values.images[0], item.id);
   if (cover) $('vehicleCover').src = cover; else $('vehicleCover').removeAttribute('src');
   $('vehicleCover').alt = item.effective.title;
-  for (const field of ['price', 'mileage', 'description', 'availability']) {
+  for (const field of formFields) {
     $(field).value = draft.values[field] ?? '';
     if (['price', 'mileage'].includes(field)) $(field).required = draft.values[field] !== null;
     renderFieldState(field);
@@ -498,7 +518,7 @@ $('logout').addEventListener('click', async () => {
   try { await api('/api/admin-session', { method: 'POST', body: JSON.stringify({ action: 'logout' }) }); expire('Sessão terminada.'); }
   catch { expire('A vista foi fechada, mas não foi possível terminar a sessão no servidor. Carrega novamente em «Sair».'); $('logout').hidden = false; }
 });
-for (const field of ['price', 'mileage', 'description', 'availability']) $(field).addEventListener('input', () => {
+for (const field of formFields) $(field).addEventListener('input', () => {
   if (!draft) return; draft = changeDraft(draft, field, fieldValue(field));
   if (['price', 'mileage'].includes(field)) $(field).required = true;
   renderFieldState(field); status('saveStatus', 'Tens alterações por guardar.');
