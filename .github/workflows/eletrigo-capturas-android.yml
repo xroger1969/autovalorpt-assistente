@@ -1,0 +1,280 @@
+name: EletriGO 1.1.9 • Capturas Android
+
+'on':
+  push:
+    branches: [qa/eletrigo-capturas-119]
+    paths: [.github/workflows/eletrigo-capturas-android.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eletrigo-capturas-119
+  cancel-in-progress: true
+
+jobs:
+  capturas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_GIT_STATUS: '1'
+      APP_ID: pt.autovalor.catalogo
+      IMAGE: system-images;android-35;google_apis;x86_64
+      SOURCE: a12122e20a504c5e4ed3862a311315f5a7075234
+    steps:
+      - name: Código de origem da versão 1.1.9
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: a12122e20a504c5e4ed3862a311315f5a7075234
+          persist-credentials: false
+          sparse-checkout: mobile
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Preparar o SDK e o emulador temporário
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -w /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          java -version
+          sdkmanager --install 'emulator' 'platform-tools' "$IMAGE" 'ndk;27.1.12297006' >/dev/null
+          avdmanager create avd --name loja --package "$IMAGE" --device pixel_2 --force <<< no
+          if ! command -v convert >/dev/null; then
+            sudo apt-get -qq update
+            sudo apt-get -qq install -y --no-install-recommends imagemagick
+          fi
+          df -h .
+
+      - name: Gerar APK local de teste com o pacote JS de produção
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-fund --no-audit
+          # O EAS guarda o versionCode remotamente. Aplicá-lo apenas na cópia efémera.
+          node <<'JS'
+          const fs = require('node:fs');
+          const config = require('./app.json');
+          if (config.expo.android.package !== process.env.APP_ID ||
+              config.expo.version !== '1.1.9' ||
+              require('./package.json').version !== '1.1.9') throw Error('Versão inesperada');
+          config.expo.android.versionCode = 5;
+          fs.writeFileSync('app.json', JSON.stringify(config, null, 2));
+          JS
+          export NODE_ENV=production
+          ./node_modules/.bin/expo prebuild --platform android --no-install
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=3 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            :app:assembleRelease -PreactNativeArchitectures=x86_64
+          # O projeto temporário Expo assina com a chave de depuração local.
+          test -s app/build/outputs/apk/release/app-release.apk
+
+      - name: Abrir a aplicação num dispositivo novo e recolher apenas PNG seguros
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_SERIAL=emulator-5554
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd loja -port 5554 -accel on \
+            -no-snapshot -no-window -no-boot-anim -no-audio -gpu swiftshader \
+            -camera-back none -camera-front none -cores 2 -memory 3072 \
+            -timezone Europe/Lisbon -prop persist.sys.locale=pt-PT \
+            >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          emupid=$!
+          trap 'adb emu kill >/dev/null 2>&1 || kill "$emupid" 2>/dev/null || true' EXIT
+          for i in {1..120}; do
+            kill -0 "$emupid" || { tail -25 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            if [[ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell svc power stayon true
+          adb shell wm size 1080x1920
+          adb shell wm density 440
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$setting" 0
+          done
+          adb shell settings put global sysui_demo_allowed 1
+          for setting in 'enter' 'clock --es hhmm 1040' 'battery --ei level 100 --ez plugged false' 'notifications --ez visible false'; do
+            adb shell "am broadcast -a com.android.systemui.demo --es command $setting" >/dev/null || true
+          done
+          adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+          adb shell dumpsys package "$APP_ID" >"$RUNNER_TEMP/package.txt"
+          grep -E 'versionCode=5 ' "$RUNNER_TEMP/package.txt"
+          grep -E 'versionName=1\.1\.9[[:space:]]*$' "$RUNNER_TEMP/package.txt"
+          mkdir -p capturas
+          python3 - <<'PY'
+          import hashlib, os, re, struct, subprocess, time
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+
+          APP = os.environ["APP_ID"]
+          OUT = Path("capturas")
+          STOCK = r"[1-9]\d* viaturas? em stock"
+          FILTER = r"Filtros e ordenação.*"
+          # A interface do sistema, anúncios, contacto da equipa, fotos, erros e
+          # referências a outros produtos não podem entrar nos artefactos.
+          BLOCK = re.compile(
+              r"(?:\d[\s.\-()]*){9}|(?:\+|00)351|@|WhatsApp|"
+              r"^Ver\s|nos favoritos|dos favoritos|ver detalhes|Contacto comercial|"
+              r"App Store|iPhone|Apple|financiamento|crédito|"
+              r"temporariamente indisponível|precisa de confirmação|não foi possível|"
+              r"sem ligação|a atualizar…|tentar novamente|a carregar as viaturas", re.I)
+          seen = set()
+
+          def adb(*args):
+              return subprocess.check_output(["adb", *args], timeout=30, stderr=subprocess.DEVNULL)
+
+          def shell(*args):
+              return adb("shell", *args)
+
+          def start():
+              shell("am", "force-stop", APP)
+              shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+              wait_for(FILTER, 45)
+
+          def ui():
+              # Alguns emuladores não têm terminal para o comando exec-out.
+              tmp = "/data/local/tmp/eletrigo-screen.xml"
+              shell("rm", "-f", tmp)
+              shell("uiautomator", "dump", tmp)
+              raw = adb("exec-out", "cat", tmp)
+              start_at = raw.index(b"<hierarchy")
+              end_at = raw.index(b"</hierarchy>") + len(b"</hierarchy>")
+              nodes = []
+              for item in ET.fromstring(raw[start_at:end_at]).iter("node"):
+                  if item.get("package") != APP:
+                      continue
+                  bounds = list(map(int, re.findall(r"-?\d+", item.get("bounds", ""))))
+                  if len(bounds) != 4:
+                      continue
+                  x, y, w, h = bounds
+                  if w <= x or h <= y or not (0 <= x < w <= 1080 and 0 <= y < h <= 1920):
+                      continue
+                  values = [item.get(a, "") for a in ("text", "content-desc", "resource-id")]
+                  values = [re.sub(r"^[\s,\ue000-\uf8ff]+", "", s).strip() for s in values if s]
+                  nodes.append((values, str((x+w)//2), str((y+h)//2)))
+              return nodes
+
+          def find(nodes, pattern):
+              return next((item for item in nodes if any(re.fullmatch(pattern, v, re.I)
+                           for v in item[0])), None)
+
+          def wait_for(pattern, seconds=10):
+              end = time.monotonic() + seconds
+              while time.monotonic() < end:
+                  try:
+                      nodes = ui()
+                      if find(nodes, pattern):
+                          return nodes
+                  except (subprocess.SubprocessError, ET.ParseError, ValueError):
+                      pass
+                  time.sleep(0.6)
+              raise RuntimeError("Elemento indisponível")
+
+          def tap(pattern):
+              _, x, y = find(wait_for(pattern), pattern)
+              shell("input", "tap", x, y)
+              time.sleep(0.65)
+
+          def capture(name, *markers):
+              time.sleep(1.0)
+              nodes = wait_for(markers[0])
+              def safe(screen):
+                  return all(find(screen, m) for m in markers) and not any(
+                      BLOCK.search(v) for values, _, _ in screen for v in values)
+              if not safe(nodes):
+                  print("Ignorada por precaução:", name)
+                  return
+              raw = adb("exec-out", "screencap", "-p")
+              if not safe(ui()):
+                  print("Ignorada após alteração de ecrã:", name)
+                  return
+              # Converter a codificação para PNG RGB sem alterar o enquadramento.
+              png = subprocess.check_output(["convert","png:-","-alpha","off","-depth","8",
+                                             "-strip","png24:-"],input=raw,timeout=20)
+              if struct.unpack(">IIBB",png[16:26]) != (1080,1920,8,2):
+                  raise RuntimeError("Formato PNG inesperado")
+              digest = hashlib.sha256(png).digest()
+              if digest not in seen:
+                  (OUT/(name+".png")).write_bytes(png)
+                  seen.add(digest)
+                  print("Guardada:", name)
+
+          def catalogue():
+              wait_for(STOCK, 24)
+              capture("01-pesquisa", STOCK, FILTER, "Mais")
+              tap("Elétricos")
+              capture("02-eletricos", r"[1-9]\d* viaturas? encontradas?", FILTER, "Mais")
+
+          def filters():
+              tap(FILTER)
+              capture("03-filtros", "Encontra a combinação certa", "Marca", "Concluir")
+              for _ in range(6):
+                  if find(ui(), "Bateria e autonomia"):
+                      break
+                  shell("input","swipe","522","1430","522","640","370")
+                  time.sleep(0.8)
+              capture("04-autonomia", "Bateria e autonomia", "Concluir")
+
+          def saved():
+              for kind in ("Elétricos","Híbridos"):
+                  tap(kind)
+                  tap("Guardar")
+                  wait_for("Guardada")
+              time.sleep(2)
+              tap(r"Pesquisas guardadas.*")
+              capture("05-pesquisas-guardadas", "Fechar pesquisas", r"Abrir pesquisa.*")
+
+          def menu():
+              tap("Mais")
+              capture("06-mais", r"more-tools|Ferramentas", "Para stands", "Favoritos e pesquisas")
+              tap(r"more-tools|Ferramentas")
+              capture("07-ferramentas", r"buyer-tool-valuation|Avaliar a minha retoma",
+                      r"buyer-tool-charging|Simulador de carregamento")
+
+          def selection():
+              tap("Mais")
+              tap("more-saved|Favoritos e pesquisas")
+              capture("08-favoritos", "Favoritos e pesquisas da conta", "Pesquisas guardadas")
+
+          for scene in (catalogue,filters,saved,menu,selection):
+              try:
+                  start()
+                  scene()
+              except Exception as error:
+                  # Não gravar texto da aplicação, XML ou registos do dispositivo.
+                  print("Cena incompleta:", scene.__name__, type(error).__name__)
+          print("Capturas distintas:",len(seen))
+          if len(seen) < 3:
+              raise SystemExit("Faltam capturas. Verificar os marcadores de navegação.")
+          PY
+
+      - name: Exportar exclusivamente as capturas para revisão visual
+        if: always() && hashFiles('capturas/*.png') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: EletriGO-1.1.9-Android-pt-PT
+          path: capturas/*.png
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
