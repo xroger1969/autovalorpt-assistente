@@ -12,6 +12,23 @@ function item(overrides = {}) {
   return { id, source, effective: { ...source, availability: 'available', ...overrides }, overrides: { ...overrides } };
 }
 
+test('editing and restoring the display title changes only that field', () => {
+  const draft = createEditDraft(item({ title: 'Peugeot 2008', mileage: 130000 }));
+  assert.equal(draft.values.title, 'Peugeot 2008');
+  const edited = changeDraft(draft, 'title', '  Peugeot   e-2008 Ele\u0301trico  ');
+  assert.deepEqual(stockEditPayload(edited, revision).changes, { title: 'Peugeot e-2008 Elétrico' });
+  const reset = changeDraft(edited, 'title', null);
+  assert.equal(reset.values.title, draft.item.source.title);
+  assert.equal(reset.values.mileage, 130000);
+  assert.equal(draftFieldIsManual(reset, 'title'), false);
+  assert.deepEqual(stockEditPayload(reset, revision).changes, { title: null });
+  for (const title of [false, '', '  ', '<b>Nome</b>', 'a\nb', 'x'.repeat(151)]) {
+    assert.throws(() => stockEditPayload(changeDraft(draft, 'title', title), revision), { field: 'title' });
+  }
+  const long = item(); long.source.title = long.effective.title = 'x'.repeat(151);
+  assert.deepEqual(stockEditPayload(changeDraft(createEditDraft(long), 'price', 12990), revision).changes, { price: 12990 });
+});
+
 test('editing one field preserves existing owner choices without resubmitting stale values', () => {
   let draft = createEditDraft(item({ description: 'Descrição já revista.', images: [second, first] }));
   draft = changeDraft(draft, 'price', 16990);
