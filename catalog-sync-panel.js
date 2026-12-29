@@ -58,7 +58,9 @@
       } else if (state?.status === 'partial' && review.syncFollowupOnly(state)) {
         visualState = 'running'; label = 'A aguardar confirmação…';
       } else if (review.background(state)) {
-        visualState = 'running'; label = 'Stock atualizado';
+        visualState = 'running';
+        label = review.importing(state.catalog, state.catalog?.monitoring || state.monitoring)
+          ? 'A importar no WhatsApp…' : 'Stock atualizado';
       } else if (state?.status === 'partial') {
         visualState = 'error'; label = 'Sincronização incompleta';
       } else if (state?.status === 'failed') {
@@ -196,7 +198,7 @@
     const following = review.syncFollowupOnly(data);
     const background = review.background(data);
     const withdrawals = siteWithdrawals(data.site);
-    $('syncStatus').className = 'status' + (withdrawals || ['partial', 'failed'].includes(data.status) && !following && !background ? ' attention' : '');
+    $('syncStatus').className = 'status' + (['partial', 'failed'].includes(data.status) && !following && !background ? ' attention' : '');
     let message = '';
     if (running) message = progress[data.step] || 'Pedido aceite. A iniciar a sincronização…';
     else if (data.status === 'finished') message = 'Última sincronização concluída: app, site e catálogo Meta conferidos.';

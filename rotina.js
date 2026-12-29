@@ -215,10 +215,11 @@
     const inventory = channelCheck.inventory;
     const line = [];
     if (inventory) {
-      line.push(inventory.total + (inventory.total === 1 ? ' viatura' : ' viaturas'),
+      line.push('Stock total · ' + inventory.total + (inventory.total === 1 ? ' viatura' : ' viaturas'),
         inventory.electric + (inventory.electric === 1 ? ' elétrico' : ' elétricos'),
         inventory.hybrid + (inventory.hybrid === 1 ? ' híbrido' : ' híbridos'));
     } else alerts.unshift('Stock das três origens por consultar');
+    if (channelCheck.siteTotals) line.push(channelCheck.siteTotals);
     text('checkDetails', current?.detail || '');
     if (alerts.length) line.push(...new Set(alerts));
     else if (sync?.status === 'running') line.push('Sincronização em curso');
@@ -269,7 +270,10 @@
       review.importing(diagnostic, catalog.monitoring || diagnostic?.monitoring);
     const catalogFollowup = !catalog?.active && catalog?.ok !== false && review.automaticFollowup(diagnostic, catalog?.monitoring || diagnostic?.monitoring);
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
-    if (destinations?.withdrawalLabel) alerts.push('Site EletriGO · ' + destinations.withdrawalLabel);
+    const siteTotals = destinations?.site === 'synced'
+      ? 'EletriGO · ' + destinations.visible + (destinations.visible === 1 ? ' anúncio visível' : ' anúncios visíveis') +
+        ' · ' + (destinations.withdrawalLabel || '0 anúncios retidos') : '';
+    if (!siteTotals && destinations?.withdrawalLabel) alerts.push('Site EletriGO · ' + destinations.withdrawalLabel);
     if (destinations?.app !== 'available') alerts.push('App iPhone · ' + (destinations?.app === 'stale' ? 'stock por atualizar' : 'catálogo por confirmar'));
     if (destinations?.site === 'synced' && destinations.siteOrder !== 'verified') alerts.push('Site EletriGO · ' + (destinations.siteOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
     if (destinations?.app === 'available' && destinations.appOrder !== 'verified') alerts.push('App iPhone · ' + (destinations.appOrder === 'mismatch' ? 'ordem a corrigir' : 'ordem por confirmar'));
@@ -296,7 +300,7 @@
       alerts.some(item => item.startsWith('Site EletriGO')) ? Date.parse(destinations?.siteCheckedAt) : NaN,
       alerts.some(item => item.startsWith('App iPhone')) ? Date.parse(destinations?.appCheckedAt) : NaN,
     ].filter(Number.isFinite);
-    channelCheck = { inventory, checkedAt: alertTimes.length ? Math.max(...alertTimes) : null,
+    channelCheck = { inventory, siteTotals, checkedAt: alertTimes.length ? Math.max(...alertTimes) : null,
       alerts: alerts.filter(Boolean), publicationAlerts: publicationAlerts.filter(Boolean), importing, catalogFollowup };
     showCheckOverview();
   }
@@ -684,7 +688,7 @@
     // of a complete, matching catalogue. Keep the gallery pending separately.
     const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && (['synced', 'mismatch'].includes(siteStatus) ||
       siteMatches && ['photos_pending', 'photo_coverage_unverified'].includes(site?.reason)));
-    return { app: appStatus, site: siteStatus, appOrder, siteOrder, withdrawalLabel,
+    return { app: appStatus, site: siteStatus, appOrder, siteOrder, withdrawalLabel, visible: site?.actualCount,
       appCheckedAt: app?.checkedAt || data?.checkedAt, siteCheckedAt: site?.checkedAt || data?.checkedAt };
   }
   function refresh() {
@@ -710,7 +714,7 @@
       ['Stories do Instagram', () => api(url('instagram-sync', 'stories-status'))],
       ['Estado WhatsApp', () => api(url('whatsapp-status', 'status'))],
       ['publicações criativas', () => api(url('editorial', 'status'))],
-      ['stock do catálogo', () => api('/api/stock?integration=catalogue-app&version=2&view=summary').then(data => {
+      ['stock do catálogo', () => api('/api/stock?integration=catalogue-app&version=3&view=summary').then(data => {
         if (data.ok !== true || [data.total, data.electric, data.hybrid].some(n => !Number.isSafeInteger(n) || n < 0) ||
             data.electric + data.hybrid !== data.total) throw new Error('stock_unavailable');
         return data;

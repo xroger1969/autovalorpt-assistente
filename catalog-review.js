@@ -95,7 +95,11 @@
     if (data?.status !== 'partial' || data.reason || !data.source?.confirmed ||
         data.app?.confirmed !== true || data.app.electricFirst !== true || data.site?.electricFirst !== true) return '';
     const {site, catalog} = data;
-    if (!catalog || site.photoReviewFailed > 0 || site.noPhotoCount > 0 || site.moderatedCount > 0 ||
+    const held = site.moderatedCount ?? 0;
+    if (held !== 0 && (!Number.isSafeInteger(held) || held < 0 || !Number.isSafeInteger(site.count) ||
+        site.count < 0 || site.count + held !== data.source.afterCount ||
+        site.status !== 'synced' || site.confirmed !== true)) return '';
+    if (!catalog || site.photoReviewFailed > 0 || site.noPhotoCount > 0 ||
         catalog.permissionRequired || catalog.rejectedIds?.length || catalog.ok === false) return '';
     const photos = site.reason === 'photos_review_pending' && site.status === 'unverified' &&
       site.photoReviewAutomatic === true && Number.isSafeInteger(site.photoReviewPending) &&
