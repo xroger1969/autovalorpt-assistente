@@ -26,7 +26,7 @@ async function dashboard(options = {}) {
     if (endpoint === '/api/admin-session') return response({ authenticated: options.authenticated !== false, configured: true });
     const u = new URL(endpoint, 'https://example.invalid'); const integration = u.searchParams.get('integration');
     if (integration === 'morning-flow') return response(options.cycle || { ok: true, status: 'not_started', day: u.searchParams.get('day') });
-    if (integration === 'catalogue-app' && u.searchParams.get('version') === '2' && u.searchParams.get('view') === 'summary')
+    if (integration === 'catalogue-app' && u.searchParams.get('version') === '3' && u.searchParams.get('view') === 'summary')
       return response(options.inventory || { ok: true, total: 36, electric: 7, hybrid: 29 });
     if (integration === 'stock-selection') return response({ ok: true, review: { revision: 'empty', pending: [], defaultIds: [] } });
     if (integration === 'catalog-sync') return response({ ok: true, status: 'idle' });
@@ -687,11 +687,11 @@ test('stock remains verified while a separate publication overview reports a liv
   const app = await dashboard({ cycle: finishedCycle(), whatsapp: { device: { valid: true } },
     catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 9 } },
     fetch: path => path.includes('action=stories-status') ? response(story) : null });
-  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · Verificação concluída');
+  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · EletriGO · 36 anúncios visíveis · 0 anúncios retidos · Verificação concluída');
   assert.ok(!app.get('stockActionDetails').open);
   story = { ...story, active: { phase: 'unknown' } };
   await app.get('refreshButton').handlers.click();
-  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · Verificação concluída');
+  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · EletriGO · 36 anúncios visíveis · 0 anúncios retidos · Verificação concluída');
   assert.match(app.get('publicationOverview').textContent, /Story por confirmar/);
   assert.doesNotMatch(app.get('checkStatus').className, /attention/);
 });
@@ -1183,7 +1183,7 @@ test('a missing retired routine never raises a current stock warning or starts p
     catalog: { lastResult: { checkedAt: startedAt, catalogConfirmed: true, sourceCount: 36, actualCount: 36 } },
     editorial: { ok: true, enabled: false, configuration: { production: true, tokenConfigured: true, accountConfigured: true, validApi: true, imagesConfigured: true }, history: [] } });
   assert.equal(app.get('cycleBadge').textContent, 'Sem registo antigo neste dia');
-  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · Verificação concluída');
+  assert.equal(app.get('checkStatus').textContent, '36 viaturas · 7 elétricos · 29 híbridos · EletriGO · 36 anúncios visíveis · 0 anúncios retidos · Verificação concluída');
   assert.doesNotMatch(app.get('checkStatus').textContent, /08h00|sem registo|Story|Estado WhatsApp|pausada/);
   assert.equal(app.get('editorialBadge').textContent, 'Rotina pausada');
   assert.ok(readOnly(app.calls));

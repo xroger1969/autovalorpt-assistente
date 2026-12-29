@@ -198,7 +198,7 @@
     const following = review.syncFollowupOnly(data);
     const background = review.background(data);
     const withdrawals = siteWithdrawals(data.site);
-    $('syncStatus').className = 'status' + (['partial', 'failed'].includes(data.status) && !following && !background ? ' attention' : '');
+    $('syncStatus').className = 'status' + (withdrawals || ['partial', 'failed'].includes(data.status) && !following && !background ? ' attention' : '');
     let message = '';
     if (running) message = progress[data.step] || 'Pedido aceite. A iniciar a sincronização…';
     else if (data.status === 'finished') message = 'Última sincronização concluída: app, site e catálogo Meta conferidos.';

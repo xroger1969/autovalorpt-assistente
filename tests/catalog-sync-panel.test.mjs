@@ -447,3 +447,19 @@ test('read-only background refresh follows the import through WhatsApp review to
  assert.equal(app.get('syncNow').dataset.syncState,'success');
  assert.ok(app.calls.every(call=>!call.init.method));
 });
+
+
+test('confirmed withdrawals allow monitored import only when visible and held counts reconcile', async () => {
+  const dto = result({ status: 'partial', ok: false, source: { confirmed: true, afterCount: 58 },
+    app: { confirmed: true, electricFirst: true, count: 58 },
+    site: { status: 'synced', confirmed: true, electricFirst: true, count: 53, moderatedCount: 5 },
+    catalog: { status: 'import_pending', monitoring: { active: true, independentOfBrowser: true } } });
+  const app = panel({ request: async () => dto });
+  await app.api.refresh();
+  assert.equal(app.get('syncNow').dataset.syncState, 'running');
+  assert.match(app.get('syncNow').textContent, /A importar no WhatsApp/);
+  assert.match(app.get('syncStatus').textContent, /53 anúncios visíveis, 5 anúncios retidos/);
+  dto.site.count = 52;
+  await app.api.refresh();
+  assert.equal(app.get('syncNow').dataset.syncState, 'error');
+});

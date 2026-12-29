@@ -215,7 +215,7 @@
     const inventory = channelCheck.inventory;
     const line = [];
     if (inventory) {
-      line.push('Stock total · ' + inventory.total + (inventory.total === 1 ? ' viatura' : ' viaturas'),
+      line.push(inventory.total + (inventory.total === 1 ? ' viatura' : ' viaturas'),
         inventory.electric + (inventory.electric === 1 ? ' elétrico' : ' elétricos'),
         inventory.hybrid + (inventory.hybrid === 1 ? ' híbrido' : ' híbridos'));
     } else alerts.unshift('Stock das três origens por consultar');
@@ -270,7 +270,7 @@
       review.importing(diagnostic, catalog.monitoring || diagnostic?.monitoring);
     const catalogFollowup = !catalog?.active && catalog?.ok !== false && review.automaticFollowup(diagnostic, catalog?.monitoring || diagnostic?.monitoring);
     if (destinations?.site !== 'synced') alerts.push('Site EletriGO · ' + (destinations?.site === 'mismatch' ? 'diferenças no stock' : destinations?.site === 'stale' ? 'stock por atualizar' : 'sincronização por confirmar'));
-    const siteTotals = destinations?.site === 'synced'
+    const siteTotals = destinations?.site === 'synced' && inventory?.total === destinations.sourceCount
       ? 'EletriGO · ' + destinations.visible + (destinations.visible === 1 ? ' anúncio visível' : ' anúncios visíveis') +
         ' · ' + (destinations.withdrawalLabel || '0 anúncios retidos') : '';
     if (!siteTotals && destinations?.withdrawalLabel) alerts.push('Site EletriGO · ' + destinations.withdrawalLabel);
@@ -688,7 +688,7 @@
     // of a complete, matching catalogue. Keep the gallery pending separately.
     const siteOrder = showOrder('siteOrderBadge', site?.electricFirst, siteEvidence && (['synced', 'mismatch'].includes(siteStatus) ||
       siteMatches && ['photos_pending', 'photo_coverage_unverified'].includes(site?.reason)));
-    return { app: appStatus, site: siteStatus, appOrder, siteOrder, withdrawalLabel, visible: site?.actualCount,
+    return { app: appStatus, site: siteStatus, appOrder, siteOrder, withdrawalLabel, visible: site?.actualCount, sourceCount: site?.sourceCount,
       appCheckedAt: app?.checkedAt || data?.checkedAt, siteCheckedAt: site?.checkedAt || data?.checkedAt };
   }
   function refresh() {
