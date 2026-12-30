@@ -261,7 +261,7 @@ body.routine-ui {
   .routine-ui .manual-editorial-action #extraButton:not(:disabled):hover,
   .routine-ui .secondary:not(:disabled):hover,
   .routine-ui .link:hover, .routine-ui .ms-row:not(:disabled):hover { background: var(--ui-panel-hover); }
-  .routine-ui #syncNow:not(:disabled):hover { background: #ff912b; }
+  .routine-ui #syncNow:not(:disabled):hover { filter: brightness(1.05); }
   .routine-ui .ui-row > summary:hover, .routine-ui .signout:hover { color: #fff; }
 }
 @media (max-width: 420px) {
